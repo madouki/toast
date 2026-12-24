@@ -339,9 +339,10 @@ const EIGEN_WORTE = [
   [/\bBernards?\b/g, w => w.endsWith('s') ? 'Wilmas' : 'Wilma'], [/\bHoagies?\b/g, w => w.endsWith('s') ? 'Pelles' : 'Pelle'], [/\bLavernes?\b/g, w => w.endsWith('s') ? 'Junos' : 'Juno'],
   [/BERNARD/g, 'WILMA'], [/HOAGIE/g, 'PELLE'], [/LAVERNE/g, 'JUNO'],
 ], EIGEN_MERK = new Map();
+const EIGEN_SATZ = new Map();   // ganze Sätze (js/eigene-texte.js)
 function eigenName(s) {
   if (typeof s !== 'string' || typeof G === 'undefined' || !G.settings || !G.settings.eigene || !G.settings.echt3d) return s;
-  let r = EIGEN_MERK.get(s); if (r === undefined) { r = s; if (/lila|bernard|hoagie|laverne|getoastet wird er|Dann kriegt er|Er hat Arme|Herrscher/i.test(s)) for (const [a, b] of EIGEN_WORTE) r = r.replace(a, b); if (EIGEN_MERK.size > 3000) EIGEN_MERK.clear(); EIGEN_MERK.set(s, r); }
+  let r = EIGEN_MERK.get(s) ?? EIGEN_SATZ.get(s); if (r === undefined) { r = s; if (/lila|bernard|hoagie|laverne|getoastet wird er|Dann kriegt er|Er hat Arme|Herrscher/i.test(s)) for (const [a, b] of EIGEN_WORTE) r = r.replace(a, b); if (EIGEN_MERK.size > 3000) EIGEN_MERK.clear(); EIGEN_MERK.set(s, r); }
   return r;
 }
 function txt(c, s, x, y, font, col, align = 'center', stroke = 0, strokeCol = OUT) {

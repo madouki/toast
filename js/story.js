@@ -1099,6 +1099,17 @@ async function INTRO() {
   G.inIntro = false;
 }
 async function INTRO_TIP() {
+  if (HK.an) {   // hochkant: das Pult erklären
+    await say(null, 'Links der Stick zum Laufen, rechts der grüne Pfeil zum Springen: zweimal für den Doppelsprung, halten zum Gleiten.');
+    await say(null, 'Der breite Knopf oben im Pult benutzt, was gerade in der Nähe ist. Toast wirft, der blaue Pfeil flitzt.');
+    await say(null, 'Gegenstand im Pult antippen, dann ein Ziel im Bild – oder ein Gesicht: ab durchs Chrono-Klo in eine andere Zeit.');
+    return;
+  }
+  if (modernUI() && (G.pointer === 'touch' || COARSE)) {
+    await say(null, 'Tippen: hingehen oder die passende Aktion. Lange drücken: Standard-Aktion. Mit dem Stick links läufst du selbst, rechts springst du.');
+    await say(null, 'Tasche unten links antippen, Gegenstand wählen, dann ein Ziel – oder ein Gesicht unten rechts: ab durchs Chrono-Klo in eine andere Zeit.');
+    return;
+  }
   if (modernUI() && typeof echt3dAktiv === 'function' && echt3dAktiv() && G.pointer !== 'touch') {   // 3D: direkt steuern
     const pad = G.pointer === 'pad';
     await say(null, pad ? 'Linker Stick: laufen. A: springen, zweimal für den Doppelsprung, halten zum Gleiten. X: benutzen. LT: flitzen. RT: Toast werfen.'

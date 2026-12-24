@@ -222,7 +222,7 @@ const KAMPF = (() => {
   function alarm(e) { e.zu = 'huh'; e.t = uhr + 420; e.vz = 3.4; Sound.sfx('fiesHuh'); lehren(); }
   function lehren() {
     if (S.gelernt || (G.state && G.state.flags.fiesGelernt)) return; S.gelernt = true; if (G.state) G.state.flags.fiesGelernt = 1;
-    note(G.pointer === 'touch' || COARSE ? 'Fiesling! TOAST werfen, FLITZ rempelt – oder auf den Kopf springen'
+    note(G.pointer === 'touch' || COARSE ? (HK.an ? 'Fiesling! Wirf Toast, flitz ihn um oder spring ihm auf den Kopf' : 'Fiesling! TOAST werfen, FLITZ rempelt – oder auf den Kopf springen')
       : G.pointer === 'pad' ? 'Fiesling! RT: Toast werfen · LT: rempeln · oder auf den Kopf springen'
         : 'Fiesling! Q/Klick: Toast werfen · Umschalt: rempeln · oder auf den Kopf springen');
     G.note.until = G.t + 6500;

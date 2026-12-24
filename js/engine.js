@@ -1871,14 +1871,14 @@ function drawActor(a, room) {
 }
 function stageText(t) { return t.replace(/\*([^*]+)\*/g, '($1)'); }
 function wrap(text, maxW) {
-  text = stageText(T(text));
+  text = stageText(T(eigenName(text)));
   const cw = Lang.charWrap, sep = cw ? '' : ' ', words = cw ? Array.from(text) : text.split(' '), lines = []; let line = '';
   for (const w of words) { const t = line ? line + sep + w : w; if (krummBreite(cx, t) > maxW && line) { lines.push(line); line = w; } else line = t; }
   if (line) lines.push(line);
   return lines;
 }
 function drawSpeech(scr) {
-  const sp = G.speech; if (!sp) return;
+  const sp = G.speech; if (!sp || (HK.an && G.inIntro)) return;   // hochkant steht der Vorspann-Text groß im Pult
   const room = ROOMS[viewRoomId()];
   const fsz = uf(23); cx.font = `800 ${fsz}px "Galindo", system-ui, sans-serif`;
   const lines = wrap(sp.text, Math.min(430 * Math.min(UIS, 1.25), HK.x1 - HK.x0 - 34)), lh = Math.round(fsz * (cx.isPix ? 1.1 : 1.3));
@@ -3315,6 +3315,10 @@ function drawMap() {
 const bioCache = {};
 function bioKnown(id) { return PLAYERS.includes(id) || !!(G.state && (G.state.talked[id] || G.state.looked['a:' + id])); }
 function bioFigure(id, known, x, y, hgt) {
+  const eb = !cx.isPix && eigenBild(id);
+  if (eb) {   // eigene Figuren: gemaltes Bild, unbekannt als Schattenriss
+    const kk = Math.min(hgt / eb.height, 72 / eb.width), w = eb.width * kk, h = eb.height * kk; cx.save(); if (!known) cx.filter = 'brightness(0) opacity(0.75)'; cx.drawImage(eb, x - w / 2, y - h, w, h); cx.restore(); return;
+  }
   const base = ACT[id], a = Object.assign({}, base, { x: null, dir: 1, walking: false, talking: false, target: null, pose: null, climb: false, climbY: null, seed: 1 }), sc = hgt / base.h;
   if (cx.isPix) {
     if (!known) { txt(cx, '?', x, y - hgt * 0.4, '400 40px "Slackey", sans-serif', '#4a3a68'); return; }

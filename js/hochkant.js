@@ -21,7 +21,7 @@ resize = function () {
   }
   const [vw, vh] = viewSize(), breit = hochkantBreit(); PULT.k = vw / PULT.w;
   const ph = breit ? vw * H / W : Math.max(vh * 0.42, Math.min(vh * 0.6, vw * 1.36, vh - 392 * PULT.k)), vs = ph / H;
-  const dpr = Math.max(0.5, Math.min(window.devicePixelRatio || 1, G.quality < 1 ? 1.3 : 2, LOWMEM ? 1 : 2, Math.sqrt(MAX_PX / (W * vs * H * vs))));
+  const dpr = lupeAn() ? Math.max(1, Math.min(PULT.k * Math.min(2, window.devicePixelRatio || 1) / vs, 4)) : Math.max(0.5, Math.min(window.devicePixelRatio || 1, G.quality < 1 ? 1.3 : 2, LOWMEM ? 1 : 2, Math.sqrt(MAX_PX / (W * vs * H * vs))));
   HK.an = true; HK.breit = breit; HK.x0 = breit ? 0 : Math.max(0, W / 2 - vw / vs / 2); HK.x1 = W - HK.x0;
   const cw = Math.round(W * vs * dpr), ch = Math.round(H * vs * dpr);
   if (Math.abs(vs - VS) > 1e-6 || dpr !== DPR || cw !== cv.width || ch !== cv.height) {
@@ -73,10 +73,28 @@ function pultRund(key, x, y, r, tinte, malen, name, ab, auf) {
   if (name) txt(cx, name, x, y + r + 19, '800 12px "Galindo", sans-serif', '#e6d8ff', 'center', 4, '#190726');
 }
 function pultListe(l) {   // Knöpfe untereinander, viele in zwei Spalten
-  const sp = l.length > 7 ? 2 : 1, z = Math.ceil(l.length / sp), h = Math.max(30, Math.min(64, (PULT.h - 34) / z - 14)), bw = (PULT.w - 32 - (sp - 1) * 12) / sp, y0 = Math.max(14, (PULT.h - z * (h + 14)) / 2);
+  const sp = l.length > 7 ? 2 : 1, z = Math.ceil(l.length / sp), h = Math.max(30, Math.min(64, (PULT.h - 34) / z - 14)), bw = (PULT.w - 32 - (sp - 1) * 12) / sp, y0 = Math.max(14, (PULT.h - z * (h + 14)) / 2) + (PULT.tief || 0);
   l.forEach((b, i) => pultKnopf(16 + (i % sp) * (bw + 12), y0 + Math.floor(i / sp) * (h + 14), bw, h, b.label, b.tinte || (b.big ? 'gold' : ['lila', 'gruen'][i % 2]), b.los, { key: b.key || 'l' + i, aus: b.off, px: sp === 2 ? 17 : 24 }));
 }
+// Lupe: Karte, Notizbuch, Steckbriefe … stehen unten in lesbarer Größe; mit dem Finger verschieben, Tippen wirkt wie im Bild
+const LUPEN = ['map', 'notes', 'help', 'ach', 'album', 'bios', 'eggs', 'gaeste'], LUPE = { x: null, y: 0, menu: null };
+const lupeAn = () => HK.an && LUPEN.includes(G.menu);
+function pultLupe() {
+  const z = 1, h = PULT.h - 78, vw = PULT.w - 20, ey = Math.max(0, H - h); if (LUPE.menu !== G.menu) { LUPE.menu = G.menu; LUPE.x = G.menu === 'map' ? 40 : Math.min(240, G.menu === 'notes' ? 215 : G.menu === 'album' ? 160 : 62); LUPE.y = 0; }
+  LUPE.x = Math.max(0, Math.min(W - vw, LUPE.x)); LUPE.y = Math.max(0, Math.min(ey, LUPE.y)); const hh = Math.min(h, H), s = cv.width / W;
+  cx.save(); cx.beginPath(); cx.roundRect(10, 14, vw, hh, 14); cx.clip(); cx.imageSmoothingQuality = 'high'; cx.drawImage(cv, LUPE.x * s, LUPE.y * s, vw * s, hh * s, 10, 14, vw, hh); cx.restore();
+  cx.beginPath(); cx.roundRect(10, 14, vw, hh, 14); cx.lineWidth = 3; cx.strokeStyle = '#8ade4a'; cx.stroke();
+  PULT.ziele.push({ key: 'lupe', lupe: true, x: 10, y: 14, w: vw, h: hh });
+  for (const [v, x] of [[LUPE.x > 4, 24], [LUPE.x < W - vw - 4, PULT.w - 24]]) if (v) { const d = x < 99 ? -1 : 1, q = Math.sin(G.t * 0.006) * 3 * d; L(cx, [x - 5 * d + q, hh / 2 - 9, x + 5 * d + q, hh / 2, x - 5 * d + q, hh / 2 + 9], 8, '#190726'); L(cx, [x - 5 * d + q, hh / 2 - 9, x + 5 * d + q, hh / 2, x - 5 * d + q, hh / 2 + 9], 4, '#ffe066'); }
+  pultKnopf(110, hh + 22, 260, 48, 'Zurück', 'gold', () => { Sound.sfx('click'); if (G.menu === 'album' && G.albumView != null) G.albumView = null; else onBack(); });
+}
+function pultRede(y) {   // im Vorspann steht der Satz noch einmal groß im Pult
+  const sp = G.speech; if (!sp) return; const col = sp.a && sp.a.color || '#ffe9a8', px = 25; cx.font = `800 ${px}px "Galindo", sans-serif`;
+  const l = wrap(sp.text, 440), h = l.length * 34, y0 = y - h; if (sp.a && sp.a.name) txt(cx, sp.a.name, 240, y0 - 14, '400 17px "Slackey", sans-serif', mix(col, '#ffffff', 0.35), 'center', 5, '#190726');
+  l.forEach((t, i) => txt(cx, t, 240, y0 + 26 + i * 34, `800 ${px}px "Galindo", sans-serif`, mix(col, '#ffffff', 0.6), 'center', 6, '#190726'));
+}
 function pultInhalt() {
+  if (lupeAn()) return pultLupe();
   const klick = (fn, b) => () => fn(b.x + b.w / 2, b.y + b.h / 2);
   if (G.menu) { const l = G.menuBtns.filter(b => b.label && !String(b.id).startsWith('ph_')).map(b => ({ label: b.label, off: b.off, key: 'm' + b.id, tinte: b.id === 'back' || b.id === 'close' ? 'gold' : null, los: klick(menuClick, b) })); if (l.length) pultListe(l); return; }
   if (G.screen === 'title') return pultListe(G.titleBtns.map(b => ({ label: b.label, big: b.big, key: 't' + b.id, los: klick(titleClick, b) })));
@@ -89,7 +107,7 @@ function pultInhalt() {
   if (G.screen === 'toaster') { pultKnopf(40, 24, 400, Math.min(230, PULT.h - 110), TS.phase === 'done' ? 'Nochmal' : 'JETZT!', 'orange', () => { if (TS.phase === 'done') startToaster(); else toasterPress(); }, { px: 48, key: 'jetzt' }); return pultKnopf(150, PULT.h - 66, 180, 48, 'Zurück', 'lila', endToaster); }
   if (G.screen !== 'game' || !G.state) return;
   if (G.dialog) return pultListe(G.dialog.opts.map((o, i) => ({ label: o.text, key: 'd' + i, los: () => { const d = G.dialog; if (!d) return; G.dialog = null; Sound.sfx('click'); d.res(d.opts[i].id); } })));
-  if (G.inIntro) return pultListe([{ label: 'Weiter', big: true, los: () => { if (G.speech) skipSpeech(); } }, { label: 'Tempo: ' + vorspulen() + '×', los: tempoWeiter }, { label: 'Szene überspringen', los: skipScene }, { label: 'Alles überspringen', los: () => { G.introAlles = true; skipScene(); } }]);
+  if (G.inIntro) { const y0 = Math.max(14, (PULT.h - 4 * 78) / 2); pultRede(Math.max(150, y0 + 40)); PULT.tief = Math.max(0, Math.min(PULT.h - 4 * 78 - 16, Math.max(170, y0 + 60)) - y0); try { return pultListe([{ label: 'Weiter', big: true, los: () => { if (G.speech) skipSpeech(); } }, { label: 'Tempo: ' + vorspulen() + '×', los: tempoWeiter }, { label: 'Szene überspringen', los: skipScene }, { label: 'Alles überspringen', los: () => { G.introAlles = true; skipScene(); } }]); } finally { PULT.tief = 0; } }
   pultSpiel();
 }
 function pultSpiel() {
@@ -138,7 +156,7 @@ function pultMalen() {
 }
 const renderQuer = render;
 render = function () {
-  if (HK.an !== hochkantSoll() || (HK.an && HK.breit !== hochkantBreit())) resize();
+  if (HK.an !== hochkantSoll() || (HK.an && (HK.breit !== hochkantBreit() || PULT.lupe !== lupeAn()))) { PULT.lupe = lupeAn(); resize(); }
   renderQuer(); if (HK.an && PULT.n++ % 2 === 0) pultMalen();
 };
 
@@ -152,15 +170,18 @@ render = function () {
     const p = ort(e), t = [...PULT.ziele].reverse().find(z => z.rund ? Math.hypot(p.x - z.x - z.w / 2, p.y - z.y - z.h / 2) <= z.rund : inRect(p.x, p.y, z, 3)); if (!t) return;
     const f = { ziel: t, x: p.x, y: p.y }; PULT.finger.set(e.pointerId, f); PULT.n = 0;
     if (t.stick) return stick(f, p);
+    if (t.lupe) { f.lx = LUPE.x; f.ly = LUPE.y; return; }
     if (t.rund || /^r\d$|^jetzt$/.test(t.key)) { f.sofort = true; t.los(); }   // Action und Rhythmus zählen ab dem Antippen
     else if (t.lang) f.uhr = setTimeout(() => { f.sofort = true; if (navigator.vibrate) navigator.vibrate(25); t.lang(); }, 480);
   });
-  pultCv.addEventListener('pointermove', e => { const f = PULT.finger.get(e.pointerId); if (!f) return; const p = ort(e); if (f.ziel.stick) stick(f, p); });
+  pultCv.addEventListener('pointermove', e => { const f = PULT.finger.get(e.pointerId); if (!f) return; const p = ort(e); if (f.ziel.stick) stick(f, p); else if (f.ziel.lupe) { if (Math.hypot(p.x - f.x, p.y - f.y) > 8) f.zog = true; if (f.zog) { LUPE.x = f.lx - (p.x - f.x); LUPE.y = f.ly - (p.y - f.y); PULT.n = 0; } } });
   const los = (e, gilt) => {
     const f = PULT.finger.get(e.pointerId); if (!f) return; PULT.finger.delete(e.pointerId); clearTimeout(f.uhr); PULT.n = 0; const t = f.ziel, p = ort(e);
     if (t.stick) { echt3dVirtualStick = { x: 0, y: 0, aktiv: false }; return; }
+    if (t.lupe) { if (gilt && !f.zog) { const x = p.x - 10 + LUPE.x, y = p.y - 14 + LUPE.y; G.mouse.x = x; G.mouse.y = y; menuClick(x, y); } return; }
     if (t.auf) t.auf(); if (gilt && !f.sofort && inRect(p.x, p.y, t, 14)) t.los();
   };
   pultCv.addEventListener('pointerup', e => los(e, true)); pultCv.addEventListener('pointercancel', e => los(e, false));
 }
+if (COARSE) G.pointer = 'touch';   // am Handy von Anfang an kein Mauszeiger
 resize();
