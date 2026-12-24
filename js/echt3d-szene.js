@@ -10,6 +10,7 @@
 // ============================================================
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const { bauWilma, WILMA_RIG } = await import(`./figur-wilma.js?v=${typeof TT_VER !== 'undefined' ? TT_VER : 0}`);
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -28,13 +29,18 @@ const HELDEN = ['bernard', 'hoagie', 'laverne'];
 
 // ---------- Materialien: Toon mit drei Stufen, Kontur wie Freestyle ----------
 const matCache = new Map();
+// Die Blender-Modelle tragen auf allem 60 % Eigenlicht. Wirklich leuchten sollen nur Lampen, Fenster, Himmel und Anzeigen;
+// der Rest behält einen Sockel davon und wird sonst von den Lampen des Raums beleuchtet (Licht, Schatten, Kantenlicht)
+const LEUCHTET = /Flamme|Feuer|Glut|Neon|Licht|LED|Birne$|Gluehbirne|Himmel|Nacht|Mond(?!loch)|Planet|Sonne|Glanz$|Lampe($|_|Glas)|RecLampe|Lampenkopf|Lampenschein|Lampenfeld|LampeLeiste|Fenster(?!rahmen|holz|Aus)|CityAccent|CityGlass|Nav(Gruen|Rot)|Landschaft|Fluessig|Zyan|Zellgruen|Zeitglas|K_Kern|K_Glas\d|K_Dia|ProjBlau|Anzeige|Juwel|Kristall|Auge|Pupille|Schirmstoff|Ausgang|Ruecklicht/;
+export const SOCKEL = { wert: 0.3 };
 function toon(m, name, noLine) {
   noLine = noLine || (name && (/Wedel|Zunge|Gabel|Meer|Wolke/.test(name) || /_Boden$/.test(name)));   // Bodenkante ohne Kontur (sonst sieht die Naht wie eine Stufe aus)
   const key = m.uuid + (noLine ? 'n' : '');
   if (matCache.has(key)) return matCache.get(key);
-  const glow = m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > 0.02;
+  const selbst = m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > 0, glow = selbst && (!m.color || LEUCHTET.test(m.name || ''));
   const t = glow ? new THREE.MeshBasicMaterial({ color: m.map ? 0xffffff : m.color, map: m.map })
     : new THREE.MeshToonMaterial({ color: m.color, map: m.map, gradientMap: GRAD });
+  if (selbst && !glow) { t.emissive.copy(m.map ? new THREE.Color(0xffffff) : m.color).multiplyScalar(SOCKEL.wert); t.emissiveMap = m.map; }
   t.side = m.side; t.name = m.name;
   t.userData.outlineParameters = { thickness: 0.0032, color: INK, alpha: 1, visible: !noLine };
   if (!glow && t.map && TEXTUR_WELLIG.test(t.name || '') && !TEXTUR_GERADE.test(t.name || '')) texturWelle(t);
@@ -128,7 +134,15 @@ function himmel(top, unten) {
 
 // ---------- Aufbau: Renderer und Figuren; Räume kommen beim ersten Besuch dazu ----------
 // Renderer: erst mit voller Qualität, sonst sparsam (Xbox, ältere Grafikchips) – ohne Kantenglättung und Schatten
-let neuT = 0;
+let neuT = 0, gpuName = '', ohneSchatten = false, nurSchnell = false;
+// Einsteiger-Grafik (z. B. Intel UHD im N5100, ältere Handy-Chips): ohne Umgebungsverdeckung und Schattenkarte starten
+export function grafikStufe(s) {
+  const schwach = /(U?HD) Graphics|Mali-[TG][1-7]\d\b|Adreno \(TM\) [1-6]\d\d|SwiftShader|llvmpipe|Basic Render/i.test(gpuName) && !/Iris|Arc/i.test(gpuName), spar = s === 'niedrig' || (s === 'auto' && schwach);
+  POST.an = s !== 'niedrig' && !SPARSAM && !HANDY; POST.ao = spar ? 0 : 0.72; ohneSchatten = spar; nurSchnell = s === 'niedrig';
+  return s === 'auto' && schwach;
+}
+export function kamDbg(id) { const R = rooms[id], v = R.camera.getWorldDirection(new THREE.Vector3()), n = Math.hypot(v.x, v.z) || 1; return [v.x / n, v.z / n]; }   // Fehlersuche: Blickrichtung am Boden
+export function gpu() { return gpuName; }
 function rendererBauen() {
   let canvas = null, sparsam = false, r = null;
   for (const opt of [{ antialias: !SPARSAM, powerPreference: 'high-performance' }, { antialias: false, powerPreference: 'low-power' }]) {
@@ -161,6 +175,7 @@ function rendererBauen() {
     for (const R of Object.values(rooms)) if (R.ready && R.id !== letzterRaum) raumFreigeben(R);
     kontextWeg = false;
   });
+  try { const gl = r.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); gpuName = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); } catch (e) { gpuName = ''; }
   renderer = r;
   effect = new OutlineEffect(r, { defaultThickness: 0.0032, defaultColor: INK, defaultAlpha: 1 });
 }
@@ -345,10 +360,10 @@ function schildTextur(st) {   // Text in Schildgröße auf eine Leinwand, Zeilen
   const c = st.canvas, g = c.getContext('2d'), zeilen = String(ziel).split('\n');
   g.clearRect(0, 0, c.width, c.height);
   let fs = c.height / zeilen.length * 0.84;
-  g.font = `400 ${fs}px "Titan One", sans-serif`;
+  g.font = `400 ${fs}px "Slackey", sans-serif`;
   const breit = Math.max(...zeilen.map(z => g.measureText(z).width));
   if (breit > c.width * 0.96) fs *= c.width * 0.96 / breit;
-  g.font = `400 ${fs}px "Titan One", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  g.font = `400 ${fs}px "Slackey", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
   zeilen.forEach((z, i) => {
     const y = c.height / 2 + (i - (zeilen.length - 1) / 2) * fs * 1.02;
     g.lineWidth = Math.max(2, fs * 0.12); g.strokeStyle = '#140a1c'; g.strokeText(z, c.width / 2, y);
@@ -530,12 +545,95 @@ function figurAlpha(f, a) {
   }
 }
 // Randlicht wie in Psychonauts 2: die Silhouette der Figuren leuchtet warm (Fresnel), hebt sie vom Raum ab
+const RAND_FARBE = { value: new THREE.Vector3(1, 0.8, 0.6) };
+// ---------- Lichtstimmung je Raum: farbige Akzentlampen, Grundlicht, Kantenlicht und Farbgebung ----------
+// licht: [quer 0…1, Höhe in m, Tiefe 0 (Rückwand) … 1 (vorn), Farbe, Stärke, Reichweite]; draußen Meter statt Anteile
+const STIMMUNG = {
+  labor: { spiegel: 0.5, hemi: 0.72, rand: 0x7dffe0, waerme: [0.98, 1.03, 1.02], schatten: [0.0, 0.012, 0.03], saett: 1.2, kontrast: 0.22, licht: [[0.12, 1.9, 0.22, 0x28ffc0, 11, 7], [0.9, 2.3, 0.12, 0xb45cff, 12, 7], [0.5, 2.6, 0.8, 0xffd9a0, 7, 7]] },
+  lobby: { spiegel: 0.34, hemi: 0.74, rand: 0xffc98a, waerme: [1.05, 1.0, 0.95], schatten: [0.02, 0.004, 0.045], saett: 1.18, kontrast: 0.24, licht: [[0.14, 1.8, 0.2, 0xffa040, 12, 6.5], [0.72, 2.6, 0.08, 0x5c78ff, 12, 7], [0.92, 1.4, 0.5, 0xff4a30, 6, 5]] },
+  konferenz: { spiegel: 0.12, hemi: 0.66, rand: 0xffa0d8, waerme: [1.03, 0.99, 1.02], schatten: [0.03, 0.0, 0.05], saett: 1.24, kontrast: 0.24, licht: [[0.1, 2.2, 0.3, 0x20d0ff, 13, 7.5], [0.9, 2.2, 0.3, 0xff3f9a, 13, 7.5], [0.5, 2.6, 0.7, 0xffd060, 9, 7]] },
+  keller: { spiegel: 0.34, hemi: 0.5, rand: 0x6dffb0, waerme: [1.0, 1.02, 1.03], schatten: [0.0, 0.014, 0.045], saett: 1.35, kontrast: 0.3, licht: [[0.16, 0.9, 0.3, 0x2cff7a, 16, 7], [0.88, 1.5, 0.2, 0xff7420, 18, 7.5], [0.5, 2.7, 0.75, 0x5a7cff, 10, 8]] },
+  stockwerk: { spiegel: 0.2, hemi: 0.6, rand: 0xa0b4ff, waerme: [0.98, 0.99, 1.06], schatten: [0.01, 0.004, 0.06], saett: 1.2, kontrast: 0.26, licht: [[0.12, 2.3, 0.2, 0x5a78ff, 15, 8], [0.62, 1.9, 0.1, 0xff9a3c, 12, 6], [0.92, 2.0, 0.6, 0xb060ff, 9, 7]] },
+  dachboden: { hemi: 0.52, rand: 0x9cd0ff, waerme: [1.02, 1.0, 1.0], schatten: [0.004, 0.01, 0.05], saett: 1.28, kontrast: 0.28, licht: [[0.3, 2.8, 0.25, 0x74a8ff, 18, 8], [0.82, 1.2, 0.3, 0xffa038, 15, 6.5], [0.08, 1.0, 0.7, 0x38c8a0, 7, 6]] },
+  uhrwerk: { hemi: 0.58, rand: 0xffb45a, waerme: [1.05, 1.0, 0.94], schatten: [0.0, 0.01, 0.05], saett: 1.22, kontrast: 0.28, licht: [[0.5, -0.6, 0.4, 0xff6a18, 22, 8], [0.08, 2.4, 0.2, 0x4f8cff, 15, 8], [0.92, 2.2, 0.25, 0xffc860, 10, 6]] },
+  gasthaus: { spiegel: 0.16, hemi: 0.66, rand: 0xffa850, waerme: [1.08, 1.0, 0.9], schatten: [0.03, 0.004, 0.03], saett: 1.16, kontrast: 0.24, licht: [[0.08, 0.9, 0.2, 0xff6a14, 18, 7.5], [0.86, 2.0, 0.1, 0xbfe8ff, 9, 7], [0.5, 2.5, 0.75, 0xffb060, 8, 7]] },
+  vorraum: { spiegel: 0.6, hemi: 0.72, rand: 0xffd27a, waerme: [1.02, 0.98, 1.05], schatten: [0.03, 0.0, 0.06], saett: 1.15, kontrast: 0.24, licht: [[0.12, 2.2, 0.15, 0xff50d0, 12, 7], [0.88, 2.2, 0.15, 0x40a0ff, 12, 7], [0.5, 2.8, 0.1, 0xffc040, 12, 6]] },
+  thron: { spiegel: 0.55, hemi: 0.6, rand: 0xffb0ff, waerme: [1.03, 0.97, 1.06], schatten: [0.035, 0.0, 0.07], saett: 1.2, kontrast: 0.28, licht: [[0.2, 1.8, 0.25, 0xffa030, 14, 7], [0.85, 2.0, 0.25, 0xff30b0, 16, 7.5], [0.5, 3.0, 0.7, 0x7050ff, 10, 8]] },
+  testkammer: { spiegel: 0.5, hemi: 0.72, rand: 0xffffff, waerme: [0.98, 1.0, 1.05], schatten: [0.0, 0.01, 0.035], saett: 1.25, kontrast: 0.22, licht: [[0.12, 1.6, 0.15, 0x2080ff, 20, 8], [0.62, 1.8, 0.1, 0xff7a10, 20, 8]] },
+  garten1776: { rand: 0xffe6a0, waerme: [1.06, 1.02, 0.93], schatten: [0.0, 0.012, 0.04], saett: 1.16, kontrast: 0.2 },
+  hafen: { spiegel: 0.12, rand: 0xffdc9a, waerme: [1.07, 1.0, 0.93], schatten: [0.0, 0.014, 0.045], saett: 1.16, kontrast: 0.2 },
+  fgarten: { hemi: 0.84, rand: 0xff9af0, waerme: [1.03, 0.98, 1.06], schatten: [0.03, 0.0, 0.07], saett: 1.18, kontrast: 0.24, licht: [[-5, 1.6, -9, 0x30e0ff, 14, 8], [5.5, 2.0, -9, 0xff40c0, 14, 8]] },
+  landeplatz: { spiegel: 0.7, hemi: 0.8, rand: 0x7ae8ff, waerme: [0.98, 1.0, 1.08], schatten: [0.02, 0.0, 0.06], saett: 1.24, kontrast: 0.26, licht: [[-5.5, 1.8, -8.5, 0xff3fa8, 18, 8.5], [5.5, 1.8, -8.5, 0x28d8ff, 18, 8.5]] },
+  mars: { rand: 0xffc890, waerme: [1.08, 0.98, 0.92], schatten: [0.03, 0.002, 0.055], saett: 1.14, kontrast: 0.24 },
+};
+let LAMPE = 0.84;
+// ---------- Gemalte Oberflächen (Remaster): Pinselflecken und Striche auf allen Flächen, Tusche-Schraffur im Schatten,
+// Glanzbänder auf Gold und Metall, Wände werden zum Boden hin dunkler. Das Muster hängt am Teil, nicht am Bild ----------
+const OEL = { stark: { value: 1 }, schraffur: { value: 1 } };
+const OEL_METALL = /Gold|Messing|Metall|Chrom|Stahl|Kupfer|Silber|Eisen|Lack|Blech|Krone/i, OEL_NICHT = /Himmel|Landschaft|Zifferblatt|Zettel|Tafel|Plakat|Gemaelde|Dia\b|Wasser|Meer|Glas|Schild|Leinwand|Bildschirm|Auge|Pupille/i;
+function oelfarbe(m, figur) {
+  if (!m || !m.isMeshToonMaterial || m.userData.oel || m.transparent || OEL_NICHT.test(m.name || '')) return;
+  m.userData.oel = true;
+  const eigen = k => Object.prototype.hasOwnProperty.call(m, k), alt = eigen('onBeforeCompile') ? m.onBeforeCompile : null, altKey = eigen('customProgramCacheKey') ? m.customProgramCacheKey : null;
+  const haut = /Haut|Nase|Wange/.test(m.name || ''), glanz = /Haar|Schuh|Kappe|Brille|Knopf|Lippe|Koerper|Gold|Stahl/.test(m.name || '');
+  const metall = OEL_METALL.test(m.name || ''), kraft = (figur ? 0.55 : m.map ? 0.65 : 1.35).toFixed(2);
+  m.onBeforeCompile = (sh, ren) => {
+    if (alt) alt.call(m, sh, ren);
+    sh.uniforms.oelStark = OEL.stark; sh.uniforms.oelStrich = OEL.schraffur;
+    sh.vertexShader = 'varying vec3 vOel; varying float vOelY;\n' + sh.vertexShader.replace('#include <project_vertex>', `{ vec4 ow = vec4(transformed, 1.0);
+      #ifdef USE_INSTANCING
+        ow = instanceMatrix * ow;
+      #endif
+      vOel = ow.xyz * vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz)); vOelY = (modelMatrix * ow).y; }
+      #include <project_vertex>`);
+    sh.fragmentShader = `varying vec3 vOel; varying float vOelY; uniform float oelStark; uniform float oelStrich;
+      float oelH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+      float oelN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(oelH(i), oelH(i + vec2(1.0, 0.0)), f.x), mix(oelH(i + vec2(0.0, 1.0)), oelH(i + vec2(1.0, 1.0)), f.x), f.y); }
+      vec2 oelFlaeche() { vec3 n = abs(cross(dFdx(vOel), dFdy(vOel))); return n.y > max(n.x, n.z) ? vOel.xz : n.x > n.z ? vOel.zy : vOel.xy; }
+      ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      if (oelStark > 0.0) {
+        vec2 os = oelFlaeche(), od = mat2(0.82, -0.57, 0.57, 0.82) * os; float ok = ${kraft} * oelStark, fern = 1.0 - smoothstep(9.0, 26.0, vViewPosition.z);
+        float fleck = oelN(os * ${figur ? '4.5' : '1.15'}) * 0.65 + oelN(od * ${figur ? '9.0' : '2.9'}) * 0.35 - 0.5;
+        float strich = oelN(od * ${figur ? 'vec2(7.0, 34.0)' : 'vec2(2.2, 19.0)'} + fleck * 2.0) - 0.5;
+        diffuseColor.rgb *= 1.0 + ok * (fleck * 0.5 + strich * 0.24 * fern);
+        diffuseColor.rgb += ok * fleck * vec3(0.05, 0.004, -0.06) * (0.4 + diffuseColor.rgb);
+        diffuseColor.rgb *= mix(1.0, ${figur ? '0.86 + 0.14 * smoothstep(0.0, 1.1, vOelY)' : '0.74 + 0.26 * smoothstep(-0.02, 0.85, vOelY)'}, oelStark * ${figur ? '1.0' : 'smoothstep(0.04, 0.12, vOelY)'});
+      }`).replace('#include <opaque_fragment>', `if (oelStark > 0.0) {
+        ${metall ? `vec3 mr = reflect(-normalize(vViewPosition), normalize(normal));   // Glanzband wie gemaltes Metall
+        outgoingLight *= 0.74 + 0.5 * smoothstep(-0.35, 0.55, mr.y); outgoingLight += (0.35 + diffuseColor.rgb) * smoothstep(0.62, 0.68, mr.y) * (1.0 - smoothstep(0.84, 0.88, mr.y)) * 0.42;` : ''}
+        ${figur ? `{ vec3 fn = normalize(normal), fv = normalize(vViewPosition), fl = normalize(vec3(-0.45, 0.75, 0.6)); float hell = dot(fn, fl);   // Formlicht: Figuren wirken rund statt ausgeschnitten
+          outgoingLight *= mix(${haut ? 'vec3(0.88, 0.70, 0.72)' : 'vec3(0.70, 0.66, 0.82)'}, vec3(1.0), smoothstep(-0.55, 0.65, hell));
+          float gl = pow(max(dot(fn, normalize(fl + fv)), 0.0), ${glanz ? '46.0' : '16.0'}); outgoingLight += vec3(1.0, 0.95, 0.9) * ${glanz ? 'smoothstep(0.25, 0.55, gl) * 0.5' : 'gl * 0.07'}; }` : ''}
+        float oh = dot(outgoingLight, vec3(0.333)) / max(0.04, dot(diffuseColor.rgb, vec3(0.333)));
+        vec2 ost = oelFlaeche(); float ol = (ost.x + ost.y) * ${figur ? '34.0' : '15.0'} + oelN(ost * 3.0) * 1.4, ob = fwidth(ol);
+        float linie = smoothstep(0.30 + ob, 0.30 - ob, abs(fract(ol) - 0.5)) * (1.0 - smoothstep(0.22, 0.5, ob));   // Tusche-Schraffur, wo wenig Licht hinkommt
+        outgoingLight *= 1.0 - oelStrich * linie * 0.2 * (1.0 - smoothstep(0.3, 0.72, oh));
+      }
+      #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => (altKey ? altKey.call(m) : alt ? alt.toString() : '') + '|oel' + (figur ? 'f' : '') + (metall ? 'm' : '') + (haut ? 'h' : '') + (glanz ? 'g' : '') + kraft;
+  m.needsUpdate = true;
+}
+function oelAuftragen(R) {
+  R.scene.traverse(o => { if (!o.isMesh || o.isSkinnedMesh) return; let f = false; for (let p = o; p && !f; p = p.parent) f = /^Figur_/.test(p.name || ''); for (const m of [].concat(o.material)) oelfarbe(m, f); });
+}
+function stimmungBauen(R, id) {
+  const S = STIMMUNG[id]; if (!S || R.stimmung) return; R.stimmung = S; if (!SPARSAM && !HANDY) oelAuftragen(R); const I = R.innen, g = R.akzent = [];
+  for (const [x, h, z, farbe, stark, weit] of S.licht || []) {
+    const p = new THREE.PointLight(farbe, stark * LAMPE, weit * 1.35, 1.35);
+    if (I) p.position.set(I.x0 + (I.x1 - I.x0) * x, h, I.z0 + (I.z1 - I.z0) * z); else p.position.set(x, h, z);
+    R.scene.add(p); g.push(p);
+  }
+  R.scene.traverse(o => { if (o.isHemisphereLight && !R.hemi) R.hemi = { o, basis: o.intensity }; });
+}
 function randLicht(m) {
   if (!m || m.userData.randLicht || !m.isMeshToonMaterial) return;
   m.userData.randLicht = true;
   m.onBeforeCompile = sh => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{ float fr = 1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
-      outgoingLight += vec3(1.0, 0.8, 0.6) * pow(fr, 2.8) * 0.3; }
+    sh.uniforms.randFarbe = RAND_FARBE;
+    sh.fragmentShader = 'uniform vec3 randFarbe;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `{ float fr = 1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
+      float oben = 0.55 + 0.45 * normalize(normal).y;   // Kantenlicht in der Farbe des Raums: weicher Saum plus gemalte Kante
+      outgoingLight += randFarbe * (pow(fr, 2.6) * 0.3 + smoothstep(0.6, 0.74, fr) * 0.34 * oben); }
       #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'randlicht';
@@ -571,6 +669,7 @@ function figurVerbiegen(id, holder) {
 
 // ---------- Gelenke der Helden (wie figur_rig.py / figur_frames.py, stufenlos) ----------
 const RIGS = {
+  wilma: WILMA_RIG,
   bernard: { P: 'BR_', hz: 0.98, sole: 0.14, thigh: 0.43, shin: 0.41, stride: 0.26, knee: 0.75, abd: 0.06, mouth: 'RB_Mund', eyes: ['RB_PupilleL', 'RB_PupilleR'],
     rest: { tR: -0.12, tL: -0.12, kR: 0.24, kL: 0.24, lean: 0.11 },   // Nerd-Haltung wie im Original: Knie leicht eingeknickt, Oberkörper vorgebeugt
     gang: { eR: 0.35, eL: 0.35 }, zappel: 'glasses' },   // angewinkelte Arme beim Gehen; im Stand schiebt er ab und zu nervös die Brille hoch
@@ -586,6 +685,12 @@ function pose(rig, kw) {
 const POSES = {   // Blender-Werte aus figur_frames.py
   talk0: { aR: -1.0, eR: 0.95, aL: 0.7, eL: 0.9, lean: 0.08, roll: 0.06 },
   talk1: { aR: -0.2, eR: 0.55, aL: 1.25, eL: 0.75, lean: -0.04, roll: -0.06 },
+  rede0: { aR: -1.0, eR: 1.05, aL: 0.5, eL: 0.6, lean: 0.12, roll: 0.09, kopfN: 0.12, kopfR: -0.12 },            // eine Hand erklärt
+  rede1: { aR: -0.6, eR: 0.95, aL: 0.6, eL: 0.95, xR: -0.75, xL: 0.75, lean: -0.1, kopfN: -0.1, kopfR: 0.16 },   // beide Hände: „was weiß denn ich?“
+  rede2: { xR: -1.95, aR: -0.35, eR: 0.3, aL: 0.25, eL: 0.6, lean: -0.05, roll: -0.12, kopfN: -0.14 },             // Arm hoch: „Aha!“
+  rede3: { aR: 0.25, eR: 1.1, aL: 1.45, eL: 0.25, lean: 0.2, roll: -0.08, kopfN: 0.18, kopfR: 0.14 },              // vorbeugen, andere Hand nach vorn
+  rede4: { xR: -0.95, aR: -0.35, eR: 0.35, xL: 0.95, aL: 0.35, eL: 0.35, lean: -0.14, roll: 0.1, kopfN: -0.06, kopfR: -0.18 },   // Arme weit offen
+  knopf: { aR: -1.75, eR: 0.35, xR: -0.1, lean: 0.12, kopfN: -0.1 },   // Wilma sieht überall Knöpfe
   reach: { aR: -1.35, eR: 0.15 }, pick: { aR: -0.9, eR: 0.2, aL: 0.3, tR: -0.75, tL: -0.75, kR: 1.5, kL: 1.5, lean: 0.32 },
   pull: { aR: -1.1, eR: 0.5, lean: -0.1, tR: -0.25, tL: -0.25, kR: 0.5, kL: 0.5 }, wave: { xR: -2.45, aR: 0.15, eR: 0.3 },
   pour: { aR: -1.25, eR: 0.7, aL: -1.05, eL: 0.6, lean: 0.06 }, eat: { aR: -1.85, eR: 0.0, xR: 0.74 }, think: { aR: -1.61, eR: 0.15, xR: 0.89 },
@@ -612,6 +717,7 @@ const POSES = {   // Blender-Werte aus figur_frames.py
 // und schiebt die Brille hoch, Laverne streckt sich gähnend
 const IDLE_AB = 8000, IDLE_TAKT = 14000;
 const IDLE = {
+  wilma: { dauer: 3000, laut: 'click', pose: (rig, t) => pose(rig, { aR: -1.7, eR: 0.3 + 0.55 * Math.max(0, Math.sin(t * 0.011)), xR: 0.12 * Math.sin(t * 0.0037), lean: 0.1, kopfR: 0.12 * Math.sin(t * 0.004) }) },   // drückt unsichtbare Knöpfe
   hoagie: { dauer: 3400, laut: 'airguitar', pose: (rig, t) => pose(rig, { aL: 1.15, eL: 0.35, xL: 0.55, aR: -0.35, eR: 1.35 + 0.4 * Math.sin(t * 0.045), xR: -0.35, lean: -0.14, roll: 0.07 * Math.sin(t * 0.012),
     tR: -0.15, tL: -0.15, kR: 0.3 + 0.2 * Math.sin(t * 0.024), kL: 0.3 + 0.2 * Math.sin(t * 0.024) }) },
   bernard: { dauer: 2800, laut: 'tick', pose: (rig, t, k) => mix(pose(rig, { aL: 1.55, eL: 1.95, xL: 0.25, lean: 0.07 }), pose(rig, POSES.glasses), Math.max(0, Math.min(1, (k - 0.5) * 6))) },
@@ -624,6 +730,36 @@ function setRot(fig, name, x, y, z) {   // Blender-Euler XYZ im Blender-Raum -> 
   _q.setFromEuler(_e.set(x, y, z, 'ZYX'));
   o.quaternion.set(_q.x, _q.z, -_q.y, _q.w);
 }
+// Cartoon-Schwung: Jede Haltung ist nur ein Ziel, die Gelenke federn dorthin, schießen übers Ziel hinaus und pendeln aus.
+// Der Kopf hängt als Letzter dran und kommt immer einen Tick später an als der Oberkörper.
+const SCHWUNG = { stand: [210, 17], gang: [900, 48], luft: [420, 26], kopf: [130, 10] };   // [Federkraft, Dämpfung]
+function schwingen(f, ziel, dt, art) {
+  let S = f.schwung;
+  if (!S || dt > 250) S = f.schwung = { p: Object.assign({}, ziel), v: {}, kn: 0, kr: 0, vn: 0, vr: 0 };
+  const [k, d] = SCHWUNG[art], n = Math.max(1, Math.ceil(dt / 8)), h = Math.min(dt, 100) / 1000 / n, P = S.p, V = S.v;
+  for (let i = 0; i < n; i++) {
+    for (const key in ziel) {
+      if (typeof ziel[key] !== 'number' || key === 'kopfN' || key === 'kopfR') { P[key] = ziel[key]; continue; }
+      if (typeof P[key] !== 'number') P[key] = ziel[key];
+      V[key] = (V[key] || 0) + ((ziel[key] - P[key]) * k - (V[key] || 0) * d) * h; P[key] += V[key] * h;
+    }
+    const zn = (ziel.kopfN || 0) - (V.lean || 0) * 0.14, zr = (ziel.kopfR || 0) - (V.roll || 0) * 0.2, [kk, kd] = SCHWUNG.kopf;
+    S.vn += ((zn - S.kn) * kk - S.vn * kd) * h; S.kn += S.vn * h;
+    S.vr += ((zr - S.kr) * kk - S.vr * kd) * h; S.kr += S.vr * h;
+  }
+  if (P.ground !== undefined && ziel.ground === undefined) delete P.ground;
+  const g = Object.assign({}, P);   // Knie und Ellbogen knicken auch im Überschwung nie nach hinten durch
+  for (const key of ['kR', 'kL', 'eR', 'eL']) g[key] = Math.max(0, g[key]);
+  g.kopfN = Math.max(-0.5, Math.min(0.5, S.kn)); g.kopfR = Math.max(-0.45, Math.min(0.45, S.kr));
+  return g;
+}
+// Reden von Pose zu Pose: schnell hinein, kurz halten, nächste Geste – nie zweimal dieselbe hintereinander
+function redePose(f, t) {
+  if (!f.rede || t > f.rede.bis || t < f.rede.t0) { let n = Math.floor(Math.random() * 5); if (f.rede && n === f.rede.n) n = (n + 1) % 5; f.rede = { n, t0: t, bis: t + 480 + Math.random() * 620 }; }
+  const p = pose(f.rig, POSES['rede' + f.rede.n]), takt = Math.sin(t * 0.018);
+  p.kopfN += 0.05 * takt; p.eR += 0.12 * takt; p.eL -= 0.1 * takt;
+  return p;
+}
 function applyPose(fig, p) {
   const r = fig.rig, P = r.P;
   for (const k of 'RL') {
@@ -632,6 +768,7 @@ function applyPose(fig, p) {
     setRot(fig, `${P}Schulter${k}`, p['x' + k], p['a' + k], 0); setRot(fig, `${P}Ellbogen${k}`, 0, -p['e' + k], 0);
   }
   setRot(fig, `${P}Torso`, p.roll, p.lean, 0);
+  setRot(fig, `${P}Head`, p.kopfR || 0, p.kopfN || 0, 0);
   const drop = Math.min(...['R', 'L'].map(k => r.hz - r.sole - r.thigh * Math.cos(p['t' + k]) - r.shin * Math.cos(p['t' + k] + p['k' + k])));
   const body = fig.nodes[`${P}Body`]; if (body) body.position.set(0, p.ground === false ? 0 : -drop, 0);
 }
@@ -672,13 +809,17 @@ function fischZiel(R) { if (SPARSAM || !POST.an) return 0; if (R.flug) return 1;
 function fischBauen() {
   fischKam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   fischMat = new THREE.ShaderMaterial({
-    uniforms: { tex: { value: null }, k: { value: 0 }, z: { value: 1 }, asp: { value: ASP } },
+    uniforms: { tex: { value: null }, k: { value: 0 }, z: { value: 1 }, asp: { value: ASP }, waerme: { value: new THREE.Vector3(1, 1, 1) }, lila: { value: new THREE.Vector3() }, saett: { value: 1 }, kontrast: { value: 0 }, vignette: { value: 0 } },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: `uniform sampler2D tex; uniform float k; uniform float z; uniform float asp; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D tex; uniform float k; uniform float z; uniform float asp; uniform vec3 waerme; uniform vec3 lila; uniform float saett; uniform float kontrast; uniform float vignette; varying vec2 vUv;
       void main() {
         vec2 p = vUv * 2.0 - 1.0, a = vec2(p.x * asp, p.y);
         vec2 uv = p * (1.0 + k * dot(a, a)) * z * 0.5 + 0.5;
-        gl_FragColor = texture2D(tex, uv);
+        vec3 c = texture2D(tex, uv).rgb; float l = dot(c, vec3(0.2126, 0.7152, 0.0722));   // Farbstimmung des Raums auch ohne Nachbearbeitung
+        c = mix(vec3(l), c, saett); c = c * waerme + lila * (1.0 - clamp(l * 2.0, 0.0, 1.0));
+        vec3 kc = sqrt(clamp(c, 0.0, 1.0)); c = mix(c, kc * kc * (0.55 + 0.9 * smoothstep(0.0, 1.0, kc)), kontrast);
+        c *= 1.0 - vignette * smoothstep(0.55, 1.45, length(p * vec2(0.92, 1.0)));
+        gl_FragColor = vec4(c, 1.0);
         gl_FragColor.rgb *= 1.0 - 2.4 * k * smoothstep(0.75, 1.5, length(p));   // Linsenrand etwas dunkler
         #include <colorspace_fragment>
       }`,
@@ -692,7 +833,8 @@ function fischBauen() {
 // Szene ins Zwischenbild (mit 4× Kantenglättung, mit Linse 1,35× feiner); helle Stellen (Lampen, Fenster, Goldtoast,
 // Glibber) werden auf Viertelgröße herausgezogen und weichgezeichnet, dann alles in einem Schritt zusammengesetzt.
 const HANDY = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900;   // Telefone und kleine Tablets
-const POST = { an: !SPARSAM && !HANDY, ao: 0.72, aoRadius: 0.65, bloom: 0.6, schwelle: 0.8, saett: 1.14, waerme: [1.035, 1.0, 0.965], schattenLila: [0.014, 0.005, 0.024], vignette: 0.32 };
+const POST = { an: !SPARSAM && !HANDY, spiegel: 1, ao: 0.72, aoRadius: 0.65, bloom: 0.6, schwelle: 0.8, saett: 1.14, waerme: [1.035, 1.0, 0.965], schattenLila: [0.014, 0.005, 0.024], vignette: 0.32 };
+let spiegelMat = null, spiegelWeich = null, spiegelA = null, spiegelB = null;
 let aoMat = null, aoWeichMat = null, aoA = null, aoB = null;
 let farbA = null, farbB = null, postRT = { 1: null, 2: null }, glanzA = null, glanzB = null, hellMat = null, weichMat = null, postMat = null, postSzene = null, postKam = null, postQuad = null;
 const POST_VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -733,6 +875,31 @@ function postBauen() {
       }
       gl_FragColor = vec4(clamp(1.0 - occ / 12.0 * 2.3, 0.0, 1.0), d, 0.0, 1.0);
     }`);
+  // Spiegelnde Böden: vom Bodenpunkt aus läuft der gespiegelte Blick durchs Tiefenbild, bis er etwas trifft
+  spiegelMat = shader({ tex: { value: null }, tiefe: { value: null }, nah: { value: 0.1 }, fern: { value: 500 }, proj: { value: new THREE.Vector4() }, aufl: { value: new THREE.Vector2() }, hoch: { value: new THREE.Vector3() }, kamY: { value: 1 } },
+  `uniform sampler2D tex; uniform sampler2D tiefe; uniform float nah; uniform float fern; uniform vec4 proj; uniform vec2 aufl; uniform vec3 hoch; uniform float kamY; varying vec2 vUv;
+    float lin(vec2 uv) { float zn = textureLod(tiefe, uv, 0.0).x * 2.0 - 1.0; return 2.0 * nah * fern / (fern + nah - zn * (fern - nah)); }
+    vec3 lage(vec2 uv) { float d = lin(uv); vec2 n = uv * 2.0 - 1.0; return vec3(d * (n.x + proj.z) / proj.x, d * (n.y + proj.w) / proj.y, -d); }
+    void main() {
+      gl_FragColor = vec4(0.0); vec3 P = lage(vUv); float hy = dot(hoch, P) + kamY; if (hy > 0.09 || hy < -0.12 || -P.z > 40.0) return;
+      vec2 px = 1.5 / aufl; vec3 N = normalize(cross(lage(vUv + vec2(px.x, 0.0)) - P, lage(vUv + vec2(0.0, px.y)) - P)); if (abs(dot(N, hoch)) < 0.9) return;
+      vec3 V = normalize(P), S = reflect(V, hoch); float zufall = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), t = 0.03 + 0.05 * zufall, vor = 0.0;
+      for (int i = 0; i < 26; i++) {
+        vec3 Q = P + S * t; if (Q.z > -nah) return; vec2 q = vec2(Q.x * proj.x / -Q.z - proj.z, Q.y * proj.y / -Q.z - proj.w) * 0.5 + 0.5;
+        if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) return;
+        float tief = -Q.z - lin(q);
+        if (tief > 0.0 && tief < 0.25 + t * 0.22) {
+          for (int j = 0; j < 4; j++) { float mi = (vor + t) * 0.5; Q = P + S * mi; vec2 qm = vec2(Q.x * proj.x / -Q.z - proj.z, Q.y * proj.y / -Q.z - proj.w) * 0.5 + 0.5; if (-Q.z - lin(qm) > 0.0) { t = mi; q = qm; } else vor = mi; }
+          vec2 rand = smoothstep(vec2(0.0), vec2(0.09), q) * smoothstep(vec2(0.0), vec2(0.09), 1.0 - q);
+          float fr = 0.45 + 0.55 * pow(1.0 - max(0.0, dot(-V, hoch)), 2.0), a = rand.x * rand.y * fr * (1.0 - smoothstep(2.0, 6.5, t)) * mix(1.0, 0.16, smoothstep(0.006, 0.016, hy));   // Teppiche liegen höher und bleiben matt
+
+          gl_FragColor = vec4(min(textureLod(tex, q, 0.0).rgb, 1.5) * a, a); return;
+        }
+        vor = t; t *= 1.24; t += 0.015;
+      }
+    }`);
+  spiegelWeich = shader({ tex: { value: null }, schritt: { value: new THREE.Vector2() } }, `uniform sampler2D tex; uniform vec2 schritt; varying vec2 vUv;
+    void main() { vec4 c = vec4(0.0); for (int x = -1; x <= 1; x++) for (int y = -2; y <= 2; y++) c += texture2D(tex, vUv + vec2(float(x), float(y) * 1.6) * schritt); gl_FragColor = c / 15.0; }`);
   // weichzeichnen, aber nur zwischen Punkten ähnlicher Tiefe – sonst bekämen Figuren einen dunklen Hof
   aoWeichMat = shader({ tex: { value: null }, schritt: { value: new THREE.Vector2() } }, `uniform sampler2D tex; uniform vec2 schritt; varying vec2 vUv;
     void main() {
@@ -743,17 +910,18 @@ function postBauen() {
       }
       gl_FragColor = vec4(s / g, m.y, 0.0, 1.0);
     }`);
-  postMat = shader({ ao: { value: null }, aoStark: { value: 0 }, aoZeigen: { value: 0 }, tiefe: { value: null }, unscharf: { value: null }, dof: { value: 0 }, fokus: { value: 8 }, nah: { value: 0.1 }, fern: { value: 500 }, tex: { value: null }, glanz: { value: null }, k: { value: 0 }, z: { value: 1 }, asp: { value: ASP }, bloom: { value: POST.bloom }, saett: { value: POST.saett },
-    waerme: { value: new THREE.Vector3(...POST.waerme) }, lila: { value: new THREE.Vector3(...POST.schattenLila) }, vignette: { value: POST.vignette } },
-  `uniform sampler2D tex; uniform sampler2D glanz; uniform sampler2D tiefe; uniform sampler2D unscharf; uniform sampler2D ao; uniform float aoStark; uniform float aoZeigen; uniform float dof; uniform float fokus; uniform float nah; uniform float fern;
+  postMat = shader({ spiegel: { value: null }, spiegelStark: { value: 0 }, ao: { value: null }, aoStark: { value: 0 }, aoZeigen: { value: 0 }, tiefe: { value: null }, unscharf: { value: null }, dof: { value: 0 }, fokus: { value: 8 }, nah: { value: 0.1 }, fern: { value: 500 }, tex: { value: null }, glanz: { value: null }, k: { value: 0 }, z: { value: 1 }, asp: { value: ASP }, bloom: { value: POST.bloom }, saett: { value: POST.saett },
+    kontrast: { value: 0 }, waerme: { value: new THREE.Vector3(...POST.waerme) }, lila: { value: new THREE.Vector3(...POST.schattenLila) }, vignette: { value: POST.vignette } },
+  `uniform sampler2D tex; uniform sampler2D glanz; uniform sampler2D tiefe; uniform sampler2D unscharf; uniform sampler2D ao; uniform sampler2D spiegel; uniform float spiegelStark; uniform float aoStark; uniform float aoZeigen; uniform float dof; uniform float fokus; uniform float nah; uniform float fern;
     uniform float k; uniform float z; uniform float asp; uniform float bloom; uniform float saett;
-    uniform vec3 waerme; uniform vec3 lila; uniform float vignette; varying vec2 vUv;
+    uniform vec3 waerme; uniform vec3 lila; uniform float vignette; uniform float kontrast; varying vec2 vUv;
     void main() {
       vec2 p = vUv * 2.0 - 1.0, a = vec2(p.x * asp, p.y);
       vec2 uv = p * (1.0 + k * dot(a, a)) * z * 0.5 + 0.5;   // Fischauge (k = 0: unverzerrt)
       vec3 c = texture2D(tex, uv).rgb;
       if (aoZeigen > 0.5) { gl_FragColor = vec4(vec3(texture2D(ao, uv).r), 1.0); return; }   // Prüfansicht
       if (aoStark > 0.0) c *= mix(1.0, texture2D(ao, uv).r, aoStark * (1.0 - smoothstep(0.65, 1.0, dot(c, vec3(0.3333)))));   // Lampen bleiben hell
+      if (spiegelStark > 0.0) { vec4 sp = texture2D(spiegel, uv); c = c * (1.0 - 0.5 * sp.a * spiegelStark) + sp.rgb * spiegelStark; }
       if (dof > 0.0) {   // Kamerafahrt: was weit hinter dem Tentakel liegt, wird weich (Kino-Tiefenunschärfe)
         float zn = texture2D(tiefe, uv).x * 2.0 - 1.0, d = 2.0 * nah * fern / (fern + nah - zn * (fern - nah));
         c = mix(c, texture2D(unscharf, uv).rgb, smoothstep(fokus + 4.0, fokus + 26.0, d) * dof);
@@ -762,12 +930,14 @@ function postBauen() {
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
       c = mix(vec3(l), c, saett);                       // satter
       c = c * waerme + lila * (1.0 - clamp(l * 2.0, 0.0, 1.0));   // Lichter warm, Schatten ins Lila
+      vec3 kc = clamp(c, 0.0, 1.0); c = mix(c, sqrt(kc) * sqrt(kc) * (0.55 + 0.9 * smoothstep(0.0, 1.0, sqrt(kc))), kontrast);   // sanfte S-Kurve
       c *= 1.0 - vignette * smoothstep(0.55, 1.45, length(p * vec2(0.92, 1.0)));
       c *= 1.0 - 2.4 * k * smoothstep(0.75, 1.5, length(p));
       gl_FragColor = vec4(c, 1.0);
       #include <colorspace_fragment>
     }`);
 }
+export const oelWerte = OEL;
 export function postWerte(o) { if (o) Object.assign(POST, o); return POST; }   // zum Abstimmen und Vergleichen
 export function nachbearbeitung(an) { if (an != null) POST.an = !!an && !SPARSAM && !HANDY; return POST.an; }   // Schalter (Einstellungen, Messen)
 function postPass(mat, ziel) { postQuad.material = mat; renderer.setRenderTarget(ziel); renderer.render(postSzene, postKam); }
@@ -806,6 +976,18 @@ function postRender(R, camera, w, h) {
     aoWeichMat.uniforms.tex.value = aoA.texture; aoWeichMat.uniforms.schritt.value.set(1 / aw, 1 / ah); postPass(aoWeichMat, aoB);
   }
   postMat.uniforms.ao.value = aoAn ? aoB.texture : null; postMat.uniforms.aoStark.value = aoAn ? POST.ao : 0; postMat.uniforms.aoZeigen.value = aoAn && POST.aoZeigen ? 1 : 0;
+  const spiegel = POST.spiegel * ((R.stimmung && R.stimmung.spiegel) || 0);
+  if (spiegel > 0) {
+    const aw = Math.max(64, Math.round(rw / 2)), ah = Math.max(32, Math.round(rh / 2));
+    if (!spiegelA || spiegelA.width !== aw || spiegelA.height !== ah) {
+      if (spiegelA) { spiegelA.dispose(); spiegelB.dispose(); }
+      spiegelA = new THREE.WebGLRenderTarget(aw, ah, { type: THREE.HalfFloatType }); spiegelB = new THREE.WebGLRenderTarget(aw, ah, { type: THREE.HalfFloatType });
+    }
+    const pe = camera.projectionMatrix.elements, mw = camera.matrixWorld.elements, u = spiegelMat.uniforms;
+    u.tex.value = rt.texture; u.tiefe.value = rt.depthTexture; u.aufl.value.set(rw, rh); u.nah.value = camera.near; u.fern.value = camera.far; u.proj.value.set(pe[0], pe[5], pe[8], pe[9]); u.hoch.value.set(mw[1], mw[5], mw[9]); u.kamY.value = mw[13];
+    postPass(spiegelMat, spiegelA); spiegelWeich.uniforms.tex.value = spiegelA.texture; spiegelWeich.uniforms.schritt.value.set(1 / aw, 1 / ah); postPass(spiegelWeich, spiegelB);
+  }
+  postMat.uniforms.spiegel.value = spiegel > 0 ? spiegelB.texture : null; postMat.uniforms.spiegelStark.value = spiegel;
   const kino = !!(R.flug && fein && rt.depthTexture);
   if (kino) {   // unscharfe Farbfassung (Viertelgröße) für den Hintergrund
     weichMat.uniforms.tex.value = rt.texture; weichMat.uniforms.schritt.value.set(1 / qw, 0); postPass(weichMat, farbB);
@@ -817,6 +999,8 @@ function postRender(R, camera, w, h) {
     postMat.uniforms.fokus.value = camera.position.distanceTo(ziel); postMat.uniforms.tiefe.value = rt.depthTexture; postMat.uniforms.unscharf.value = farbA.texture;
   }
   postMat.uniforms.dof.value = kino ? 0.85 : 0;
+  const ST = R.stimmung;
+  postMat.uniforms.waerme.value.set(...(ST ? ST.waerme : POST.waerme)); postMat.uniforms.lila.value.set(...(ST ? ST.schatten : POST.schattenLila)); postMat.uniforms.saett.value = ST ? ST.saett : POST.saett; postMat.uniforms.kontrast.value = ST ? ST.kontrast : 0;
   const k = FISCH.k * fischS;
   postMat.uniforms.tex.value = rt.texture; postMat.uniforms.glanz.value = glanzA.texture; postMat.uniforms.k.value = k; postMat.uniforms.z.value = fein ? fischZ(k) : 1;
   postPass(postMat, null);
@@ -843,8 +1027,14 @@ function figurLaden(kind) {
   laedt.add(kind);
   loader.loadAsync(BASE + kind + '.glb' + V).then(g => addFig(kind, g.scene, RIGS[kind] || null), e => console.error('Echtzeit-3D Figur', kind, e));
 }
+// Eigene Figur auf Probe (Extras → „Figur“): Wilma steht, läuft, springt und redet an Bernards Stelle
+function figKind(a) {
+  if (a.kind !== 'bernard' || typeof G === 'undefined' || !G.settings.wilma) return a.kind;
+  if (!figs.wilma && !laedt.has('wilma')) { laedt.add('wilma'); try { addFig('wilma', bauWilma(), RIGS.wilma); } catch (e) { console.error('Figur Wilma', e); } }
+  return figs.wilma ? 'wilma' : a.kind;
+}
 export function owns(a, roomId) {
-  const f = figs[a.kind];
+  const f = figs[figKind(a)];
   if (!f && SPAETER.has(a.kind)) figurLaden(a.kind);
   if (!f || !rooms[roomId] || !rooms[roomId].ready || a.climb) return false;
   return f.rig || SPAETER.has(a.kind) ? true : roomId === 'hafen';
@@ -989,7 +1179,8 @@ function kameraFahren(R, t, actors) {
 }
 
 const armRay = new THREE.Raycaster();
-const weiteAuto = o => Math.max(2.0, 4.7 * (1 + o.dist / 6));   // mit Weitwinkel näher dran und trotzdem mehr im Bild
+const _farbe = new THREE.Color(); let kampfWeit = 0;   // im Gefecht rückt die Kamera etwas zurück
+const weiteAuto = o => Math.max(2.0, 4.7 * (1 + o.dist / 6) * (1 + kampfWeit));   // mit Weitwinkel näher dran und trotzdem mehr im Bild
 const WEITWINKEL = 56;   // Grad senkrecht (die Bühnenkamera hat rund 30): fast Fischauge, viel Raum im Bild
 function lenktGerade(R) { const a = typeof me === 'function' ? me() : null; return !!(a && a._gelenkt && a._lenk3d && performance.now() - a._lenk3d.t < 400); }
 const _armBox = new THREE.Box3(), _armRay = new THREE.Ray(), _armHit = new THREE.Vector3();
@@ -1419,7 +1610,7 @@ function windAn(scene) {
     m.userData.wind = true;
     const alt = Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile') ? m.onBeforeCompile : null, altKey = Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey') ? m.customProgramCacheKey : null;
     m.onBeforeCompile = (sh, r) => { if (alt) alt(sh, r); windHook(sh); };
-    m.customProgramCacheKey = () => (altKey ? altKey() : '') + '|wind';
+    m.customProgramCacheKey = () => (altKey ? altKey.call(m) : '') + '|wind';
     m.userData.outlineVertexHook = windHook;   // vendor/three/addons/effects/OutlineEffect.js übernimmt das für den Rand
     m.needsUpdate = true;
   }
@@ -2844,16 +3035,24 @@ function plattformHoehe(id, x, y, z) {
 // von einer Kante zählt der Knopf noch, und wer kurz vor der Landung drückt, springt gleich wieder ab
 const HOCKE_MS = 55;
 export function huepfen(a) {
-  const now = performance.now();
+  const now = performance.now(); a._sprungHalt3d = true;
   if (a._vorT3d || a._schub3d) return false;
   if ((a._vz3d || 0) !== 0) {
     if (a._vz3d < 0 && now - (a._bodenT3d || 0) < 150 && now - (a._jumpT3d || 0) > 350) { a._vz3d = SPRUNG_V0; a._jumpT3d = now; return true; }
+    // kurz vor der Landung: Sprung vormerken; sonst Doppelsprung (einmal pro Flug), Knopf halten = Toast-Gleitschirm
+    const q = a._pos3d, hoehe = q ? (a._z3d || 0) - plattformHoehe(a.room, q[0], q[1], a._z3d || 0) : 0;
+    if (!a._doppelt3d && !(a._vz3d < -1 && hoehe < 0.45)) {
+      a._doppelt3d = true; a._gleitOk3d = true; a._vz3d = SPRUNG_V0 * 0.96; a._jumpT3d = now; a._saltoT3d = now;
+      if (typeof Sound !== 'undefined') Sound.sfx('hopp2');
+      return true;
+    }
+    a._gleitOk3d = true;   // auch nach dem Doppelsprung noch einmal drücken und halten öffnet den Schirm
     a._sprungWunsch3d = now; return false;
   }
   a._vorT3d = now;
   return true;
 }
-export function sprungLos(a) { if (a && (a._vz3d || 0) > 2.4) a._vz3d *= 0.55; }   // Knopf früh losgelassen: kleinerer Hüpfer
+export function sprungLos(a) { if (a) { a._sprungHalt3d = false; a._gleitet3d = false; } if (a && (a._vz3d || 0) > 2.4) a._vz3d *= 0.55; }   // Knopf früh losgelassen: kleinerer Hüpfer
 function sprungAbheben(a, now) {
   if (!a._vorT3d || now - a._vorT3d < HOCKE_MS) return;
   // Kombo wie in Super Mario 64: im Laufen direkt nach der Landung wieder abspringen – höher, beim dritten mit Salto
@@ -2880,12 +3079,14 @@ export function schwerkraft(a, dt, id, px, py) {   // einen Frame Physik; px/py 
   if (z <= 0.0001 && vz === 0 && !loch) { a._bodenT3d = performance.now(); return z; }
   if (loch && z <= 0.0001 && vz === 0) vz = -0.35;
   vz -= G3D * sek;
+  a._gleitet3d = !!(a._sprungHalt3d && a._gleitOk3d && vz < -1.2 && !a._schub3d);
+  if (a._gleitet3d) vz = Math.max(vz, -1.7);   // am Toast-Gleitschirm sinkt man langsam
   z += vz * sek;
   const boden = plattformHoehe(id, px, py, z);
   if (z <= boden && vz <= 0) {
     if (vz < -2.2) { a._landT3d = performance.now(); a._landV3d = Math.min(1, -vz / 9); if (typeof Sound !== 'undefined') Sound.sfx('plumps'); }   // Platsch: Squash bei der Landung
     if (vz < -0.6) a._gelandetT3d = performance.now();   // echte Landung (für den Kombo-Sprung)
-    z = boden; a._vz3d = 0; a._bodenT3d = performance.now();
+    z = boden; a._doppelt3d = false; a._gleitOk3d = false; a._gleitet3d = false; a._vz3d = 0; a._bodenT3d = performance.now();
     if (z > 0.02) a._checkpoint3d = [a.x, a.y, z];
     if (a._sprungWunsch3d && performance.now() - a._sprungWunsch3d < 180) { a._sprungWunsch3d = 0; a._vorT3d = performance.now() - HOCKE_MS + 25; }   // vorgemerkter Sprung
   } else a._vz3d = vz;
@@ -2895,7 +3096,7 @@ export function schwerkraft(a, dt, id, px, py) {   // einen Frame Physik; px/py 
     a._schub3d = null; a._vorT3d = null;
     a.x = x; a.y = y; a.target = null; a.walking = false; a.run = false;
     if (a._res) { const done = a._res; a._res = null; done(false); }
-    a._z3d = h; a._vz3d = 0; a._respawned3d = true;
+    a._z3d = h; a._vz3d = 0; a._doppelt3d = false; a._gleitOk3d = false; a._gleitet3d = false; a._respawned3d = true;
     return h;
   }
   return z;
@@ -2923,6 +3124,9 @@ export function lenken(a, dx, dy, sek, id = a.room) {
   }
   const k = Math.min(1, sek * (kraft > 0.05 ? LAUF.beschl : LAUF.brems));
   v.x += (wx - v.x) * k; v.z += (wz - v.z) * k;
+  const fl = a._flitz3d;   // Flitzen (js/kampf3d.js): kurzer Schub in Blickrichtung
+  if (fl) { if (fl.rest > 0) { const n = Math.min(1, fl.rest / Math.max(sek, 1e-4)); fl.rest -= sek; v.x = fl.x * 11 * n; v.z = fl.z * 11 * n; } else {   // Strecke unabhängig von der Bildrate
+    a._flitz3d = null; v.x *= 0.5; v.z *= 0.5; } }
   const tempo = Math.hypot(v.x, v.z);
   if (tempo < 0.08 && kraft <= 0.05) { v.x = v.z = 0; return { stand: true }; }
   const p = toWorld(R.home, a.x, a.y, new THREE.Vector3());
@@ -2985,12 +3189,22 @@ function kartenStellen(R, liste) {
 // Nebenfiguren, die im gemalten Bild auf etwas Erhöhtem stehen oder sitzen (Spielposition = Fußpunkt auf dem Boden):
 // Höhe der Sitzfläche in Metern, sonst steckt die Figur bis zur Brust im Möbel
 const NPC_SITZ = { thron: { purple: 1.28 } };
+// Werkzeuge für js/kampf3d.js (Gegner, Würfe, Gleitschirm)
+const KAMPF_API = {
+  THREE, INK, bl, kamera: R => R.sichtKamera, get GRAD() { return GRAD; }, raum: id => (rooms[id] && rooms[id].ready ? rooms[id] : null), welt: weltVonSpiel, spiel: spielVonWelt, loch: imSprungloch,
+  sperrt: (R, x, y, z) => !!R.kisten && kisteSperrt(R, x, y, z),
+  kiste: (R, x, y, z) => !!R.kisten && R.kisten.some(({ k, o }) => k[4] > z && x > k[0] && x < k[1] && y > k[2] && y < k[3] && (!o || sichtbar(o))),   // trifft ein Punkt ein Möbel?
+  modell: kind => loader.loadAsync(BASE + kind + '.glb' + V).then(g => {
+    const root = g.scene; prep(root, { cast: true, receive: true }); const top = root.children.length === 1 ? root.children[0] : root; top.rotation.set(0, 0, 0); top.position.set(0, 0, 0); mergeUnder(top);
+    const h = new THREE.Group(); h.add(root); return h;
+  }),
+};
 // ---------- Bild für einen Spiel-Frame ----------
 let lastT = 0;
 const _vis = new Map();
 const _v2 = new THREE.Vector3(), _kv = new THREE.Vector3();
 let schattenN = 0, letzterSchatten = null;
-function curKind(actors) { const id = curId(); const a = actors.find(x => x.id === id); return a ? a.kind : null; }
+function curKind(actors) { const id = curId(); const a = actors.find(x => x.id === id); return a ? figKind(a) : null; }
 export function frame(t, actors, pxW, ctx) {
   const R = rooms[ctx.id]; if (!R || !R.ready) return null;
   const w = Math.max(320, Math.min(1440, Math.round(pxW || 1280))), h = Math.round(w * GH / GW);
@@ -3033,8 +3247,8 @@ export function frame(t, actors, pxW, ctx) {
   // verankert, damit sie bei Kamerafahrten und Dolly-Zoom wie echte Bewohner des Raums mitwandern
   const seen = new Set();
   for (const a of actors) {
-    const f = figs[a.kind]; if (!f || !a.visible || !owns(a, ctx.id)) continue;
-    seen.add(a.kind);
+    const f = figs[figKind(a)]; if (!f || !a.visible || !owns(a, ctx.id)) continue;
+    seen.add(f.id);
     if (f.holder.parent !== R.scene) R.scene.add(f.holder);
     if (a.id === curId() && a._checkpointRoom3d !== ctx.id) {
       a._checkpointRoom3d = ctx.id; a._z3d = 0; a._vz3d = 0; a._checkpoint3d = [a.x, a.y, 0]; a._frei3d = null;
@@ -3142,8 +3356,10 @@ export function frame(t, actors, pxW, ctx) {
     }
     const jubel = a._jubelT3d && now - a._jubelT3d < 1300;   // goldener Toast: zur Kamera drehen und jubeln
     if (jubel) want = Math.atan2(-(camera.position.z - p.z), camera.position.x - p.x);
+    if (ich && a._wurf3d && now - a._wurf3d.t0 < 320) want = a._wurf3d.yaw;   // zum Ziel drehen
     let dy = want - f.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-    f.yaw += dy * Math.min(1, dt / 120);
+    f.yaw += dy * Math.min(1, dt / (ich && a._wurf3d && now - a._wurf3d.t0 < 320 ? 40 : 120));
+    if (ich && typeof KAMPF !== 'undefined') KAMPF.bild(R, ctx.id, a, f, dt, KAMPF_API);
     const dreh = a._schub3d ? (now - a._schub3d.t0) * 0.03 : 0;   // getroffen: Figur wirbelt um sich selbst
     const salto = a._saltoT3d && now - a._saltoT3d < 620 ? (now - a._saltoT3d) / 620 : 0;   // dritter Kombo-Sprung: Salto vorwärts
     if (a._saltoT3d && !salto) a._saltoT3d = null;
@@ -3152,6 +3368,9 @@ export function frame(t, actors, pxW, ctx) {
       let p0 = pose(f.rig, {});
       if (a._jubelT3d && now - a._jubelT3d < 1300) { const w = Math.sin((now - a._jubelT3d) * 0.018) * 0.25; p0 = pose(f.rig, { aR: -2.7 + w, eR: 0.2, aL: 2.7 - w, eL: 0.2, xR: -0.4, xL: 0.4, lean: -0.12 }); }   // Arme hoch!
       else if (a._vorT3d) p0 = pose(f.rig, { aR: 0.5, eR: 0.4, aL: -0.5, eL: 0.4, tR: -0.7, tL: -0.7, kR: 1.3, kL: 1.3, lean: 0.25 });   // Hocke, Arme nach hinten
+      else if (a._wurf3d && now - a._wurf3d.t0 < 260) { const k = (now - a._wurf3d.t0) / 260; p0 = pose(f.rig, { aR: k < 0.3 ? 1.1 : -1.9 + k * 0.6, eR: k < 0.3 ? 1.2 : 0.1, aL: 0.6, eL: 0.6, lean: k < 0.3 ? -0.15 : 0.3 }); }   // Toast werfen
+      else if (a._flitz3d) p0 = pose(f.rig, { aR: 1.2, eR: 0.2, aL: -1.2, eL: 0.2, tR: -0.9, tL: 0.6, kR: 0.5, kL: 0.9, lean: 0.55 });
+      else if (a._gleitet3d) { const w = Math.sin(t * 0.006) * 0.25; p0 = pose(f.rig, { xR: -2.75, aR: 0.1, eR: 0.1, xL: 2.75, aL: -0.1, eL: 0.1, tR: -0.3 + w, tL: -0.3 - w, kR: 0.5, kL: 0.5, lean: 0.05 }); }   // am Schirm hängen
       else if ((a._vz3d || 0) < -3.2 || a._schub3d) {   // freier Fall: Arme rudern wie Windmühlen, Beine strampeln
         const w = t * 0.03;
         p0 = pose(f.rig, { aR: -1.6 + Math.sin(w) * 1.4, eR: 0.3, aL: 1.6 + Math.sin(w + 1.6) * 1.4, eL: 0.3, xR: -1.2, xL: 1.2, tR: Math.sin(w * 1.3) * 0.7, tL: -Math.sin(w * 1.3) * 0.7, kR: 0.6, kL: 0.6, lean: -0.15 });
@@ -3161,7 +3380,7 @@ export function frame(t, actors, pxW, ctx) {
         const k = a.pose.kind, el = (t - a.pose.t0) / Math.max(1, a.pose.dur), env = Math.sin(Math.min(1, el) * Math.PI);
         const tgt = POSES[k] ? pose(f.rig, POSES[k]) : mix(pose(f.rig, POSES[k + '0']), pose(f.rig, POSES[k + '1']), 0.5 + 0.5 * Math.sin(t * 0.012));
         p0 = mix(p0, tgt, Math.min(1, env * 1.6));
-      } else if (a.talking) p0 = mix(pose(f.rig, POSES.talk0), pose(f.rig, POSES.talk1), 0.5 + 0.5 * Math.sin(t * 0.007));
+      } else if (a.talking) p0 = redePose(f, t);
       else {
         p0.lean += 0.012 * Math.sin(t * 0.0021);   // Atmen
         const ruhe = ich && !G.busy && !G.dialog ? now - (a._ruheT3d || now) : 0, idl = IDLE[f.id];
@@ -3185,7 +3404,8 @@ export function frame(t, actors, pxW, ctx) {
           p0 = mix(p0, tgt, env);
         }
       }
-      applyPose(f, p0);
+      if (!a.talking) f.rede = null;
+      applyPose(f, schwingen(f, p0, dt, a._vorT3d || a._wurf3d || a._flitz3d || a._schub3d || Math.abs(a._vz3d || 0) > 0.15 ? 'luft' : a.walking ? 'gang' : 'stand'));
       const m = f.nodes[f.rig.mouth];
       if (m) {   // Mund: Silbentakt beim Reden; bei Staunen/Ekel fällt die Kinnlade richtig herunter
         const b = f.base[f.rig.mouth].s, ki = mf ? (mf.kinn || 0) : 0;
@@ -3197,8 +3417,14 @@ export function frame(t, actors, pxW, ctx) {
       const pop = mf ? 1 + mf.pop * 1.25 : 1;   // Glubschaugen
       for (const e of f.rig.eyes) { const o = f.nodes[e]; if (o) { const b = f.base[e].s; o.scale.set(b.x * pop, (blink && pop === 1 ? 0.12 : 1) * b.y * pop, b.z * pop); } }
     } else {
-      f.root.scale.setScalar(1);
-      f.root.position.y = Math.sin(t * 0.002 + a.x) * 0.006;   // Gäste: ruhiges Atmen
+      // Nebenfiguren ohne Gelenke: der ganze Körper spielt mit – wiegen und atmen im Stand, beim Reden wippen, stauchen und kippen
+      const G_ = f.gast || (f.gast = { b: 0, n: 0, r: 0, ph: (a.x * 7.3) % 6.28 }), weich = Math.min(1, dt / 110), rd = a.talking ? 1 : 0;
+      G_.b += (rd - G_.b) * weich;
+      const silbe = Math.abs(Math.sin(t * 0.0095 + G_.ph)), hoch = 1 + 0.012 * Math.sin(t * 0.0024 + G_.ph) + G_.b * (0.085 * silbe - 0.04);
+      const zr = 0.022 * Math.sin(t * 0.0013 + G_.ph) + G_.b * 0.085 * Math.sin(t * 0.0047 + G_.ph), zn = G_.b * 0.07 * Math.sin(t * 0.0031);
+      G_.r += (zr - G_.r) * weich; G_.n += (zn - G_.n) * weich;
+      const quer = 1 / Math.sqrt(hoch);
+      f.root.scale.set(quer, hoch, quer); f.root.rotation.set(G_.r, 0, G_.n); f.root.position.y = 0;   // Füße bleiben am Boden
     }
   }
   // Mitspieler und Gäste vor der Linse oder zwischen Kamera und Spielfigur werden durchsichtig (dicht davor ganz weg) –
@@ -3219,23 +3445,33 @@ export function frame(t, actors, pxW, ctx) {
         }
       }
     }
+    if (v && f.id === ichKind && typeof KAMPF !== 'undefined' && KAMPF.blinkt()) v = false;
+    if (v && f.id === 'purple' && typeof KAMPF !== 'undefined' && KAMPF.bossAktiv()) v = false;   // Lila kämpft gerade als Riese   // getroffen: kurz blinken
     f.holder.visible = v;
     f.alphaS = (f.alphaS == null ? 1 : f.alphaS) + (ziel - (f.alphaS == null ? 1 : f.alphaS)) * Math.min(1, dt / 160);
     if (v) figurAlpha(f, f.alphaS > 0.985 ? 1 : f.alphaS);
   }
+  stimmungBauen(R, ctx.id);
+  if (R.stimmung && R.akzentAn !== !(nurSchnell || SPARSAM || HANDY)) { R.akzentAn = !(nurSchnell || SPARSAM || HANDY);   // auch schwache PCs behalten die farbigen Lampen, nur „niedrig“ und Handys nicht
+    for (const l of R.akzent) l.visible = R.akzentAn; if (R.hemi && R.stimmung.hemi) R.hemi.o.intensity = R.hemi.basis * (R.akzentAn ? R.stimmung.hemi * 0.82 : 1); if (R.gewitter) R.gewitter.licht = null; }
+  { const c = _farbe.setHex(R.stimmung ? R.stimmung.rand : 0xffcc99); RAND_FARBE.value.set(c.r, c.g, c.b); }
+  { const w = typeof KAMPF !== 'undefined' ? KAMPF.weite() : 0; kampfWeit += (w - kampfWeit) * 0.04; }
+  if (R.ohneSchatten !== ohneSchatten) { R.ohneSchatten = ohneSchatten; R.scene.traverse(o => { if (o.isLight && o.shadow && (o.castShadow || o.userData.schatten)) { o.userData.schatten = true; o.castShadow = !ohneSchatten; } }); }
   schattenN = (schattenN + 1) % 2;
   if (renderer.shadowMap.enabled && (schattenN === 0 || R !== letzterSchatten)) { renderer.shadowMap.needsUpdate = true; letzterSchatten = R; }
   fischS = fischZiel(R);
+  R.sichtKamera = camera; OEL.stark.value = nurSchnell || !POST.an ? 0 : 1;   // schwache Grafikchips: Licht ja, Pinselmuster nein
   if (POST.an) postRender(R, camera, w, h);
-  else if (fischS > 0.01) {
+  else if (fischS > 0.01 || nurSchnell || (R.stimmung && !SPARSAM)) {   // ein einziger billiger Bildschritt statt 4×-Kantenglättung der Leinwand
     if (!fischMat) fischBauen();
-    const rw = Math.min(2560, Math.round(w * FISCH.ss)), rh = Math.round(h * rw / w);
+    const rw = Math.min(2560, Math.round(w * (nurSchnell ? 1.1 : POST.an ? FISCH.ss : 1.2))), rh = Math.round(h * rw / w);
     if (!fischRT || fischRT.width !== rw || fischRT.height !== rh) {
       if (fischRT) fischRT.dispose();
       fischRT = new THREE.WebGLRenderTarget(rw, rh, { samples: 0, colorSpace: THREE.SRGBColorSpace });
     }
     renderer.setRenderTarget(fischRT); effect.render(R.scene, camera); renderer.setRenderTarget(null);
     const k = FISCH.k * fischS; fischMat.uniforms.tex.value = fischRT.texture; fischMat.uniforms.k.value = k; fischMat.uniforms.z.value = fischZ(k);
+    { const S = R.stimmung, u = fischMat.uniforms; if (S) { u.waerme.value.set(...S.waerme); u.lila.value.set(...S.schatten); u.saett.value = S.saett; u.kontrast.value = S.kontrast; u.vignette.value = POST.vignette; } else { u.waerme.value.set(1, 1, 1); u.lila.value.set(0, 0, 0); u.saett.value = 1; u.kontrast.value = 0; u.vignette.value = 0; } }
     renderer.render(fischSzene, fischKam);
   } else effect.render(R.scene, camera);
   return renderer.domElement;
@@ -3280,6 +3516,11 @@ export function hoehenProbe(id, bx, by) {   // Fehlersuche: alle Flächen senkre
   const R = rooms[id || letzterRaum]; if (!R || !R.ready) return null;
   const rc = new THREE.Raycaster(new THREE.Vector3(bx, 12, -by), new THREE.Vector3(0, -1, 0)); rc.camera = R.camera;   // Sprites brauchen eine Kamera
   return rc.intersectObjects(R.scene.children, true).filter(h => !/Figur|Points/.test(h.object.name)).slice(0, 6).map(h => h.point.y.toFixed(2) + ' ' + (h.object.name || h.object.parent && h.object.parent.name));
+}
+export function figurKnoten(kind) {   // Fehlersuche: Gelenke und Höhe einer Figur
+  const f = figs[kind]; if (!f) return null;
+  const n = []; f.holder.traverse(o => { if (o.name && !o.isMesh) n.push(o.name + (o.children.length ? '(' + o.children.length + ')' : '')); });
+  return { top: f.top, nodes: n.slice(0, 60) };
 }
 export function windZahl(id) { const R = rooms[id || letzterRaum]; if (!R || !R.ready) return null; const m = new Set(); R.scene.traverse(o => { if (o.isMesh && o.material && o.material.userData && o.material.userData.wind) m.add(o.material); }); return m.size; }
 export function gitterInfo(id) { const R = rooms[id || letzterRaum]; const g = R && R.blickGitter; return g ? { dreiecke: g.tris.length / 9, zellen: g.zellen.size, ms: g.ms } : g; }

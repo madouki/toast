@@ -205,6 +205,52 @@ function R(c, x, y, w, h, fill, lw = 3, r = 0, stroke) {
   else schiefKasten(c, x, y, w, h, r);
   fs(c, fill, lw, stroke, [x, y, x + w, y + h]);
 }
+// ---------- Bedienung im DOTT-Stil: nichts ist gerade. Handgeschnittene, windschiefe Flächen mit dicker Tusche, die
+// Farbe sitzt wie ein schlechter Druck leicht daneben, Tentakel schlingen sich um die großen Tafeln ----------
+const TUSCHE = '#150722';
+const TINTEN = { lila: ['#a052ea', '#5a22a8'], gruen: ['#7ed04a', '#2c8a34'], pink: ['#f26ab4', '#a82878'], tuerkis: ['#4cd0c4', '#167e90'], gold: ['#ffe45a', '#ff9d1c'], orange: ['#ffae48', '#d85a18'], nacht: ['#4a2a86', '#1f1046'], dunkel: ['rgba(74,44,134,0.93)', 'rgba(28,14,62,0.93)'] };
+function schiefPfad(c, x, y, w, h, k, s, d = 0) {   // vier schiefe Ecken, Kanten gebogen; d = nach innen gerückt
+  const z = i => (((Math.imul(s, 2654435761) >>> (i * 3)) & 15) / 7.5 - 1) * k, P = [[x + d + Math.abs(z(0)), y + d + z(1) * 0.6], [x + w - d + z(2) * 0.4, y + d - z(3) * 0.6], [x + w - d - Math.abs(z(4)) * 0.8, y + h - d + z(5) * 0.6], [x + d + z(6) * 0.4, y + h - d - z(7) * 0.6]];
+  const B = [[0, -k * 0.7], [k * 0.55, 0], [0, k * 0.6], [-k * 0.55, 0]], e = 0.09;   // Mitte jeder Kante beult nach außen, Ecken knapp gerundet
+  c.beginPath();
+  for (let i = 0; i < 4; i++) {
+    const a = P[i], b = P[(i + 1) % 4], v = P[(i + 3) % 4], l = Math.hypot(b[0] - a[0], b[1] - a[1]), lv = Math.hypot(v[0] - a[0], v[1] - a[1]), g = Math.min(l, lv) * e + 2;
+    const ein = [a[0] + (v[0] - a[0]) / lv * g, a[1] + (v[1] - a[1]) / lv * g], aus = [a[0] + (b[0] - a[0]) / l * g, a[1] + (b[1] - a[1]) / l * g], end = [b[0] + (a[0] - b[0]) / l * g, b[1] + (a[1] - b[1]) / l * g];
+    if (!i) c.moveTo(ein[0], ein[1]); c.quadraticCurveTo(a[0], a[1], aus[0], aus[1]);
+    c.quadraticCurveTo((a[0] + b[0]) / 2 + B[i][0], (a[1] + b[1]) / 2 + B[i][1], end[0], end[1]);
+  }
+  c.closePath();
+}
+// Tentakelarm entlang einer Kurve (Punkte), wird dünner; Saugnäpfe auf einer Seite
+function tentakelArm(c, pts, r0, r1, farbe = '#9a48e4', dunkel = '#5c1fa8', napf = '#f0b8ff', seite = 1) {
+  const n = 46, q = []; for (let i = 0; i <= n; i++) { const t = i / n * (pts.length - 1), a = Math.min(pts.length - 2, Math.floor(t)), f = t - a, g = j => pts[Math.max(0, Math.min(pts.length - 1, j))], [p0, p1, p2, p3] = [g(a - 1), g(a), g(a + 1), g(a + 2)], cr = o => 0.5 * (2 * p1[o] + (p2[o] - p0[o]) * f + (2 * p0[o] - 5 * p1[o] + 4 * p2[o] - p3[o]) * f * f + (3 * p1[o] - p0[o] - 3 * p2[o] + p3[o]) * f * f * f); q.push([cr(0), cr(1), r0 + (r1 - r0) * Math.pow(i / n, 0.85)]); }
+  c.save(); c.lineCap = c.lineJoin = 'round';
+  for (const [dr, f, ox] of [[3.6, TUSCHE, 0], [0, dunkel, 0], [-0.28, farbe, -0.16]]) for (let i = 1; i <= n; i++) { const a = q[i - 1], b = q[i], rr = dr > 0 ? b[2] + dr : b[2] * (1 + dr); c.strokeStyle = f; c.lineWidth = Math.max(1, rr * 2); c.beginPath(); c.moveTo(a[0] + ox * b[2], a[1] + ox * b[2]); c.lineTo(b[0] + ox * b[2], b[1] + ox * b[2]); c.stroke(); }
+  let weg = 0; for (let i = 2; i < n - 1; i++) { const a = q[i - 1], b = q[i]; weg += Math.hypot(b[0] - a[0], b[1] - a[1]); if (weg < b[2] * 1.15) continue; weg = 0; const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l * seite, ny = (b[0] - a[0]) / l * seite, u = b[0] + nx * b[2] * 0.45, v = b[1] + ny * b[2] * 0.45; c.beginPath(); c.arc(u, v, b[2] * 0.34, 0, 7); c.fillStyle = napf; c.fill(); c.lineWidth = Math.max(0.8, b[2] * 0.1); c.strokeStyle = dunkel; c.stroke(); c.beginPath(); c.arc(u, v, b[2] * 0.13, 0, 7); c.fillStyle = dunkel; c.fill(); }
+  c.restore();
+}
+function atomStern(c, x, y, r, f, dreh = 0) { c.beginPath(); for (let i = 0; i < 8; i++) { const w = dreh + i * Math.PI / 4, k = i % 2 ? r * 0.26 : r; c.lineTo(x + Math.cos(w) * k, y + Math.sin(w) * k * (i % 4 ? 0.8 : 1)); } c.closePath(); c.fillStyle = f; c.fill(); }
+// art: 'tafel' (Menü) | 'knopf' | 'gold' | 'glas' (HUD); hot = Maus darüber; tinte = Name aus TINTEN
+function Tafel(c, x, y, w, h, rad, art = 'tafel', hot = false, rand, tinte) {
+  if (c.isPix) { R(c, x, y, w, h, art === 'gold' ? '#ffd23a' : hot ? '#3a2758' : '#1f1432', 2, rad, rand || (hot ? '#ffe066' : '#5a4290')); return; }
+  const s = (Math.round(w) * 7919 + Math.round(h) * 104729 + (art === 'knopf' ? Math.round(y) * 31 : 0)) >>> 0, k = art === 'tafel' ? 13 : Math.min(7, h * 0.13, w * 0.12), lw = art === 'tafel' ? 7 : h > 44 ? 4.5 : 3.6;
+  const [oben, unten] = TINTEN[tinte || (art === 'tafel' ? 'nacht' : art === 'gold' ? 'gold' : art === 'glas' ? (hot ? 'lila' : 'dunkel') : 'lila')];
+  c.save(); c.lineJoin = 'round';
+  c.save(); c.translate(art === 'tafel' ? 7 : 2.5, art === 'tafel' ? 9 : 4); schiefPfad(c, x, y, w, h, k, s); c.fillStyle = art === 'glas' ? 'rgba(12,3,24,0.55)' : 'rgba(12,3,24,0.8)'; c.fill(); c.restore();
+  schiefPfad(c, x, y, w, h, k, s); c.strokeStyle = TUSCHE; c.lineWidth = lw * 2; c.stroke();
+  const g = c.createLinearGradient(x, y, x + w * 0.15, y + h); g.addColorStop(0, oben); g.addColorStop(1, unten); c.fillStyle = g; c.fill();
+  c.clip();
+  if (art === 'tafel') {   // Zeitwirbel und Atomsterne im Hintergrund, Lichtkegel von oben
+    const m = c.createRadialGradient(x + w / 2, y, 10, x + w / 2, y, Math.max(w, h) * 0.75); m.addColorStop(0, 'rgba(190,110,255,0.42)'); m.addColorStop(1, 'rgba(190,110,255,0)'); c.fillStyle = m; c.fillRect(x - 20, y - 20, w + 40, h + 40);
+    c.strokeStyle = 'rgba(170,110,240,0.13)'; c.lineWidth = 15; c.beginPath(); for (let i = 0; i < 130; i++) { const t = i * 0.16, q = 6 + t * Math.max(w, h) / 32; c.lineTo(x + w * 0.5 + Math.cos(t) * q, y + h * 0.55 + Math.sin(t) * q * 0.86); } c.stroke();
+    for (let i = 0; i < 9; i++) atomStern(c, x + 26 + ((i * 197 + s % 90) % Math.max(1, w - 52)), y + 24 + ((i * 131 + 40) % Math.max(1, h - 48)), 7 + (i % 3) * 4, i % 2 ? 'rgba(126,230,120,0.16)' : 'rgba(255,214,90,0.15)', i);
+    schiefPfad(c, x, y, w, h, k, s, 9); c.strokeStyle = '#8ade4a'; c.lineWidth = 2.6; c.stroke();
+  } else {   // Farbe sitzt „daneben“: heller Rand oben links, dunkler unten
+    schiefPfad(c, x + 2.2, y + 2.6, w, h, k, s); c.strokeStyle = rand || (hot ? '#fff2a0' : art === 'gold' ? '#fffbe0' : 'rgba(255,240,255,0.55)'); c.lineWidth = rand ? 4.4 : 3.4; c.stroke();
+    c.beginPath(); c.moveTo(x - 4, y + h + 4); c.quadraticCurveTo(x + w * 0.5, y + h * 0.62, x + w + 4, y + h * 0.78); c.lineTo(x + w + 4, y + h + 6); c.closePath(); c.fillStyle = 'rgba(20,0,50,0.16)'; c.fill();
+  }
+  c.restore();
+}
 function E(c, x, y, rx, ry, fill, lw = 3, rot = 0, stroke) {
   rx = Math.abs(rx); ry = Math.abs(ry);
   if (deco(c)) { const p = new Path2D(); p.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); return fsDeco(c, p, fill, lw, stroke, [x - rx, y - ry, x + rx, y + ry]); }
@@ -246,8 +292,8 @@ function krummText(c, s, align, px, col, stroke, strokeCol, schatten, wabbel) {
   c.textAlign = 'center';
   const pos = chars.map((ch, i) => {
     const q = (h % 997) * 0.37 + i * 2.17, wb = wabbel ? Math.sin(t * 6.5 + i * 0.85) * wabbel : 0, wb2 = wabbel ? Math.cos(t * 4.3 + i * 1.3) * wabbel : 0;
-    const p = { x: x0 + ws[i] / 2, y: ((Math.sin(i * 1.9 + h) * 0.09 + Math.sin(i * 0.7 + h * 0.13) * 0.05) * st + wb * 0.1) * px,
-      r: Math.sin(q) * 0.09 * st + wb2 * 0.07, sx: 1 + Math.sin(q * 1.3 + 1) * 0.08 * st + wb2 * 0.04, sy: 1 + Math.sin(q * 0.8 + 2) * 0.13 * st + wb * 0.06, k: Math.sin(q * 0.6 + 3) * 0.18 * st };
+    const p = { x: x0 + ws[i] / 2, y: ((Math.sin(i * 1.9 + h) * 0.055 + Math.sin(i * 0.7 + h * 0.13) * 0.04) * st + wb * 0.1) * px,
+      r: Math.sin(q) * 0.065 * st + wb2 * 0.07, sx: 1 + Math.sin(q * 1.3 + 1) * 0.05 * st + wb2 * 0.04, sy: 1 + Math.sin(q * 0.8 + 2) * 0.10 * st + wb * 0.06, k: Math.sin(q * 0.6 + 3) * 0.11 * st };
     x0 += ws[i]; p.x -= lauf / 2; return p;
   });
   const zeichne = fn => { for (let i = 0; i < chars.length; i++) { const p = pos[i]; c.save(); c.translate(p.x, p.y); c.rotate(p.r); c.transform(p.sx, 0, -p.k, p.sy, 0, 0); fn(chars[i]); c.restore(); } };
@@ -280,8 +326,8 @@ function txt(c, s, x, y, font, col, align = 'center', stroke = 0, strokeCol = OU
     c.fillStyle = col; c.fillText(s, x, y);
     return;
   }
-  c.save(); c.translate(x, y); c.rotate(((h % 9) - 4) * 0.013);   // bis 3 Grad schief
-  c.transform(1, 0, (((h >> 4) % 7) - 3) * 0.035, 1, 0, 0);   // und die ganze Zeile geschert
+  c.save(); c.translate(x, y); c.rotate(((h % 9) - 4) * 0.0075);   // leicht schief
+  c.transform(1, 0, (((h >> 4) % 7) - 3) * 0.025, 1, 0, 0);   // und die ganze Zeile geschert
   if (s.length <= 90) krummText(c, s, align, px, col, stroke, strokeCol);
   else {
     if (stroke) { c.lineWidth = stroke; c.strokeStyle = strokeCol; c.lineJoin = 'round'; c.strokeText(s, 0, 0); }
@@ -555,7 +601,7 @@ const EGG_DRAW = {
     E(c, 8, -16 - hop, 7, 5, '#e8a050', 1.6); E(c, 13, -18 - hop, 3.6, 3.4, '#e8a050', 1.4); E(c, 14.5, -19 - hop, 0.9, 0.9, OUT, 0); E(c, 11, -21 - hop, 1.6, 1.6, '#f4c090', 1);
     E(c, -18, -12, 7, 3, '#d04a4a', 1.5);
     L(c, [-15, -58, -15, -46], 1, '#888898');
-    R(c, -26, -60, 22, 12, '#fff8e0', 1.5, 2); txt(c, 'ED', -15, -51, '800 9px "Baloo 2", sans-serif', '#c02020');
+    R(c, -26, -60, 22, 12, '#fff8e0', 1.5, 2); txt(c, 'ED', -15, -51, '800 9px "Galindo", sans-serif', '#c02020');
   },
   saber(c, e, t) {   // Lichtschwert-Prototyp, an die Wand gelehnt
     if (typeof G !== 'undefined' && G.saber) return;
@@ -574,7 +620,7 @@ const EGG_DRAW = {
     c.restore();
     P(c, [-11, -18, 11, -18, 8, 0, -8, 0], '#c8643a', 2);
     R(c, -12, -21, 24, 5, '#a84e2a', 2, 1.5);
-    R(c, -2, -13, 22, 8, '#fff8e0', 1.2, 1); txt(c, 'Chuck', 9, -7, '700 6px "Baloo 2", sans-serif', '#2a1a10');
+    R(c, -2, -13, 22, 8, '#fff8e0', 1.2, 1); txt(c, 'Chuck', 9, -7, '700 6px "Galindo", sans-serif', '#2a1a10');
   },
   ed(c, e, t) {   // Onkel Ed lugt hinter dem rechten Türpfosten hervor (Gesicht nach links)
     const k = edPeek(t); if (k <= 0) return;
@@ -630,7 +676,7 @@ const EGG_DRAW = {
     const k = eggFx('draft', t, 3200);
     if (k >= 0) for (let i = 0; i < 4; i++) {
       const q = Math.max(0, Math.min(1, (k * 3200 - i * 380) / 1400));
-      if (q > 0) { c.save(); c.globalAlpha *= Math.sin(q * Math.PI); txt(c, 'EGAC'[i], -24 + i * 16, -140 - q * 30, '800 13px "Baloo 2", sans-serif', ['#9ad8ff', '#c8a8ff', '#ffd8a0', '#a8ffc8'][i], 'center', 3, OUT); c.restore(); }
+      if (q > 0) { c.save(); c.globalAlpha *= Math.sin(q * Math.PI); txt(c, 'EGAC'[i], -24 + i * 16, -140 - q * 30, '800 13px "Galindo", sans-serif', ['#9ad8ff', '#c8a8ff', '#ffd8a0', '#a8ffc8'][i], 'center', 3, OUT); c.restore(); }
     }
   },
   squirrel(c, e, t) {   // zweiköpfiges Eichhörnchen auf dem Zaun
@@ -648,7 +694,7 @@ const EGG_DRAW = {
       E(c, x + dir * 5, y + 1, 1, 0.8, '#3a2010', 0);
     }
     E(c, 0, -13, 2.5, 3, '#8a5a2a', 1);
-    if (fight) floaters(c, e, t, 0, -32, 2, (x, y, s) => txt(c, '!', x, y, `800 ${Math.round(10 * s)}px "Baloo 2", sans-serif`, '#ffe066', 'center', 3, OUT));
+    if (fight) floaters(c, e, t, 0, -32, 2, (x, y, s) => txt(c, '!', x, y, `800 ${Math.round(10 * s)}px "Galindo", sans-serif`, '#ffe066', 'center', 3, OUT));
   },
   idol(c, e, t) {   // goldenes Götzenbild auf einem Sockel mit Druckplatten
     R(c, -18, -52, 36, 52, '#8a8278', 2.5, 2); R(c, -21, -56, 42, 7, '#9a9288', 2, 2);
@@ -780,7 +826,7 @@ CHAR.bernard = (c, a, t) => {
   brows(c, a, t, 12, 27, -198.5, 10, '#3a2010', 2.8);
   pupil(c, a, t, 14, -188, 2); pupil(c, a, t, 29, -188, 2);
   if (hd(c)) { lensGlint(c, 8, -192); lensGlint(c, 23, -192); }   // Brillenglas-Reflex
-  if (po && a.pose.kind === 'think') floaters(c, a, t, 30, -214, 2, (x, y, s) => txt(c, '?', x, y, `800 ${Math.round(18 * s)}px "Baloo 2", sans-serif`, '#ffe066', 'center', 4, OUT), po.mix);
+  if (po && a.pose.kind === 'think') floaters(c, a, t, 30, -214, 2, (x, y, s) => txt(c, '?', x, y, `800 ${Math.round(18 * s)}px "Galindo", sans-serif`, '#ffe066', 'center', 4, OUT), po.mix);
   // Knollennase
   shape(c, '#efb48c', [21, -184, 38, -166], () => { c.moveTo(22, -180); c.quadraticCurveTo(31, -184, 35, -176); c.quadraticCurveTo(38, -168, 30, -167); c.quadraticCurveTo(24, -167, 22, -172); c.closePath(); });
   if (hd(c)) E(c, 30, -170.5, 1.7, 1.1, 'rgba(90,40,30,0.55)', 0);
@@ -1181,12 +1227,17 @@ function loadImg(src, tries = 3) {
 }
 const imgOk = im => im.complete && im.naturalWidth > 0;
 const PORTRAIT_3D = Object.fromEntries(['bernard', 'hoagie', 'laverne'].map(id => [id, [0, 1].map(k => loadImg(`img/portrait_${id}_${k}.png`))]));
+let WILMA_KOPF = null;
 function drawPortrait(c, id, x, y, r, bg, t = 0, talking = false) {
   c.save(); c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.clip();
   if (hd(c)) { const g = c.createRadialGradient(x - r * 0.3, y - r * 0.4, 2, x, y, r * 1.2); g.addColorStop(0, mix(bg, '#ffffff', 0.35)); g.addColorStop(1, mix(bg, '#0a0414', 0.45)); c.fillStyle = g; }
   else c.fillStyle = bg;
   c.fillRect(x - r, y - r, r * 2, r * 2);
   // HD: Porträt aus Blender (Kopf in 3D, zweites Bild mit offenem Mund zum Sprechen)
+  if (id === 'bernard' && typeof G !== 'undefined' && G.settings.wilma && G.settings.echt3d) {   // Wilma auf Probe
+    const w = WILMA_KOPF || (WILMA_KOPF = [loadImg('img/wilma/kopf0.webp'), loadImg('img/wilma/kopf1.webp')]), im = w[talking && Math.floor(t / 130) % 2 ? 1 : 0];
+    if (imgOk(im)) { c.drawImage(im, x - r * 1.12, y - r * 1.2, r * 2.24, r * 2.24); c.restore(); return; }
+  }
   const p3 = hd(c) && PORTRAIT_3D[id], im = p3 && p3.every(imgOk) && p3[talking && Math.floor(t / 130) % 2 ? 1 : 0];
   if (im) { const sz = r * 2.55; c.drawImage(im, x - sz * 0.47, y - sz * 0.43, sz, sz); c.restore(); return; }
   const [hx, hy, s] = PORTRAIT[id];
@@ -1233,7 +1284,7 @@ const ICON = {
     R(c, -13, -20, 26, 40, '#5c6470', 3, 4); R(c, -9, -16, 18, 9, '#b8e0a0', 2, 1);
     for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) R(c, -9 + j * 6.5, -3 + i * 6.5, 5, 5, '#e8e8e8', 1.2, 1);
   },
-  muenze(c) { E(c, 0, 0, 15, 15, '#e8c040'); E(c, 0, 0, 10.5, 10.5, null, 2, 0, '#a3801c'); txt(c, '25', 0, 5, '800 12px "Baloo 2", sans-serif', '#7a5a10'); },
+  muenze(c) { E(c, 0, 0, 15, 15, '#e8c040'); E(c, 0, 0, 10.5, 10.5, null, 2, 0, '#a3801c'); txt(c, '25', 0, 5, '800 12px "Galindo", sans-serif', '#7a5a10'); },
   kaffee(c) {
     for (let i = -1; i <= 1; i++) S(c, null, 2, () => { c.moveTo(i * 5, -22); c.quadraticCurveTo(i * 5 + 4, -26, i * 5, -30); }, '#c9c0d8');
     P(c, [-11, -12, 11, -12, 8, 19, -8, 19], '#f4efe6'); R(c, -14, -19, 28, 8, '#d23c2c', 2.5, 3); R(c, -9.5, -2, 19, 10, '#8a5a2a', 2, 1);

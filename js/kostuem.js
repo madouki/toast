@@ -36,7 +36,7 @@ room({
     { id: 'lachkiste_k', name: 'Lach-Box', rect: [880, 328, 40, 30], walk: [880, 388], dv: 'pick', visible: () => !!fl().clownPlatt && !fl().lachkiste },
   ],
 });
-ROOM_FX.konferenz = { verb: [0.9, 0.14], light: [1, '#fff0d0', '#2a1a3a'], bloom: 0.2, amb: ['air', 'hum'], motes: 'dust', music: 'lounge' };
+ROOM_FX.konferenz = { verb: [0.9, 0.14], light: [1, '#fff0d0', '#2a1a3a'], bloom: 0.2, amb: ['air', 'hum'], motes: 'dust', music: 'messe' };
 {
   const D = altbau3d('konferenz', {
     fill: '#3a2618',

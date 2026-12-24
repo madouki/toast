@@ -56,9 +56,9 @@ function schilderMalen(g, id) {
     if (grund) R(g, x - 2, y - 1, w + 4, h + 2, grund, 0, 3);
     const zeilen = String(ziel).split('\n');
     let fs = Math.min(h / zeilen.length * 0.92, 40);
-    g.font = `400 ${fs}px "Titan One", sans-serif`;
+    g.font = `400 ${fs}px "Slackey", sans-serif`;
     const breit = Math.max(...zeilen.map(z => g.measureText(z).width));
     if (breit > w * 1.05) fs *= w * 1.05 / breit;
-    zeilen.forEach((z, i) => txt(g, '​' + z, x + w / 2, y + h / 2 + (i - (zeilen.length - 1) / 2) * fs * 1.02 + fs * 0.36, `400 ${fs.toFixed(1)}px "Titan One", sans-serif`, s.c || '#ffe066', 'center', Math.max(1, fs * 0.1), '#140a1c'));
+    zeilen.forEach((z, i) => txt(g, '​' + z, x + w / 2, y + h / 2 + (i - (zeilen.length - 1) / 2) * fs * 1.02 + fs * 0.36, `400 ${fs.toFixed(1)}px "Slackey", sans-serif`, s.c || '#ffe066', 'center', Math.max(1, fs * 0.1), '#140a1c'));
   }
 }

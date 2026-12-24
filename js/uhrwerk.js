@@ -228,7 +228,7 @@ ROOMS.keller.objs.push({
     P(c, [898, 176, 929, 150, 960, 176], '#0e0a10', 2.5, '#1b1020');
     for (let i = 0; i < 4; i++) R(c, 902, 356 - i * 22, 58, 7, '#4a4250', 1.5, 0, '#1b1020');
     if (!c.isPix) glowAt(c, 930, 250, 30, '#ffb04a', 0.28 + Math.sin(t * 0.017) * 0.05);
-    txt(c, 'UHRWERK', 929, 138, '800 11px "Baloo 2", sans-serif', '#e8cf8a', 'center', 3, '#1b1020');
+    txt(c, 'UHRWERK', 929, 138, '800 11px "Galindo", sans-serif', '#e8cf8a', 'center', 3, '#1b1020');
     c.restore();
   },
 });

@@ -123,7 +123,7 @@ function bgLobby(c) {
   E(c, 450, 107, 19, 7, '#fff', 2.5); E(c, 447, 121, 1.6, 1.8, OUT, 0); E(c, 457, 121, 1.6, 1.8, OUT, 0);
   S(c, null, 2, () => { c.moveTo(447, 129); c.quadraticCurveTo(452, 133, 457, 129); });
   c.restore();
-  R(c, 418, 181, 64, 11, '#f2e6c0', 1.5, 2); txt(c, 'G. EDISON 1776', 450, 190, '800 8px "Baloo 2", sans-serif', '#5a3a10');
+  R(c, 418, 181, 64, 11, '#f2e6c0', 1.5, 2); txt(c, 'G. EDISON 1776', 450, 190, '800 8px "Galindo", sans-serif', '#5a3a10');
   // Wandverkleidung
   P(c, [0, 230, W, 224, W, 304, 0, 314], '#47276b');
   P(c, [0, 230, W, 224, W, 232, 0, 238], '#e2b85c', 2);
@@ -154,7 +154,7 @@ function bgLobby(c) {
   P(c, [30, 234, 262, 226, 264, 242, 30, 250], '#b0602e');
   P(c, [36, 250, 258, 242, 254, 340, 40, 348], '#7a3d1f');
   R(c, 54, 262, 88, 66, '#6a3218', 2.5, 4); R(c, 152, 258, 88, 66, '#6a3218', 2.5, 4);
-  txt(c, 'EMPFANG', 98, 300, '800 13px "Baloo 2", sans-serif', '#e2b85c');
+  txt(c, 'EMPFANG', 98, 300, '800 13px "Galindo", sans-serif', '#e2b85c');
   P(c, [60, 233, 104, 230, 108, 239, 62, 243], '#efe6cc', 2);
   E(c, 128, 237, 12, 4, '#8a6a20', 2);
   S(c, '#e2c050', 2.5, () => { c.moveTo(117, 237); c.quadraticCurveTo(128, 212, 139, 237); c.closePath(); });
@@ -170,26 +170,26 @@ function bgLobby(c) {
   E(c, 432, 308, 18, 30, '#b8482f'); E(c, 648, 308, 18, 30, '#b8482f');
   // Kaffeeautomat
   R(c, 690, 136, 96, 200, '#d23c2c', 3, 8);
-  R(c, 698, 146, 80, 32, '#ffd23a', 2.5, 4); txt(c, 'KAFFEE-O-MAT', 738, 167, '800 12px "Baloo 2", sans-serif', '#7a1a10');
+  R(c, 698, 146, 80, 32, '#ffd23a', 2.5, 4); txt(c, 'KAFFEE-O-MAT', 738, 167, '800 12px "Galindo", sans-serif', '#7a1a10');
   R(c, 700, 186, 76, 58, '#2a1a1a', 2.5, 3);
   for (let i = 0; i < 3; i++) P(c, [708 + i * 23, 234, 724 + i * 23, 234, 722 + i * 23, 212, 710 + i * 23, 212], '#f4efe6', 2);
-  txt(c, '5000', 728, 262, '800 14px "Baloo 2", sans-serif', '#ffd23a');
+  txt(c, '5000', 728, 262, '800 14px "Galindo", sans-serif', '#ffd23a');
   R(c, 706, 270, 40, 40, '#1a1010', 2.5, 4);
   R(c, 760, 254, 10, 22, '#222', 2, 2);
   E(c, 765, 292, 6, 6, '#3cf07a', 2); E(c, 765, 310, 6, 6, '#ffd23a', 2);
   P(c, [752, 196, 784, 192, 786, 206, 754, 210], '#fff', 2);
-  txt(c, 'EXTRA STARK', 769, 205, '800 6px "Baloo 2", sans-serif', '#d23c2c');
+  txt(c, 'EXTRA STARK', 769, 205, '800 6px "Galindo", sans-serif', '#d23c2c');
   // Tür zum Labor
   P(c, [826, 340, 940, 334, 940, 102, 830, 110], '#7a4a22');
   P(c, [840, 334, 928, 330, 928, 116, 842, 122], grad(c, 0, 116, 0, 334, [[0, '#103a30'], [1, '#2a7a5a']]), 2.5);
   for (let i = 0; i < 3; i++) flask(c, 862 + i * 24, 300 - i * 8, ['#7dff7a', '#ff5fa8', '#5fd3ff'][i], i);
-  R(c, 838, 74, 96, 26, '#f2e6c0', 2.5, 3); txt(c, 'LABOR', 886, 93, '800 16px "Baloo 2", sans-serif', '#7a1a10');
+  R(c, 838, 74, 96, 26, '#f2e6c0', 2.5, 3); txt(c, 'LABOR', 886, 93, '800 16px "Galindo", sans-serif', '#7a1a10');
 }
 function drawSugarBowl(c) {
   S(c, '#f4f4fa', 2.5, () => { c.moveTo(184, 216); c.quadraticCurveTo(186, 236, 202, 236); c.quadraticCurveTo(218, 236, 220, 216); c.closePath(); });
   E(c, 202, 216, 18, 5, '#dcdce8', 2.5);
   if (!fl().zucker) { c.save(); c.translate(202, 210); c.scale(0.6, 0.6); cube(c, -8, 0); cube(c, 8, 2); cube(c, 0, -8); c.restore(); }
-  txt(c, 'ZUCKER', 202, 230, '800 7px "Baloo 2", sans-serif', '#7a6a9a');
+  txt(c, 'ZUCKER', 202, 230, '800 7px "Galindo", sans-serif', '#7a6a9a');
 }
 
 room({
@@ -228,7 +228,7 @@ function drawKloModern(c, x) {
   R(c, x + 6, 140, 8, 190, 'rgba(255,255,255,0.18)', 0, 4);
   R(c, x + 16, 150, 84, 182, dark, 3, 6);
   S(c, '#ffe9a0', 2.5, () => c.arc(x + 58, 186, 12, 0, Math.PI * 2)); E(c, x + 64, 182, 10, 10, dark, 0);
-  R(c, x + 24, 212, 68, 16, '#ffd23a', 2.5, 3); txt(c, 'CHRONO-KLO', x + 58, 224, '800 10px "Baloo 2", sans-serif', '#4a1a6a');
+  R(c, x + 24, 212, 68, 16, '#ffd23a', 2.5, 3); txt(c, 'CHRONO-KLO', x + 58, 224, '800 10px "Galindo", sans-serif', '#4a1a6a');
   E(c, x + 88, 264, 5, 5, '#e2b85c', 2);
   E(c, x + 116, 176, 9, 9, '#f2e6c0'); L(c, [x + 116, 176, x + 121, 170], 2);
   E(c, x + 116, 206, 6, 6, '#3cf0ff', 2.5);
@@ -267,9 +267,9 @@ function bgLabor(c) {
   E(c, 92, 230, 5, 5, '#e2b85c', 2);
   // Tafel
   R(c, 136, 52, 182, 104, '#7a4a22', 3, 3); R(c, 144, 60, 166, 88, '#1f3a2a', 2);
-  txt(c, 'E = mc²', 192, 88, '700 18px "Baloo 2", sans-serif', '#e8f0e0');
-  txt(c, 'E = mc Toast', 238, 113, '700 15px "Baloo 2", sans-serif', '#e8f0e0'); L(c, [196, 107, 280, 107], 2, '#e8f0e0');
-  txt(c, 'Brot kaufen!', 252, 139, '700 14px "Baloo 2", sans-serif', '#ffd23a');
+  txt(c, 'E = mc²', 192, 88, '700 18px "Galindo", sans-serif', '#e8f0e0');
+  txt(c, 'E = mc Toast', 238, 113, '700 15px "Galindo", sans-serif', '#e8f0e0'); L(c, [196, 107, 280, 107], 2, '#e8f0e0');
+  txt(c, 'Brot kaufen!', 252, 139, '700 14px "Galindo", sans-serif', '#ffd23a');
   // Lüftungsgitter und Kabel über der Tafel
   R(c, 336, 56, 48, 30, '#22343a', 2.5, 3, '#17262b');
   for (let i = 0; i < 4; i++) L(c, [341, 62 + i * 6, 379, 62 + i * 6], 2, '#3d5560');
@@ -289,10 +289,10 @@ function bgLabor(c) {
   R(c, 418, 156, 64, 18, '#2a2a30', 3, 7); R(c, 498, 156, 64, 18, '#2a2a30', 3, 7);
   L(c, [490, 138, 490, 156], 4);
   R(c, 412, 102, 156, 38, '#7a2f9a', 3, 8);
-  txt(c, 'GUT-O-MAT', 490, 129, '400 21px "Titan One", sans-serif', '#ffd23a', 'center', 4, OUT);
+  txt(c, 'GUT-O-MAT', 490, 129, '400 21px "Slackey", sans-serif', '#ffd23a', 'center', 4, OUT);
   R(c, 366, 208, 26, 60, '#4a4f58', 3, 6); R(c, 372, 216, 14, 44, '#15151a', 2, 5);
   R(c, 416, 260, 92, 52, '#efe8d2', 2.5, 6);
-  txt(c, 'BÖSE', 433, 276, '800 9px "Baloo 2", sans-serif', '#c02030'); txt(c, 'GUT', 493, 276, '800 9px "Baloo 2", sans-serif', '#208040');
+  txt(c, 'BÖSE', 433, 276, '800 9px "Galindo", sans-serif', '#c02030'); txt(c, 'GUT', 493, 276, '800 9px "Galindo", sans-serif', '#208040');
   R(c, 592, 236, 22, 54, '#4a4f58', 3, 6);
   R(c, 520, 266, 60, 40, '#4a4f58', 2.5, 5);
   // Chrono-Klo
@@ -406,7 +406,7 @@ function bgGasthaus(c) {
   R(c, 466, 182, 148, 10, '#5a3a1e', 2.5, 2);
   P(c, [486, 190, 594, 190, 700, 336, 500, 344], 'rgba(255,240,180,0.16)', 0);
   // Schild
-  R(c, 650, 64, 130, 40, '#7a4a22', 3, 4); txt(c, 'Zum Krummen Kamin', 715, 89, '700 13px "Baloo 2", sans-serif', '#f2d48a');
+  R(c, 650, 64, 130, 40, '#7a4a22', 3, 4); txt(c, 'Zum Krummen Kamin', 715, 89, '700 13px "Galindo", sans-serif', '#f2d48a');
   // Kamin
   P(c, [96, 128, 190, 126, 184, 0, 102, 0], '#8f8a7e');
   const op = [34, 342, 246, 338, 238, 122, 42, 126];
@@ -531,7 +531,7 @@ function bgGarten1776(c) {
   E(c, 884, 230, 7, 7, '#3cf0ff', 2.5);
   S(c, null, 2.5, () => { c.moveTo(884, 186); c.quadraticCurveTo(904, 140, 846, 104); }, '#c03030');
   L(c, [826, 102, 826, 66], 3);
-  R(c, 794, 112, 60, 14, '#f2e6c0', 2, 2); txt(c, 'ABORT', 824, 123, '800 10px "Baloo 2", sans-serif', '#5a3a10');
+  R(c, 794, 112, 60, 14, '#f2e6c0', 2, 2); txt(c, 'ABORT', 824, 123, '800 10px "Galindo", sans-serif', '#5a3a10');
 }
 function drawShovel(c) {
   L(c, [404, 186, 428, 296], 8, OUT); L(c, [404, 186, 428, 296], 4.5, '#b07a3c');
@@ -634,7 +634,7 @@ room({
       E(c, sx + look * 3.6, sy - 7.4 - hop, 2.6, 2.4, cols[i], 1);
       P(c, [sx + look * 5.6, sy - 7.6 - hop, sx + look * 8.4, sy - 6.8 - hop, sx + look * 5.6, sy - 6 - hop], '#e8a040', 0.8);
       L(c, [sx - look * 3.6, sy - 3 - hop, sx - look * 7.5, sy - 1 - hop], 1.6, cols[i]);
-      if (Math.sin(t * 0.003 + i * 1.7) > 0.93) txt(c, '♪', sx + look * 6, sy - 13 - hop, '700 7px "Baloo 2", sans-serif', '#5a3a20');
+      if (Math.sin(t * 0.003 + i * 1.7) > 0.93) txt(c, '♪', sx + look * 6, sy - 13 - hop, '700 7px "Galindo", sans-serif', '#5a3a20');
     }
     // Pfützen vom letzten Regenguss (der Regenbogen-Zeitpunkt passt genau dazu)
     drawPuddles(c, t, [[150, 390, 46], [530, 404, 56], [830, 384, 40]], 'rgba(120,180,235,0.5)');
@@ -670,7 +670,7 @@ function drawKloFuture(c, x) {
   R(c, x + 24, 160, 72, 160, '#6a2fa8', 3, 34);
   R(c, x + 32, 170, 14, 80, 'rgba(255,255,255,0.25)', 0, 7);
   E(c, x + 60, 132, 46, 20, '#e6edf2', 3);
-  R(c, x + 30, 262, 60, 16, '#ffd23a', 2.5, 3); txt(c, 'KLO 3000', x + 60, 274, '800 10px "Baloo 2", sans-serif', '#4a1a6a');
+  R(c, x + 30, 262, 60, 16, '#ffd23a', 2.5, 3); txt(c, 'KLO 3000', x + 60, 274, '800 10px "Galindo", sans-serif', '#4a1a6a');
 }
 function bgFGarten(c) {
   c.fillStyle = grad(c, 0, 0, 0, 300, [[0, '#1c0838'], [0.6, '#6a2a7a'], [1, '#c85a8e']]); c.fillRect(0, 0, W, SH);
@@ -695,13 +695,13 @@ function bgFGarten(c) {
   P(c, [862, 340, 960, 336, 960, 86, 870, 104], '#5e2a86');
   S(c, '#1a0a2a', 3, () => { c.moveTo(884, 338); c.lineTo(884, 170); c.quadraticCurveTo(920, 116, 958, 160); c.lineTo(958, 336); c.closePath(); });
   L(c, [880, 172, 880, 336], 4, '#d8b040');
-  R(c, 872, 66, 86, 24, '#d8b040', 2.5, 3); txt(c, 'PALAST', 915, 84, '800 14px "Baloo 2", sans-serif', '#4a1a6a');
+  R(c, 872, 66, 86, 24, '#d8b040', 2.5, 3); txt(c, 'PALAST', 915, 84, '800 14px "Galindo", sans-serif', '#4a1a6a');
   drawKloFuture(c, 80);
   // Statue
   shadow(c, 350, 344, 76, 13);   // Statue
   R(c, 296, 262, 108, 78, '#8f86a6', 3, 4); R(c, 288, 254, 124, 14, '#a59cbc', 3, 3);
-  txt(c, 'SEINE LILAHEIT', 350, 298, '800 11px "Baloo 2", sans-serif', '#2a1a40');
-  txt(c, 'Herrscher der Welt', 350, 314, '700 9px "Baloo 2", sans-serif', '#2a1a40');
+  txt(c, 'SEINE LILAHEIT', 350, 298, '800 11px "Galindo", sans-serif', '#2a1a40');
+  txt(c, 'Herrscher der Welt', 350, 314, '700 9px "Galindo", sans-serif', '#2a1a40');
   c.save(); c.translate(346, 254); c.scale(0.8, 0.8); drawStatue(c); c.restore();
   // Laterne (die leuchtende Zelle wirft unten ihren grünen Schein, siehe drawLampDyn)
   S(c, '#3c2a5a', 3, () => { c.moveTo(536, 340); c.bezierCurveTo(528, 260, 560, 180, 540, 110); c.quadraticCurveTo(530, 84, 544, 68); c.lineTo(554, 70); c.quadraticCurveTo(542, 86, 550, 110); c.bezierCurveTo(570, 180, 540, 260, 552, 340); c.closePath(); });
@@ -798,9 +798,9 @@ function bgVorraum(c) {
   S(c, '#1a0a2a', 3, () => { c.moveTo(4, 340); c.lineTo(4, 170); c.quadraticCurveTo(48, 118, 92, 170); c.lineTo(92, 336); c.closePath(); });
   // Plakat
   R(c, 150, 92, 130, 146, '#ffd23a', 3, 3);
-  txt(c, 'LILA IST', 215, 116, '800 16px "Baloo 2", sans-serif', '#5b2589');
+  txt(c, 'LILA IST', 215, 116, '800 16px "Galindo", sans-serif', '#5b2589');
   c.save(); c.translate(208, 214); c.scale(0.42, 0.42); CHAR.purple(c, { talking: false, walking: false, phase: 0, seed: 1 }, 0); c.restore();
-  txt(c, 'DEIN FREUND', 215, 230, '800 13px "Baloo 2", sans-serif', '#5b2589');
+  txt(c, 'DEIN FREUND', 215, 230, '800 13px "Galindo", sans-serif', '#5b2589');
   banner(c, 296); banner(c, 640);
   // Tür zum Thronsaal
   S(c, '#3a1252', 4, () => { c.moveTo(400, 338); c.lineTo(400, 160); c.quadraticCurveTo(485, 46, 570, 160); c.lineTo(570, 334); c.closePath(); });
@@ -814,8 +814,8 @@ function bgVorraum(c) {
   R(c, 712, 96, 140, 80, '#f4f0f6', 3, 6);
   P(c, [742, 128, 760, 128, 758, 146, 744, 146], '#8a5a2a', 2);
   E(c, 752, 136, 24, 24, null, 5, 0, '#d8243a'); L(c, [736, 120, 768, 152], 5, '#d8243a');
-  txt(c, 'KAFFEE', 812, 134, '800 15px "Baloo 2", sans-serif', '#d8243a');
-  txt(c, 'VERBOTEN', 812, 154, '800 15px "Baloo 2", sans-serif', '#d8243a');
+  txt(c, 'KAFFEE', 812, 134, '800 15px "Galindo", sans-serif', '#d8243a');
+  txt(c, 'VERBOTEN', 812, 154, '800 15px "Galindo", sans-serif', '#d8243a');
 }
 
 room({

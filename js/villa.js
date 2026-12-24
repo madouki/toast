@@ -85,7 +85,7 @@ ROOMS.lobby.objs.push({
     R(c, 170, 154, 8, 200, '#4a3220', 2, '#1c1208');
     for (let i = 0; i < 6; i++) L(c, [58, 352 - i * 28, 58, 336 - i * 28], 4, '#4a3220');   // Geländerstäbe
     L(c, [58, 356, 66, 190], 5, '#54381f');
-    txt(c, '1. STOCK', 126, 168, '800 12px "Baloo 2", sans-serif', '#e8cf8a', 'center', 3, '#241735');
+    txt(c, '1. STOCK', 126, 168, '800 12px "Galindo", sans-serif', '#e8cf8a', 'center', 3, '#241735');
     c.restore();
   },
 });

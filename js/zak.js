@@ -9,7 +9,7 @@ ITEMS.tabletten = { name: 'Kopfschmerztabletten', look: () => 'Ein Röhrchen „
 ITEM_SFX.tabletten = 'click2';
 ICON.tabletten = c => {
   R(c, -9, -10, 18, 28, '#f4f2ee', 2.5, 5); R(c, -10, -18, 20, 9, '#d8323a', 2.5, 3); R(c, -7, -2, 14, 13, '#ffe27a', 1.5, 2);
-  txt(c, 'KOPF', 0, 3, '800 6px "Baloo 2", sans-serif', '#3a2a40'); txt(c, 'WEG', 0, 9, '800 6px "Baloo 2", sans-serif', '#3a2a40');
+  txt(c, 'KOPF', 0, 3, '800 6px "Galindo", sans-serif', '#3a2a40'); txt(c, 'WEG', 0, 9, '800 6px "Galindo", sans-serif', '#3a2a40');
 };
 ICON_3D.tabletten = loadImg('img/items/tabletten.png');
 { const drawn = ICON.tabletten; ICON.tabletten = c => { const im = ICON_3D.tabletten; if (hd(c) && imgOk(im)) c.drawImage(im, -30, -30, 60, 60); else drawn(c); }; }
@@ -58,7 +58,7 @@ raum3d('mars', 'img/raum_mars.jpg', {
   },
 });
 ROOMS.mars.zustand3d = { froh: marsFroh };   // Echtzeit-3D: das Gesicht schaltet im selben Moment um wie das Bild (Froh-Teile F_*)
-ROOM_FX.mars = { verb: [2.4, 0.16], light: [-1, '#ffd2a0', '#3a1a30'], bloom: 0.22, amb: ['wind', 'hum'], motes: 'dust' };
+ROOM_FX.mars = { music: 'mars', verb: [2.4, 0.16], light: [-1, '#ffd2a0', '#3a1a30'], bloom: 0.22, amb: ['wind', 'hum'], motes: 'dust' };
 GRADE.mars = ['#ff9a6a', 0.12];
 ACT.zak.refuse = item => item === 'tabletten' ? 'Die sind fürs Gesicht, nicht für mich. Mein Kopfweh heißt Redaktionsschluss und ist nicht heilbar.' : pick(['Danke, aber ich bin im Dienst. Notizblock und Kamera sind meine ganze Welt.', 'Behalt das, du brauchst es bestimmt noch.']);
 ACT.gesicht.refuse = item => item === 'tabletten' ? null : 'Mmmh. Nicht … nicht so laut. Ich habe keine Hände. Ich bin ein Gesicht.';

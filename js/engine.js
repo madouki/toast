@@ -96,7 +96,7 @@ function nameOf(key) {
   return '';
 }
 // Notizbuch und Erfolge: bei vielen Einträgen rücken die Zeilen enger zusammen, damit „Zurück“ im Bild bleibt
-const noteRow = () => NOTES.length > 14 ? 23 : 28, achRow = () => ACH.length > 26 ? 31 : 36;
+const noteRow = () => NOTES.length > 14 ? 23 : 28, achRow = () => ACH.length > 26 ? 26.5 : 36;
 function isVisible(o) { return !o.visible || o.visible(); }
 function hotspotCenter(o) { const [x, y, w, h] = o.rect; return [x + w / 2, y + Math.min(h / 2, 90)]; }
 
@@ -314,7 +314,7 @@ function futureRainBark(wet) {
 function drawHolo(room) {
   if (room.id !== 'fgarten') return;
   const cyc = 4200, n = Math.floor(G.t / cyc), k = (G.t % cyc) / cyc, text = T(HOLO_ADS[n % HOLO_ADS.length]);
-  const glitch = k < 0.06 || (k > 0.5 && k < 0.52 && n % 2 === 1), x = 648, y = 78, h = 30, fnt = '800 12px "Baloo 2", sans-serif';
+  const glitch = k < 0.06 || (k > 0.5 && k < 0.52 && n % 2 === 1), x = 648, y = 78, h = 30, fnt = '800 12px "Galindo", sans-serif';
   cx.save(); cx.font = fnt;
   const w = Math.min(196, cx.measureText(text).width + 24), fl = 0.8 + 0.2 * Math.sin(G.t * 0.031) * Math.sin(G.t * 0.0117), ox = glitch ? (Math.random() - 0.5) * 7 : 0;
   cx.globalAlpha = (glitch ? 0.35 : 0.85) * fl;
@@ -683,8 +683,8 @@ function polaroid(src) {
   const s = w / W, raum = G.state && G.screen === 'game' ? ROOMS[viewRoomId()] : null, wer = G.state ? me().name : '';
   g.save(); g.translate(rand, h + rand); g.scale(s, s);
   const text = raum ? `${T(raum.name)}${wer ? ' · ' + wer : ''}` : 'Tentakel-Toast';
-  txt(g, text, 12, unten / s * 0.62, '700 34px "Baloo 2", sans-serif', '#2a1a40', 'left');
-  txt(g, '📷 Kamera-Tentakel', (w / s) - 12, unten / s * 0.62, '600 20px "Baloo 2", sans-serif', '#7a5aa0', 'right');
+  txt(g, text, 12, unten / s * 0.62, '700 34px "Galindo", sans-serif', '#2a1a40', 'left');
+  txt(g, '📷 Kamera-Tentakel', (w / s) - 12, unten / s * 0.62, '600 20px "Galindo", sans-serif', '#7a5aa0', 'right');
   g.restore();
   return c;
 }
@@ -747,8 +747,8 @@ function drawBark(scr) {
   const b = G.bark; if (!b || G.speech) return;
   const room = ROOMS[viewRoomId()], a = b.a; if (a.room !== room.id) return;
   const sc = roomScale(room, a.y) * (a.scaleMul || 1);
-  const bsz = uf(17); cx.font = `700 ${bsz}px "Baloo 2", system-ui, sans-serif`;
-  const lines = wrap(b.text, 300 * Math.min(UIS, 1.25)), lh = bsz + 2, maxW = Math.max(...lines.map(l => krummBreite(cx, l)));
+  const bsz = uf(17); cx.font = `700 ${bsz}px "Galindo", system-ui, sans-serif`;
+  const lines = wrap(b.text, 320 * Math.min(UIS, 1.25)), lh = Math.round(bsz * (cx.isPix ? 1.1 : 1.28)), maxW = Math.max(...lines.map(l => krummBreite(cx, l)));
   let [ax, ay] = [a.x, a.y - a.h * sc - 10]; if (scr) [ax, ay] = scrPt(ax, ay);
   const x = Math.max(maxW / 2 + 12, Math.min(W - maxW / 2 - 12, ax)), y = Math.max(lines.length * lh + 4, ay);
   cx.save(); cx.globalAlpha = Math.max(0, Math.min(1, (b.until - G.t) / 300, (G.t - b.start) / 200)) * 0.92;
@@ -1475,7 +1475,8 @@ function pollPad(dt) {
     if (down(3) && !G.busy && !G.menu) showHint();
     if (down(4) && !G.busy && !G.menu && !G.dialog) cycleChar(-1);
     if (down(5) && !G.busy && !G.menu && !G.dialog) cycleChar(1);
-    if ((down(6) || down(7)) && !G.busy && !G.menu && !G.dialog) {
+    if (typeof KAMPF !== 'undefined' && KAMPF.an() && echt3dParkourAktiv()) { if (down(7)) KAMPF.wurf(); if (down(6)) KAMPF.flitzen(); }   // im 3D: RT wirft Toast, LT flitzt
+    else if ((down(6) || down(7)) && !G.busy && !G.menu && !G.dialog) {
       const ids = [null, ...VERBS.map(v => v[0])], i = ids.indexOf(G.verb);
       G.verb = ids[(i + (down(7) ? 1 : -1) + ids.length) % ids.length]; G.first = null; Sound.sfx('tick');
     }
@@ -1494,7 +1495,7 @@ function menuItems() {
   if (G.menu === 'help' || G.menu === 'ach' || G.menu === 'notes') return [back];
   if (G.menu === 'album' || G.menu === 'bios' || G.menu === 'gaeste') return [back];
   if (G.menu === 'eggs') return [{ id: 'extras', label: 'Zurück' }];
-  if (G.menu === 'extras') return [{ id: 'rock', label: 'Minispiel: Tentakel-Rock' }, { id: 'toaster', label: 'Minispiel: Gut-O-Mat' }, { id: 'album', label: `Fotoalbum (${albumList().length})` }, { id: 'bios', label: 'Figuren-Steckbriefe' }, ...(typeof GUESTS !== 'undefined' && gbKnown() ? [{ id: 'gaeste', label: `Gästebuch (${gbCount()}/${gbGesamt()})` }] : []), { id: 'eggs', label: `Fundstücke (${eggsFound()}/${Object.keys(EGGS).length})` }, { id: 'jukebox', label: 'Musikbox' }, { id: 'ach', label: `Erfolge (${achCount()}/${ACH.length})` }, back];
+  if (G.menu === 'extras') return [...(G.settings.echt3d ? [{ id: 'wilma', label: 'Figur: ' + (G.settings.wilma ? 'Wilma (Probe)' : 'Bernard') }] : []), { id: 'rock', label: 'Minispiel: Tentakel-Rock' }, { id: 'toaster', label: 'Minispiel: Gut-O-Mat' }, { id: 'album', label: `Fotoalbum (${albumList().length})` }, { id: 'bios', label: 'Figuren-Steckbriefe' }, ...(typeof GUESTS !== 'undefined' && gbKnown() ? [{ id: 'gaeste', label: `Gästebuch (${gbCount()}/${gbGesamt()})` }] : []), { id: 'eggs', label: `Fundstücke (${eggsFound()}/${Object.keys(EGGS).length})` }, { id: 'jukebox', label: 'Musikbox' }, { id: 'ach', label: `Erfolge (${achCount()}/${ACH.length})` }, back];
   if (G.menu === 'jukebox') return [...JUKEBOX.map(([id, label]) => ({ id: 'jb_' + id, label: (Sound.current === id ? '♪  ' : '') + label })), back];
   if (G.menu === 'save') return [...slotItems('save'), { id: 'export', label: 'Als Datei exportieren' }, back];
   if (G.menu === 'load') {
@@ -1513,6 +1514,8 @@ function menuItems() {
     { id: 'hotspots', label: 'Hotspot-Hilfe: ' + (G.settings.hotspots ? 'an' : 'aus') },
     { id: 'retro', label: 'Grafik: ' + (G.settings.retro ? 'Klassisch (Pixel)' : 'Remastered') },
     typeof toggleEcht3d === 'function' && { id: 'echt3d', label: '3D-Räume & freie Kamera: ' + (G.settings.echt3d ? 'an' : 'aus') },
+    typeof KAMPF !== 'undefined' && { id: 'q3d', label: '3D-Grafik: ' + ({ niedrig: 'niedrig (schnell)', hoch: 'hoch' }[G.settings.q3d] || 'automatisch') },
+    typeof KAMPF !== 'undefined' && { id: 'kampf', label: 'Fieslinge & Action (3D): ' + (KAMPF.an() ? 'an' : 'aus') },
     fsAvailable && { id: 'fs', label: 'Vollbild: ' + (isFullscreen() ? 'an' : 'aus') },
     back,
   ].filter(Boolean);
@@ -1544,6 +1547,9 @@ function menuClick(x, y) {
   else if (b.id === 'tspeed') { const o = ['langsam', 'normal', 'schnell']; G.settings.textSpeed = o[(o.indexOf(G.settings.textSpeed || 'normal') + 1) % 3]; saveSettings(); }
   else if (b.id === 'retro') toggleRetro();
   else if (b.id === 'echt3d') toggleEcht3d();
+  else if (b.id === 'wilma') { G.settings.wilma = !G.settings.wilma; saveSettings(); Sound.sfx('click'); }
+  else if (b.id === 'q3d') { const s = ['auto', 'niedrig', 'hoch']; G.settings.q3d = s[(s.indexOf(G.settings.q3d || 'auto') + 1) % 3]; saveSettings(); Sound.sfx('click'); }
+  else if (b.id === 'kampf') { G.settings.kampf = !KAMPF.an(); saveSettings(); Sound.sfx('click'); }
   else if (b.id === 'fs') { G.settings.fullscreen = !isFullscreen(); saveSettings(); toggleFullscreen(); }
   else if (/^save\d$/.test(b.id)) saveSlot(+b.id.slice(4));
   else if (/^load\d$/.test(b.id)) { if (!b.off) loadFrom(readSlot(+b.id.slice(4))); }
@@ -1581,7 +1587,7 @@ function cycleLang() {
 // ---------- Sprachleiste auf dem Titelbild: jede Sprache direkt anklickbar ----------
 const LANG_SHORT = { de: 'DE', en: 'EN', fr: 'FR', es: 'ES', ja: '日本語', zh: '中文', ko: '한국어' };
 function langPills() {
-  cx.font = '800 15px "Baloo 2", sans-serif';
+  cx.font = '800 15px "Galindo", sans-serif';
   const out = [];
   let x = 16, y = 34;
   for (const l of LANGS) {
@@ -1597,16 +1603,16 @@ function drawLangPills() {
   const pills = langPills();
   G.langPills = pills;
   cx.save();
-  txt(cx, '​Sprache · Language', 16, 24, '700 13px "Baloo 2", sans-serif', 'rgba(255,240,255,0.85)', 'left', 3, 'rgba(20,4,30,0.8)');
+  txt(cx, '​Sprache · Language', 16, 24, '700 13px "Galindo", sans-serif', 'rgba(255,240,255,0.85)', 'left', 3, 'rgba(20,4,30,0.8)');
   for (const p of pills) {
     const aktiv = (G.settings.lang || 'de') === p.id;
     const hot = inRect(G.mouse.x, G.mouse.y, p, 3);
     const lade = aktiv && Lang.state === 'loading';
     if (lade) cx.globalAlpha = 0.55 + Math.sin(G.t * 0.008) * 0.3;
-    R(cx, p.x, p.y, p.w, p.h, aktiv ? '#ffd23a' : hot ? '#3a2758' : 'rgba(30,17,50,0.82)', 2, 12, aktiv ? '#5a2a10' : hot ? '#ffe066' : '#6a52a0');
-    txt(cx, LANG_SHORT[p.id], p.x + p.w / 2, p.y + 16.5, '800 15px "Baloo 2", sans-serif', aktiv ? '#2a0a3a' : hot ? '#ffe066' : '#e6dcff');
+    Tafel(cx, p.x, p.y, p.w, p.h, 12, 'knopf', hot, undefined, aktiv ? 'gold' : hot ? 'pink' : 'nacht');
+    txt(cx, LANG_SHORT[p.id], p.x + p.w / 2, p.y + 16.5, '800 15px "Galindo", sans-serif', aktiv ? '#2a0a3a' : hot ? '#ffe066' : '#e6dcff');
     cx.globalAlpha = 1;
-    if (lade) txt(cx, Math.round(Lang.progress * 100) + ' %', p.x + p.w / 2, p.y - 5, '700 10px "Baloo 2", sans-serif', '#7dff7a', 'center', 2, '#0b0610');
+    if (lade) txt(cx, Math.round(Lang.progress * 100) + ' %', p.x + p.w / 2, p.y - 5, '700 10px "Galindo", sans-serif', '#7dff7a', 'center', 2, '#0b0610');
   }
   cx.restore();
 }
@@ -1618,7 +1624,7 @@ function langStrings() {
     Object.values(ITEMS).forEach(i => add(i.name)); Object.values(ACT).forEach(a => add(a.name)); Object.values(ROOMS).forEach(r => add(r.name));
     Object.values(OBJ).forEach(o => add(typeof o.name === 'function' ? o.name() : o.name));
     Object.values(CRITTERS).forEach(c => add(c.name)); Object.values(EGGS).forEach(e => add(e.name)); Object.values(VERB_LABEL).forEach(add);
-    Object.values(ERA).forEach(e => add(e.label)); HUD_BTNS.forEach(b => add(b[1])); HELP.forEach(add); JUKEBOX.forEach(j => add(j[1]));
+    Object.values(ERA).forEach(e => add(e.label)); HUD_BTNS.forEach(b => add(b[1])); HELP.flat().forEach(h => add(h)); JUKEBOX.forEach(j => add(j[1]));
     ACH.forEach(a => { add(a.name); add(a.desc); }); NOTES.forEach(n => add(n[1]));
     Object.values(NPC_CHATS).forEach(list => list.forEach(ch => ch.forEach(l => add(l[1])))); HOLO_ADS.forEach(add);
     for (const m of ['main', 'settings', 'extras']) { const keep = G.menu; G.menu = m; try { menuItems().forEach(it => add(it.label)); } finally { G.menu = keep; } }
@@ -1861,21 +1867,22 @@ function wrap(text, maxW) {
 function drawSpeech(scr) {
   const sp = G.speech; if (!sp) return;
   const room = ROOMS[viewRoomId()];
-  const fsz = uf(21); cx.font = `800 ${fsz}px "Baloo 2", system-ui, sans-serif`;
-  const lines = wrap(sp.text, 400 * Math.min(UIS, 1.25)), lh = fsz + 2;
+  const fsz = uf(21); cx.font = `800 ${fsz}px "Galindo", system-ui, sans-serif`;
+  const lines = wrap(sp.text, 430 * Math.min(UIS, 1.25)), lh = Math.round(fsz * (cx.isPix ? 1.1 : 1.3));
   let x = W / 2, y = 36 + lines.length * lh, col = '#ffffff';
   if (sp.a) {
     col = sp.a.color;
     if (sp.a.room === room.id && sp.a.visible) {
-      const sc = roomScale(room, sp.a.climbY != null ? sp.a.climbY : sp.a.y) * (sp.a.scaleMul || 1); x = sp.a.x; y = sp.a.y - sp.a.h * sc - 12;
-      const k3 = typeof echt3dKopf === 'function' && echt3dKopf(sp.a, room, sp.a.h * sc + 12);   // gedrehte 3D-Kamera: über dem Kopf, wo er gerade ist
+      const sc = roomScale(room, sp.a.climbY != null ? sp.a.climbY : sp.a.y) * (sp.a.scaleMul || 1); const hut = sp.a.kind === 'bernard' && G.settings.wilma && G.settings.echt3d ? sp.a.h * sc * 0.14 : 0; x = sp.a.x; y = sp.a.y - sp.a.h * sc - 12 - hut;   // Wilmas Turmfrisur bleibt frei
+     
+      const k3 = typeof echt3dKopf === 'function' && echt3dKopf(sp.a, room, sp.a.h * sc + 12 + hut);   // gedrehte 3D-Kamera: über dem Kopf, wo er gerade ist
       if (k3) [x, y] = k3;
       if (scr) [x, y] = scrPt(x, y);
     }
   }
   const maxW = Math.max(...lines.map(l => krummBreite(cx, l)));
   x = Math.max(maxW / 2 + 12, Math.min(W - maxW / 2 - 12, x));
-  y = Math.max(lines.length * lh + 4, y);
+  y = Math.max(lines.length * lh + 4 + (G.inIntro && x + maxW / 2 > UI.tempo.x - 8 ? 92 : 0), y);   // im Vorspann nicht unter die Knöpfe oben rechts
   cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.lineJoin = 'round';
   const pk = Math.min(1, (G.t - sp.start) / 140), pop = pk < 1 ? 0.82 + 0.18 * (1 - Math.pow(1 - pk, 3)) + Math.sin(pk * Math.PI) * 0.06 : 1;
   cx.save(); cx.translate(x, y); if (!cx.isPix) cx.rotate(((schiefWert(sp.text) % 7) - 3) * 0.013); cx.scale(pop, pop); cx.translate(-x, -y);   // Sprechtext leicht schief
@@ -1923,7 +1930,7 @@ function drawReveal(room, scr) {
   for (let [x, y, n] of spots) {
     if (scr) { [x, y] = toScreen(x, y); if (x < -20 || x > W + 20) continue; }
     E(cx, x, y, 8 * pulse, 8 * pulse, 'rgba(255,224,102,0.25)', 2.5, 0, '#ffe066'); E(cx, x, y, 3, 3, '#ffe066', 0);
-    txt(cx, n, x, y - 14, '800 13px "Baloo 2", sans-serif', '#fff6d0', 'center', 4, '#1b1020');
+    txt(cx, n, x, y - 14, '800 13px "Galindo", sans-serif', '#fff6d0', 'center', 4, '#1b1020');
   }
   cx.restore();
 }
@@ -1988,13 +1995,13 @@ function drawTransition() {
     const klo = !cx.isPix && drawKloSpin(SH);
     if (G.fade > 0.5 && G.warpLabel) {
       cx.globalAlpha = (G.fade - 0.5) * 2;
-      txt(cx, G.warpLabel, W / 2, SH / 2 + (klo ? 92 : 14), '400 40px "Titan One", sans-serif', G.warpCol, 'center', 8, '#0c0614');
+      txt(cx, G.warpLabel, W / 2, SH / 2 + (klo ? 92 : 14), '400 40px "Slackey", sans-serif', G.warpCol, 'center', 8, '#0c0614');
       cx.globalAlpha = 1;
     }
   } else { cx.fillStyle = `rgba(12,6,20,${G.fade})`; cx.fillRect(0, 0, W, SH); }
 }
 function fsIcon(r, hot) {
-  R(cx, r.x, r.y, r.w, r.h, hot ? 'rgba(58,39,88,0.9)' : 'rgba(20,12,32,0.55)', 2, 8, '#6a52a0');
+  Tafel(cx, r.x, r.y, r.w, r.h, 8, 'knopf', hot, undefined, hot ? 'gold' : 'lila');
   const x0 = r.x + 10, y0 = r.y + 8, x1 = r.x + r.w - 10, y1 = r.y + r.h - 8, a = 6, col = hot ? '#ffe066' : '#e6dcff', f = isFullscreen() ? -1 : 1;
   for (const [x, y, sx, sy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]]) {
     const bx = f > 0 ? x : x + sx * a, by = f > 0 ? y : y + sy * a;
@@ -2063,7 +2070,7 @@ function drawScene() {
     button(UI.skipAlle, 'Alles überspringen  »»', inRect(G.mouse.x, G.mouse.y, UI.skipAlle));
     const tp = vorspulen();
     button(UI.tempo, tp === 1 ? '▶ 1×' : `⏩ ${tp}×`, inRect(G.mouse.x, G.mouse.y, UI.tempo));
-    txt(cx, 'Klick: nächste Zeile · F / RT: Tempo', UI.skip.x + UI.skip.w / 2 - 38, 86, '600 12px "Baloo 2", sans-serif', 'rgba(255,255,255,0.7)');
+    txt(cx, 'Klick: nächste Zeile · F / RT: Tempo', UI.skip.x + UI.skip.w / 2 - 38, 86, '600 12px "Galindo", sans-serif', 'rgba(255,255,255,0.7)');
     if (tp > 1) drawVorspulZeichen(tp);
   }
   if (fsAvailable) fsIcon(UI.fs, inRect(G.mouse.x, G.mouse.y, UI.fs, 4));
@@ -2073,7 +2080,7 @@ function drawVorspulZeichen(tp) {   // ⏩ in der Ecke, solange schneller läuft
   const k = 0.75 + 0.25 * Math.sin(G.t * 0.02);
   cx.save(); cx.globalAlpha = 0.85 * k; cx.translate(70, 70);
   for (const dx of [-14, 12]) { cx.beginPath(); cx.moveTo(dx - 12, -16); cx.lineTo(dx + 14, 0); cx.lineTo(dx - 12, 16); cx.closePath(); cx.fillStyle = '#ffe066'; cx.fill(); cx.lineWidth = 3; cx.strokeStyle = '#2a0a3a'; cx.stroke(); }
-  txt(cx, tp + '×', 0, 42, '400 18px "Titan One", sans-serif', '#ffe066', 'center', 4, '#2a0a3a');
+  txt(cx, tp + '×', 0, 42, '400 18px "Slackey", sans-serif', '#ffe066', 'center', 4, '#2a0a3a');
   cx.restore();
 }
 // Hinweiszeile oben und Erfolgs-Toast (im Spiel und auf dem Titelbildschirm)
@@ -2081,31 +2088,32 @@ function drawToasts() {
   drawKloFunk();
   if (G.note && G.t < G.note.until) {
     // nicht unter die Knöpfe oben rechts: möglichst mittig, sonst nach links gerückt, zu lang -> zwei Zeilen
-    const nz = uf(15), nf = `700 ${nz}px "Baloo 2", sans-serif`; cx.font = nf;
+    const nz = uf(15), nf = `700 ${nz}px "Galindo", sans-serif`; cx.font = nf;
     const rechts = modernUI() && G.screen === 'game' && HUD.btns.length ? HUD.btns[0].x - 12 : W - 10, frei = rechts - 10;
     const zeilen = wrap(G.note.text, frei - 30), w = Math.min(frei, Math.max(...zeilen.map(z => krummBreite(cx, z))) + 34);
     const nh = nz * (0.8 + 1.2 * zeilen.length), mx = Math.max(10 + w / 2, Math.min(W / 2, rechts - w / 2));
-    R(cx, mx - w / 2, 10, w, nh, 'rgba(20,10,32,0.88)', 2, Math.min(nh / 2, nz), '#7dff7a');
+    Tafel(cx, mx - w / 2, 10, w, nh, Math.min(nh / 2, nz), 'glas', false, '#7dff7a');
     zeilen.forEach((z, i) => txt(cx, z, mx, 10 + nz * 1.36 + i * nz * 1.2, nf, '#d8ffd2'));
   }
   if (G.achToast && G.t < G.achToast.until) {
     const k = Math.min(1, (G.achToast.until - G.t) / 300, (G.t - (G.achToast.until - 4200)) / 300), x = W - 344 + (1 - k) * 60, y = 48;
     cx.save(); cx.globalAlpha = Math.max(0, k);
-    R(cx, x, y, 332, 60, 'rgba(24,14,40,0.94)', 2.5, 12, '#ffd23a');
+    Tafel(cx, x, y, 332, 60, 16, 'knopf', false, '#ffd23a');
     trophy(cx, x + 30, y + 30, 1.2);
-    txt(cx, 'Erfolg: ' + G.achToast.a.name, x + 58, y + 26, '800 16px "Baloo 2", sans-serif', '#ffd23a', 'left');
-    txt(cx, G.achToast.a.desc, x + 58, y + 46, '600 12px "Baloo 2", sans-serif', '#e6dcff', 'left');
+    txt(cx, 'Erfolg: ' + G.achToast.a.name, x + 58, y + 26, '800 16px "Galindo", sans-serif', '#ffd23a', 'left');
+    txt(cx, G.achToast.a.desc, x + 58, y + 46, '600 12px "Galindo", sans-serif', '#e6dcff', 'left');
     cx.restore();
   }
 }
-function button(r, label, hot, active) {   // Knöpfe sitzen leicht schief (DOTT), jeder auf seine Art
-  const k = cx.isPix ? 0 : ((schiefWert(String(label)) % 5) - 2) * 0.02;
-  cx.save(); cx.translate(r.x + r.w / 2, r.y + r.h / 2); cx.rotate(k);
-  if (!cx.isPix) cx.transform(1, 0, (((schiefWert(String(label)) >> 3) % 7) - 3) * 0.05, 1 + (((schiefWert(String(label)) >> 6) % 5) - 2) * 0.025, 0, 0);
+function button(r, label, hot, active) {   // Knöpfe sitzen schief (DOTT), jeder auf seine Art und in seiner Farbe
+  const z = schiefWert(String(label)), k = cx.isPix ? 0 : ((z % 5) - 2) * 0.009 + (hot ? Math.sin(G.t * 0.012) * 0.014 : 0);
+  cx.save(); cx.translate(r.x + r.w / 2, r.y + r.h / 2); cx.rotate(k); if (hot && !cx.isPix) cx.scale(1.04, 1.04);
   cx.translate(-r.x - r.w / 2, -r.y - r.h / 2);
-  R(cx, r.x, r.y, r.w, r.h, hot ? '#3a2758' : '#24173a', 2, 8, active ? '#ffe066' : '#4a3672');
-  const bz = Math.min(uf(14), Math.round(r.h * 0.5));
-  txt(cx, label, r.x + r.w / 2, r.y + r.h / 2 + bz * 0.36, `700 ${bz}px "Baloo 2", sans-serif`, hot || active ? '#ffe066' : '#d7c6ff');
+  const reihe = (r.reihe == null ? Math.round(r.y / Math.max(20, r.h + 4)) : r.reihe) % 2;
+  Tafel(cx, r.x, r.y, r.w, r.h, 14, 'knopf', hot, active ? '#ffe066' : undefined, hot ? 'gold' : active ? 'pink' : reihe ? 'lila' : 'gruen');
+  let bz = Math.min(uf(15), Math.round(r.h * 0.52));
+  cx.font = `400 ${bz}px "Slackey", "Galindo", sans-serif`; const lw = krummBreite(cx, T(label)); if (lw > r.w - 14) bz = Math.max(8, Math.floor(bz * (r.w - 14) / lw));   // lange Namen schrumpfen statt überzustehen
+  txt(cx, label, r.x + r.w / 2, r.y + r.h / 2 + bz * 0.36, `400 ${bz}px "Slackey", "Galindo", sans-serif`, cx.isPix ? (hot || active ? '#ffe066' : '#d7c6ff') : hot ? '#fffdf0' : '#ffffff', 'center', cx.isPix ? 0 : 4, TUSCHE);
   cx.restore();
 }
 function drawUIBack() {
@@ -2124,9 +2132,9 @@ function drawUI() {
   drawUIBack();
   const mx = G.mouse.x, my = G.mouse.y;
   if (!G.busy && !G.dialog) {
-    const full = sentence(), verb = VERB_LABEL[G.verb || 'walk'], rest = Lang.cur === 'de' ? full.slice(verb.length) : satzRest(), f = '600 19px "Baloo 2", sans-serif';
+    const full = sentence(), verb = VERB_LABEL[G.verb || 'walk'], rest = Lang.cur === 'de' ? full.slice(verb.length) : satzRest(), f = '600 19px "Galindo", sans-serif';
     cx.font = f; const w1 = cx.measureText(T(verb)).width, w2 = cx.measureText(T(rest)).width, x0 = 366 - (w1 + w2) / 2;
-    txt(cx, verb, x0, 462, '800 19px "Baloo 2", sans-serif', G.verb ? '#ffe066' : '#b8a4e8', 'left');
+    txt(cx, verb, x0, 462, '800 19px "Galindo", sans-serif', G.verb ? '#ffe066' : '#b8a4e8', 'left');
     txt(cx, rest, x0 + w1, 462, f, G.hover || G.first ? '#ffffff' : '#d7c6ff', 'left');
   }
   button(UI.klo, 'Klo-Post', inRect(mx, my, UI.klo), G.verb === 'give' && !G.first);
@@ -2138,7 +2146,7 @@ function drawUI() {
     const hi = dialogHit(mx, my);
     G.dialog.opts.forEach((o, i) => {
       if (i === hi && G.pointer === 'pad') R(cx, 14, 474 + i * 24, 760, 22, '#22163a', 0, 6);
-      txt(cx, o.text, 22, 492 + i * 24, '700 19px "Baloo 2", sans-serif', i === hi ? '#ffe066' : '#c3b2ff', 'left');
+      txt(cx, o.text, 22, 492 + i * 24, '700 19px "Galindo", sans-serif', i === hi ? '#ffe066' : '#c3b2ff', 'left');
     });
   } else {
     const dv = !G.verb && !G.first ? defaultVerb(G.hover) : null;
@@ -2147,7 +2155,7 @@ function drawUI() {
       const hot = inRect(mx, my, v), sel = G.verb === v.id, d = dv === v.id;
       if (hot || sel) R(cx, v.x, v.y, v.w, v.h, sel ? '#2a1b46' : '#22163a', 0, 8);
       if ((hot || sel) && !cx.isPix) { cx.save(); cx.shadowColor = sel ? 'rgba(255,224,102,0.7)' : 'rgba(200,180,255,0.6)'; cx.shadowBlur = 12 * VS * DPR; }
-      txt(cx, v.label, v.x + v.w / 2, v.y + 27, '800 22px "Baloo 2", sans-serif', sel ? '#ffe066' : hot ? '#ffffff' : d ? '#f6efff' : '#9a82d0');
+      txt(cx, v.label, v.x + v.w / 2, v.y + 27, '800 22px "Galindo", sans-serif', sel ? '#ffe066' : hot ? '#ffffff' : d ? '#f6efff' : '#9a82d0');
       if ((hot || sel) && !cx.isPix) cx.restore();
     }
     const items = inv();
@@ -2171,8 +2179,8 @@ function drawUI() {
     drawPortrait(cx, p.id, p.x, p.y, p.r, ERA[HOME_ERA[p.id]].bg, G.t, !!(G.speech && G.speech.a && G.speech.a.id === p.id));
     const ring = fla && Math.floor(G.t / 200) % 2 ? '#7dff7a' : isCur ? '#ffe066' : mix(ERA[HOME_ERA[p.id]].col, '#241739', 0.35);
     E(cx, p.x, p.y, p.r, p.r, null, isCur || fla ? 3.5 : 2.5, 0, ring);
-    txt(cx, ACT[p.id].name, p.x, p.y + 42, '800 13px "Baloo 2", sans-serif', isCur ? '#ffe066' : '#c3b2ff');
-    txt(cx, ERA[HOME_ERA[p.id]].label, p.x, p.y + 58, '600 10px "Baloo 2", sans-serif', '#8a7aa8');
+    txt(cx, ACT[p.id].name, p.x, p.y + 42, '800 13px "Galindo", sans-serif', isCur ? '#ffe066' : '#c3b2ff');
+    txt(cx, ERA[HOME_ERA[p.id]].label, p.x, p.y + 58, '600 10px "Galindo", sans-serif', '#8a7aa8');
   }
 }
 // Zeitportal am Klo (im Raum) und der Flug des Gegenstands zum Porträt des Empfängers (über der Leiste)
@@ -2219,10 +2227,11 @@ function drawChapterCard() {
   cx.fillStyle = 'rgba(6,2,12,0.92)'; cx.fillRect(0, 0, W, bar); cx.fillRect(0, SH - bar, W, bar);
   cx.save(); cx.globalAlpha = a;
   glow(W / 2, SH / 2 - 10, 260, '#ffd23a', 0.25);
-  R(cx, W / 2 - 300, SH / 2 - 62, 600, 104, 'rgba(18,8,32,0.82)', 2, 16, '#ffd23a');
-  txt(cx, `Kapitel ${c.n} von ${MILESTONES.length}`, W / 2, SH / 2 - 28, '800 15px "Baloo 2", sans-serif', '#c3b2ff', 'center', 3, '#0b0610');
+  Tafel(cx, W / 2 - 300, SH / 2 - 62, 600, 104, 16, 'knopf', false, '#ffe066', 'nacht');
+  if (!cx.isPix) { const wk = Math.sin(G.t * 0.002) * 6; tentakelArm(cx, [[W / 2 - 440, H + 60], [W / 2 - 366, SH / 2 + 150], [W / 2 - 320, SH / 2 + 40], [W / 2 - 304, SH / 2 - 30], [W / 2 - 276 + wk, SH / 2 - 62], [W / 2 - 262 + wk, SH / 2 - 44], [W / 2 - 274 + wk, SH / 2 - 36]], 16, 3.5); }
+  txt(cx, `Kapitel ${c.n} von ${MILESTONES.length}`, W / 2, SH / 2 - 28, '800 15px "Galindo", sans-serif', '#c3b2ff', 'center', 3, '#0b0610');
   const sl = (1 - Math.min(1, k * 5)) * 30;
-  txt(cx, c.title, W / 2 + sl, SH / 2 + 18, '400 34px "Titan One", sans-serif', '#ffd23a', 'center', 7, '#2a0a3a');
+  txt(cx, c.title, W / 2 + sl, SH / 2 + 18, '400 34px "Slackey", sans-serif', '#ffd23a', 'center', 7, '#2a0a3a');
   L(cx, [W / 2 - 240, SH / 2 + 30, W / 2 - 60, SH / 2 + 30], 2, 'rgba(255,210,58,0.6)'); L(cx, [W / 2 + 60, SH / 2 + 30, W / 2 + 240, SH / 2 + 30], 2, 'rgba(255,210,58,0.6)');
   cx.restore();
 }
@@ -2253,7 +2262,7 @@ function drawJukebox(bx, by, bw) {
   const now = G.t; G.jbAng = (G.jbAng || 0) + (on ? Math.min(100, now - (G.jbLast || now)) * 0.0035 : 0); G.jbLast = now;
   const ac = Sound.ctx, spb = inf ? 60 / inf.bpm : 0.5, beat = on && ac ? Math.max(0, (ac.currentTime - Sound.songT0) / spb) : 0, pulse = on ? Math.pow(1 - (beat % 1), 3) : 0;
   // Gehäuse
-  R(cx, px - 160, py - 132, 320, 266, '#2c1d44', 3, 18, '#5a4290');
+  Tafel(cx, px - 160, py - 132, 320, 266, 18, 'knopf', false, undefined, 'orange');
   if (!cx.isPix) { cx.save(); cx.globalAlpha = 0.5; L(cx, [px - 148, py - 120, px + 148, py - 120], 2, 'rgba(255,255,255,0.12)'); cx.restore(); }
   glow(px, py, r * 1.6, col, 0.12 + pulse * 0.18);
   E(cx, px, py, r + 9, r + 9, '#17121f', 3);
@@ -2294,63 +2303,81 @@ function drawJukebox(bx, by, bw) {
   }
   L(cx, [x0, base + 1.5, x0 + 300, base + 1.5], 1, 'rgba(255,255,255,0.18)');
   // Titel und Besetzung
-  txt(cx, entry ? entry[1] : 'Kein Stück ausgewählt', px, base + 48, '400 20px "Titan One", sans-serif', on ? col : '#a99ad0', 'center', 4, OUT);
+  txt(cx, entry ? entry[1] : 'Kein Stück ausgewählt', px, base + 48, '400 20px "Slackey", sans-serif', on ? col : '#a99ad0', 'center', 4, OUT);
   const insts = inf ? inf.inst.filter(k => INST_DE[k]).map(k => INST_DE[k]) : [];
   const sub = !Sound.musicOn ? 'Musik ist in den Einstellungen ausgeschaltet' : inf ? `${inf.bpm} BPM · ${insts.slice(0, 4).join(', ')}${inf.inst.includes('drum') ? ' · Schlagzeug' : ''}` : 'Wähle links ein Stück';
-  txt(cx, sub, px, base + 70, '600 13px "Baloo 2", sans-serif', '#c3b2ff');
+  txt(cx, sub, px, base + 70, '600 13px "Galindo", sans-serif', '#c3b2ff');
   if (on) for (let i = 0; i < 4; i++) E(cx, px - 27 + i * 18, base + 88, 4, 4, Math.floor(beat) % 4 === i ? col : '#3d2c5e', 0);
   const hero = G.state && G.screen === 'game' ? curId() : null;
   if (on && hero && inf.lead && !G.settings.retro) {   // die aktive Figur spielt die Melodie mit
     const lbl = `Melodie mit ${{ bernard: 'E-Piano', hoagie: 'E-Gitarre', laverne: 'Glocken' }[hero]} – gefärbt von ${ACT[hero].name}`;
-    cx.font = '700 13px "Baloo 2", sans-serif'; const tw = cx.measureText(T(lbl)).width;
+    cx.font = '700 13px "Galindo", sans-serif'; const tw = cx.measureText(T(lbl)).width;
     drawPortrait(cx, hero, px - tw / 2 - 6, base + 120, 13, '#3d2c5e', now, pulse > 0.5);
-    txt(cx, lbl, px - tw / 2 + 14, base + 125, '700 13px "Baloo 2", sans-serif', '#ffe066', 'left');
+    txt(cx, lbl, px - tw / 2 + 14, base + 125, '700 13px "Galindo", sans-serif', '#ffe066', 'left');
   }
 }
 const JUKEBOX = [['title', 'Titelmelodie'], ['present', 'Gegenwart'], ['lounge', 'Lobby-Lounge'], ['lab', 'Dr. Freds Laborwalzer'], ['past', 'Jahr 1776'], ['tavern', 'Taverne „Zum Krummen Kamin“'], ['future', 'Zukunft'], ['march', 'Wachparade'], ['palace', 'Lilas Palast'], ['ankunft', 'Ankunft vor der Villa'], ['spuk', 'Spuk-Walzer'], ['uhrwerk', 'Im Uhrwerk'], ['kammer', 'Testkammer'], ['rock', 'Tentakel-Rock (Begleitband)'], ['ending', 'Abspann']];
-const HELP = [
-  'Modern (HD): Linksklick = hingehen oder passende Aktion · Rechtsklick = Aktionsmenü',
-  'Inventar: Maus an den unteren Rand oder I · Gegenstand anklicken, dann Ziel oder Gesicht',
-  'Maus: Verb anklicken, dann Gegenstand oder Person', 'Rechtsklick: Standard-Aktion · ohne Verb: hinlaufen',
-  'Doppelklick/-tipp: rennen · Ausgänge sofort benutzen', 'Touch: tippen · lange drücken = Standard-Aktion',
-  '3D-Kamera: links/rechts ziehen, rechter Stick oder Wischen dreht · Mausrad/Pinch zoomt', 'Kamera zurück: C · RS-Klick · zwei Finger tippen',
-  'Sprungpassagen: WASD/Linker Stick laufen · Leertaste/A springen · Mobil: Steuerkreis und SPRINGEN',
-  'Controller: linker Stick = Zeiger · Steuerkreuz = von Ziel zu Ziel', 'A Aktion · X Standard · B Zurück · Y Tipp · rechter Stick: 3D-Kamera',
-  'RS-Klick setzt die 3D-Kamera zurück · LB/RB Figur · LT/RT Verb · LS Klo-Post', 'Ansicht/Tab/Leertaste: Hotspots · F Vollbild · F1/P Pixel-Grafik',
-  'Tastatur: Pfeile = Zielnavigation, im Parcours Bewegung · Enter Aktion · 1–3 Figur · K Klo-Post', 'G Gib · N Nimm · B Benutze · S Schau an · R Rede mit',
-  'Klo-Post: Gegenstand wählen → Gesicht unten rechts (geht überall) · O Foto',
-  'Menü → Extras: Minispiele, Fotoalbum, Figuren-Steckbriefe, Musikbox, Erfolge',
-  'M: Zeitreise-Karte – besuchte Orte deiner Zeit per Schnellreise erreichen',
-  'Eigenes Porträt (oder die Figur auf freier Fläche) anklicken: kleine Aktion – Brille, Luftgitarre, Gähnen …',
+const HELP = [   // [Bereich, Erklärung] – als Tabelle in gerader Schrift, damit man es wirklich lesen kann
+  ['3D laufen', 'WASD / Pfeile · linker Stick · Steuerkreis'],
+  ['3D springen', 'Leertaste / A · zweimal: Doppelsprung · halten: gleiten'],
+  ['3D benutzen', 'E / X · Türen: einfach hineinlaufen'],
+  ['3D-Action', 'Q, Klick / RT: Toast werfen · Umschalt / LT: flitzen'],
+  ['3D-Kamera', 'Ziehen, rechter Stick, Wischen · Mausrad zoomt · C wechselt'],
+  ['Klicken', 'Links: hingehen oder benutzen · rechts: alle Aktionen'],
+  ['Doppelklick', 'Rennen, Ausgänge sofort benutzen'],
+  ['Touch', 'Tippen: Aktion · lange drücken: Standard-Aktion'],
+  ['Tasche', 'I oder Maus an den unteren Rand · Ding anklicken, dann Ziel'],
+  ['Klo-Post', 'K · Gegenstand wählen, dann ein Gesicht unten rechts'],
+  ['Figur wechseln', '1–3 · LB / RB · Gesichter unten rechts'],
+  ['Hilfe im Spiel', 'H / Y: Tipp · Tab: alles Benutzbare zeigen · M: Karte'],
+  ['Controller', 'B zurück · Steuerkreuz springt von Ziel zu Ziel · LS Klo-Post'],
+  ['Verben', 'G Gib · N Nimm · B Benutze · R Rede mit · nur ohne 3D: S Schau an'],
+  ['Sonstiges', 'F Vollbild · P Pixel-Grafik · O Foto · Esc Menü'],
 ];
+const eggRow = () => Math.min(30, 408 / Object.keys(EGGS).length);   // Liste passt immer samt Zurück-Knopf ins Bild
 function drawMenu() {
   // Pixel-Modus: Texte werden erst am Ende über die Pixel gelegt – alles darunter würde durch das Menü scheinen
   if (cx.isPix) cx.texts = cx.texts.filter(q => q.layer !== cx.layerIdx);
   if (G.menu === 'map') return drawMap();
-  cx.fillStyle = 'rgba(10,5,18,0.72)'; cx.fillRect(0, 0, W, H);
+  if (cx.isPix) { cx.fillStyle = 'rgba(10,5,18,0.72)'; cx.fillRect(0, 0, W, H); }
+  else { const g = cx.createRadialGradient(W / 2, H / 2, 80, W / 2, H / 2, 640); g.addColorStop(0, 'rgba(44,18,84,0.66)'); g.addColorStop(1, 'rgba(6,2,16,0.92)'); cx.fillStyle = g; cx.fillRect(-W, -H, W * 3, H * 3); }
   const items = menuItems();
   const jb = G.menu === 'jukebox';
-  const extra = G.menu === 'eggs' ? Object.keys(EGGS).length * 30 + 34 : G.menu === 'bios' ? 3 * 140 + 8 : G.menu === 'gaeste' ? gbRows() * 128 + 48 : G.menu === 'album' ? 3 * 92 + 34 : G.menu === 'help' ? HELP.length * 23 + 10 : G.menu === 'ach' ? Math.ceil(ACH.length / 2) * achRow() + 14 : G.menu === 'notes' ? NOTES.length * noteRow() + 50 : G.menu === 'confirm' ? 24 : 0;
-  const bw = jb ? 820 : G.menu === 'eggs' ? 620 : G.menu === 'bios' ? 780 : G.menu === 'gaeste' ? 824 : G.menu === 'ach' ? 860 : G.menu === 'album' ? 640 : G.menu === 'help' || G.menu === 'notes' ? 560 : 420, mst = items.length > 11 ? 40 : items.length > 10 ? 43 : 46, bh = jb ? 566 : 100 + extra + items.length * mst, bx = W / 2 - bw / 2, by = Math.max(12, 300 - bh / 2);
-  R(cx, bx, by, bw, bh, '#1f1432', 3, 16, '#5a4290');
+  const extra = G.menu === 'eggs' ? Object.keys(EGGS).length * eggRow() + 34 : G.menu === 'bios' ? 3 * 140 + 8 : G.menu === 'gaeste' ? gbRows() * 128 + 48 : G.menu === 'album' ? 3 * 92 + 34 : G.menu === 'help' ? HELP.length * 28 + 10 : G.menu === 'ach' ? Math.ceil(ACH.length / 2) * achRow() + 14 : G.menu === 'notes' ? NOTES.length * noteRow() + 50 : G.menu === 'confirm' ? 24 : 0;
+  const bw = jb ? 820 : G.menu === 'eggs' ? 620 : G.menu === 'bios' ? 780 : G.menu === 'gaeste' ? 824 : G.menu === 'ach' ? 860 : G.menu === 'album' ? 640 : G.menu === 'help' ? 760 : G.menu === 'notes' ? 560 : 420, mst = items.length > 13 ? 32 : items.length > 11 ? 38 : items.length > 10 ? 43 : 46, bh = jb ? 566 : (items.length > 13 ? 92 : 100) + extra + items.length * mst, bx = W / 2 - bw / 2, by = Math.max(12, 300 - bh / 2);
+  Tafel(cx, bx, by, bw, bh, 26);
+  if (!cx.isPix) {   // zwei Tentakel halten die Tafel fest
+    const w1 = Math.sin(G.t * 0.0016) * 5, w2 = Math.cos(G.t * 0.0013) * 5, u = by + bh, re = bx + bw;
+    tentakelArm(cx, [[bx - 120, H + 70], [bx - 74, Math.max(u + 10, (u + H) / 2)], [bx - 34, u - 44], [bx - 12, u - 120], [bx + 13 + w1, u - 158], [bx + 21 + w1, u - 134], [bx + 8 + w1 * 0.6, u - 126]], 21, 4);
+    tentakelArm(cx, [[re + 120, -70], [re + 74, Math.min(by - 6, by / 2)], [re + 34, by + 14], [re + 12, by + 74], [re - 12 + w2, by + 104], [re - 19 + w2, by + 82], [re - 7 + w2 * 0.6, by + 76]], 19, 4, '#6fd43c', '#2c8a26', '#e4ffb0', -1);
+  }
   const title = { confirm: 'Wirklich von vorn?', help: 'Steuerung', ach: `Erfolge ${achCount()}/${ACH.length}`, notes: 'Notizbuch', save: 'Spiel speichern', load: 'Spiel laden', settings: 'Einstellungen', jukebox: 'Musikbox', extras: 'Extras', album: 'Fotoalbum', bios: 'Figuren-Steckbriefe', eggs: 'Fundstücke', gaeste: 'Gästebuch' }[G.menu] || 'Pause';
-  txt(cx, title, W / 2, by + 48, '400 30px "Titan One", sans-serif', '#ffd23a', 'center', 5, OUT);
+  if (!cx.isPix) {   // Titel zwischen zwei kleinen Toasts
+    cx.font = '400 30px "Slackey", sans-serif'; const tw = krummBreite(cx, T(title)) / 2 + 30;
+    for (const d of [-1, 1]) { cx.save(); cx.translate(W / 2 + d * tw, by + 38 + Math.sin(G.t * 0.003 + d) * 2); cx.rotate(d * 0.16); cx.scale(0.86, 0.86); toastBild(cx); cx.restore(); }
+  }
+  txt(cx, title, W / 2, by + 48, '400 30px "Slackey", sans-serif', cx.isPix ? '#ffd23a' : grad(cx, 0, -24, 0, 4, [[0, '#fff3a8'], [0.5, '#ffd23a'], [1, '#ff9d2a']]), 'center', 6, '#2a0f1c');
   let y = by + 74;
-  if (G.menu === 'main' && G.state) { txt(cx, `Fortschritt: ${progress()} von ${MILESTONES.length} Rätseln`, W / 2, y - 2, '600 13px "Baloo 2", sans-serif', '#a99ad0'); y += 10; }
-  if (G.menu === 'confirm') { txt(cx, 'Der aktuelle Spielstand geht dabei verloren.', W / 2, y + 6, '600 15px "Baloo 2", sans-serif', '#c3b2ff'); y += 24; }
+  if (G.menu === 'main' && G.state) { txt(cx, `Fortschritt: ${progress()} von ${MILESTONES.length} Rätseln`, W / 2, y - 2, '600 13px "Galindo", sans-serif', '#a99ad0'); y += 10; }
+  if (G.menu === 'confirm') { txt(cx, 'Der aktuelle Spielstand geht dabei verloren.', W / 2, y + 6, '600 15px "Galindo", sans-serif', '#c3b2ff'); y += 24; }
   if (G.menu === 'help') {
-    HELP.forEach((l, i) => txt(cx, l, W / 2, y + 12 + i * 23, '600 15px "Baloo 2", sans-serif', '#e6dcff'));
-    y += HELP.length * 23 + 10;
+    HELP.forEach(([wo, was], i) => {
+      const zy = y + 14 + i * 28; if (i % 2 === 0 && !cx.isPix) { cx.fillStyle = 'rgba(255,255,255,0.045)'; cx.fillRect(bx + 22, zy - 18, bw - 44, 27); }
+      cx.textBaseline = 'alphabetic'; cx.textAlign = 'left';
+      cx.font = '800 16px "Galindo", system-ui, sans-serif'; cx.fillStyle = '#ffd23a'; cx.fillText(T(wo), bx + 34, zy, 140);
+      cx.font = '600 16px "Galindo", system-ui, sans-serif'; cx.fillStyle = '#f0e8ff'; cx.fillText(T(was), bx + 184, zy, bw - 214);
+    });
+    y += HELP.length * 28 + 10;
   }
   if (G.menu === 'bios') { drawBios(bx, y); y += 3 * 140 + 8; }
   if (G.menu === 'gaeste') { drawGuestbook(bx, y); y += gbRows() * 128 + 48; }
-  if (G.menu === 'eggs') { drawEggList(bx, y, bw); y += Object.keys(EGGS).length * 30 + 34; }
+  if (G.menu === 'eggs') { drawEggList(bx, y, bw); y += Object.keys(EGGS).length * eggRow() + 34; }
   if (jb) drawJukebox(bx, by, bw);
   let photoBtns = [];
   if (G.menu === 'album') {
     const list = albumList();
-    if (!list.length) txt(cx, 'Noch keine Fotos. Drück O (oder F2) im Spiel, um eins zu machen.', W / 2, y + 40, '600 15px "Baloo 2", sans-serif', '#c3b2ff');
-    else if (cx.isPix) txt(cx, 'Die Fotos sind nur im HD-Modus zu sehen.', W / 2, y + 40, '600 15px "Baloo 2", sans-serif', '#c3b2ff');
+    if (!list.length) txt(cx, 'Noch keine Fotos. Drück O (oder F2) im Spiel, um eins zu machen.', W / 2, y + 40, '600 15px "Galindo", sans-serif', '#c3b2ff');
+    else if (cx.isPix) txt(cx, 'Die Fotos sind nur im HD-Modus zu sehen.', W / 2, y + 40, '600 15px "Galindo", sans-serif', '#c3b2ff');
     else list.forEach((ph, i) => {
       const r = { id: 'ph_' + i, x: bx + 26 + (i % 4) * 148, y: y + 8 + Math.floor(i / 4) * 92, w: 138, h: 86 };
       const im = albumImage(i, ph.src), hot = inRect(G.mouse.x, G.mouse.y, r);
@@ -2363,29 +2390,29 @@ function drawMenu() {
   if (G.menu === 'notes' && G.state) {
     NOTES.forEach(([m, text], i) => {
       const done = milestoneDone(m), yy = y + 16 + i * noteRow();
-      if (done) L(cx, [bx + 40, yy - 5, bx + 46, yy + 1, bx + 58, yy - 11], 3, '#7dff7a'); else E(cx, bx + 49, yy - 5, 6, 6, null, 2, 0, '#6a5a88');
-      txt(cx, done ? text : '???', bx + 72, yy, '600 15px "Baloo 2", sans-serif', done ? '#e6dcff' : '#6a5a88', 'left');
+      if (done) L(cx, [bx + 40, yy - 5, bx + 46, yy + 1, bx + 58, yy - 11], 3, '#7dff7a'); else E(cx, bx + 49, yy - 5, 6, 6, null, 2, 0, '#b7a2e6');
+      txt(cx, done ? text : '???', bx + 72, yy, '600 15px "Galindo", sans-serif', done ? '#e6dcff' : '#b7a2e6', 'left');
     });
     y += NOTES.length * noteRow() + 8;
     const st = G.state.stats;
-    txt(cx, `Spielzeit ${fmtTime(st.ms)} · Sendungen: ${st.sent} · Schritte: ${(st.steps || 0).toLocaleString('de-DE')} · Kristalle: ${crystalCount()}/${CRYSTAL_ROOMS.length}`, W / 2, y + 10, '700 14px "Baloo 2", sans-serif', '#ffd23a');
-    txt(cx, 'Feststecken? Der Tipp-Knopf verrät den nächsten Schritt.', W / 2, y + 30, '600 13px "Baloo 2", sans-serif', '#a99ad0');
+    txt(cx, `Spielzeit ${fmtTime(st.ms)} · Sendungen: ${st.sent} · Schritte: ${(st.steps || 0).toLocaleString('de-DE')} · Kristalle: ${crystalCount()}/${CRYSTAL_ROOMS.length}`, W / 2, y + 10, '700 14px "Galindo", sans-serif', '#ffd23a');
+    txt(cx, 'Feststecken? Der Tipp-Knopf verrät den nächsten Schritt.', W / 2, y + 30, '600 13px "Galindo", sans-serif', '#a99ad0');
     y += 42;
   }
   if (G.menu === 'ach') {
     const cw = (bw - 40) / 2;
     ACH.forEach((a, i) => {
       const got = !!G.ach[a.id], x = bx + 20 + (i % 2) * cw, yy = y + 14 + Math.floor(i / 2) * achRow();
-      cx.globalAlpha = got ? 1 : 0.4; trophy(cx, x + 16, yy, 0.8); cx.globalAlpha = 1;
-      txt(cx, !got && a.secret ? 'Geheimer Erfolg' : a.name, x + 36, yy + 1, '800 15px "Baloo 2", sans-serif', got ? '#ffd23a' : '#8a7aa8', 'left');
-      cx.font = '600 12px "Baloo 2", sans-serif';
-      txt(cx, got ? (wrap(a.desc, cw - 46)[0] || '') : '???', x + 36, yy + 16, '600 12px "Baloo 2", sans-serif', got ? '#e6dcff' : '#6a5a88', 'left');
+      cx.globalAlpha = got ? 1 : 0.55; trophy(cx, x + 16, yy, 0.8); cx.globalAlpha = 1;
+      txt(cx, !got && a.secret ? 'Geheimer Erfolg' : a.name, x + 36, yy + 1, '800 15px "Galindo", sans-serif', got ? '#ffd23a' : '#c9b8f0', 'left');
+      cx.font = '600 12px "Galindo", sans-serif';
+      txt(cx, got ? (wrap(a.desc, cw - 46)[0] || '') : '???', x + 36, yy + 14, '600 11px "Galindo", sans-serif', got ? '#e6dcff' : '#b7a2e6', 'left');
     });
     y += Math.ceil(ACH.length / 2) * achRow() + 14;
   }
   const btnW = G.menu === 'save' || G.menu === 'load' ? 360 : 300;
-  G.menuBtns = photoBtns.concat(items.map((it, i) => jb ? { id: it.id, off: it.off, label: it.label, x: bx + 30, y: by + 76 + i * Math.min(43, (bh - 90) / items.length), w: 340, h: Math.min(35, (bh - 90) / items.length - 5) } : { id: it.id, off: it.off, label: it.label, x: W / 2 - btnW / 2, y: y + 6 + i * mst, w: btnW, h: Math.min(38, mst - 4) }));
-  G.menuBtns.filter(b => !b.id.startsWith('ph_')).forEach((b, i) => { cx.globalAlpha = b.off ? 0.45 : 1; button(b, items[i].label, !b.off && inRect(G.mouse.x, G.mouse.y, b)); cx.globalAlpha = 1; });
+  G.menuBtns = photoBtns.concat(items.map((it, i) => jb ? { id: it.id, off: it.off, label: it.label, x: bx + 26 + (i % 2) * 184, y: by + 78 + Math.floor(i / 2) * Math.min(43, (bh - 98) / Math.ceil(items.length / 2)), w: 178, h: Math.min(35, (bh - 98) / Math.ceil(items.length / 2) - 5), eng: true } : { id: it.id, off: it.off, label: it.label, x: W / 2 - btnW / 2, y: y + 6 + i * mst, w: btnW, h: Math.min(38, mst - 4) }));
+  G.menuBtns.filter(b => !b.id.startsWith('ph_')).forEach((b, i) => { b.reihe = i; cx.globalAlpha = b.off ? 0.45 : 1; button(b, items[i].label, !b.off && inRect(G.mouse.x, G.mouse.y, b)); cx.globalAlpha = 1; });
   if (G.menu === 'gaeste' && typeof gbBlaettern === 'function' && gbBlaettern()) {   // Seitenwechsel oben rechts im Gästebuch
     const r = { id: 'gbseite', label: gbSeite() + 1 < gbSeiten() ? `Seite ${gbSeite() + 2}  ▶` : `◀  Seite ${gbSeite()}`, x: bx + bw - 176, y: by + 28, w: 156, h: 34 };
     G.menuBtns.push(r); button(r, r.label, inRect(G.mouse.x, G.mouse.y, r));
@@ -2397,12 +2424,19 @@ function drawMenu() {
       const im = albumImage(G.albumView, ph.src);
       R(cx, 96, 46, 768, 480, '#000000', 4, 6, '#ffe066');
       if (im.complete && im.naturalWidth) cx.drawImage(im, 96, 46, 768, 480);
-      txt(cx, new Date(ph.at).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' · Klick zum Schließen', W / 2, 560, '700 15px "Baloo 2", sans-serif', '#e6dcff', 'center', 4, '#0b0610');
+      txt(cx, new Date(ph.at).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' · Klick zum Schließen', W / 2, 560, '700 15px "Galindo", sans-serif', '#e6dcff', 'center', 4, '#0b0610');
     }
   }
 }
+function toastBild(c) {   // kleine Toastscheibe mit Butter
+  c.beginPath(); c.moveTo(-12, 13); c.lineTo(-12, -2); c.bezierCurveTo(-18, -8, -11, -16, 0, -15); c.bezierCurveTo(11, -16, 18, -8, 12, -2); c.lineTo(12, 13); c.closePath();
+  c.fillStyle = '#c26a1e'; c.fill(); c.strokeStyle = '#3a1608'; c.lineWidth = 2.4; c.lineJoin = 'round'; c.stroke();
+  c.beginPath(); c.moveTo(-8.5, 9.5); c.lineTo(-8.5, -3); c.bezierCurveTo(-13, -7, -8, -12, 0, -11.5); c.bezierCurveTo(8, -12, 13, -7, 8.5, -3); c.lineTo(8.5, 9.5); c.closePath(); c.fillStyle = grad(c, 0, -12, 0, 10, [[0, '#fff0b0'], [1, '#ffc04a']]); c.fill();
+  c.beginPath(); c.roundRect(-4, -5, 8, 7, 2); c.fillStyle = '#fff9d8'; c.fill();
+}
 function drawCursor() {
   if (G.pointer === 'touch' || G.mouse.x < 0 || G.photoMode) return;
+  if (typeof echt3dOhneZeiger === 'function' && echt3dOhneZeiger()) return;
   const { x, y } = G.mouse, pad = G.pointer === 'pad';
   const inSc = G.screen === 'game' && (modernUI() ? G.inScene : y < SH);
   const hot = G.screen === 'game' ? (G.hover || (modernUI() ? (G.coin ? G.coin.items.some(b => inRect(x, y, b)) : hitHUD(x, y)) : y >= SH && hitUI(x, y))) : G.titleBtns.some(b => inRect(x, y, b));
@@ -2416,7 +2450,7 @@ function drawCursor() {
     if (pad) { cx.beginPath(); cx.arc(x, y, 15, 0, Math.PI * 2); cx.stroke(); }
   }
   if (modernUI() && G.screen === 'game' && !G.menu && !G.busy && !G.dialog) { drawTip(x, y, inSc); return; }
-  if (pad && G.screen === 'game' && G.hover && inSc && !G.busy) txt(cx, nameOf(G.hover), x, y - 24, '800 15px "Baloo 2", sans-serif', '#ffe066', 'center', 4, '#0b0610');
+  if (pad && G.screen === 'game' && G.hover && inSc && !G.busy) txt(cx, nameOf(G.hover), x, y - 24, '800 15px "Galindo", sans-serif', '#ffe066', 'center', 4, '#0b0610');
   if (G.screen === 'game' && G.hover && inSc && !G.busy && !G.verb && !G.first && !G.dialog && !G.menu) { const v = defaultVerb(G.hover); if (v) verbBadge(x, y, v); }
 }
 
@@ -2483,23 +2517,23 @@ function titleActor(id, x, y, sc, dir, seed, extra) {
 }
 // Titel-Logo in 3D (in Blender gerendert: Toast-Buchstaben mit Kruste, lila Tentakel mit Saugnäpfen).
 // Wippt sanft; im Pixel-Modus und solange das Bild lädt, bleibt das gezeichnete Logo.
-const LOGO_IMG = loadImg('img/logo.png');
+const LOGO_IMG = loadImg('img/logo.webp');
 function drawLogo3d(t) {
   if (cx.isPix || !LOGO_IMG.complete || !LOGO_IMG.naturalWidth) return false;
-  const w = 590, h = w * LOGO_IMG.naturalHeight / LOGO_IMG.naturalWidth, x = W / 2 - w * 0.47, y = -2 + Math.sin(t * 0.0021) * 3;
+  const w = 590, h = w * LOGO_IMG.naturalHeight / LOGO_IMG.naturalWidth, x = W / 2 - w * 0.5 + 10, y = -8 + Math.sin(t * 0.0021) * 3;
   const s = 1 + Math.sin(t * 0.0017) * 0.01;
-  cx.save(); cx.translate(x + w / 2, y + h / 2 + 4); cx.scale(s, s); cx.rotate(-0.03 + Math.sin(t * 0.0013) * 0.012);
-  krummBild(cx, LOGO_IMG, w, h, t);
+  cx.save(); cx.translate(x + w / 2, y + h / 2 + 4); cx.scale(s, s); cx.rotate(-0.02 + Math.sin(t * 0.0013) * 0.012);
+  cx.imageSmoothingQuality = 'high'; cx.drawImage(LOGO_IMG, -w / 2, -h / 2, w, h);   // der Bogen steckt schon im Bild
   cx.restore();
   return true;
 }
 // Spukhaus in 3D (in Blender modelliert wie die Haunted Mansion: Säulenveranda, Balkon, Gauben, Kuppel – alles schief).
 // Die Ankerpunkte (Anteile im Bild) kommen aus der Kamera-Projektion in Blender: Schornstein, Fenster, Laternen.
-const HAUS_IMG = loadImg('img/haus.png');
-const HAUS_AT = {"chimney": [0.244, 0.254], "windows": [[0.146, 0.844], [0.266, 0.846], [0.678, 0.849], [0.798, 0.848], [0.124, 0.628], [0.254, 0.631], [0.391, 0.633], [0.531, 0.632], [0.668, 0.63], [0.798, 0.628], [0.2, 0.426], [0.451, 0.428], [0.701, 0.422], [0.256, 0.395], [0.507, 0.397], [0.758, 0.391], [0.076, 0.406], [0.881, 0.401], [0.52, 0.244], [0.478, 0.247], [0.421, 0.259], [0.382, 0.273], [0.384, 0.282], [0.426, 0.279], [0.483, 0.267], [0.522, 0.252]], "lamps": [[0.356, 0.83], [0.582, 0.831]]};
+const HAUS_IMG = loadImg('img/haus.webp');
+const HAUS_AT = {"chimney": [0.24, 0.25], "windows": [[0.194, 0.424], [0.45, 0.426], [0.705, 0.42], [0.252, 0.393], [0.507, 0.395], [0.762, 0.389], [0.068, 0.404], [0.888, 0.399], [0.52, 0.24], [0.478, 0.243], [0.42, 0.255], [0.38, 0.269], [0.382, 0.278], [0.425, 0.276], [0.483, 0.263], [0.522, 0.248], [0.14, 0.849], [0.261, 0.852], [0.682, 0.854], [0.803, 0.853], [0.117, 0.63], [0.25, 0.633], [0.389, 0.634], [0.531, 0.634], [0.671, 0.632], [0.804, 0.629]], "lamps": [[0.353, 0.835], [0.583, 0.836]]}, HAUS_H = 436, HAUS_X = 238;
 // Laternen am Herrenhaus (3D-Haus: aus den Blender-Ankern, sonst die gezeichneten): [x, Oberkante]
 function titleLamps() {
-  if (!cx.isPix && imgOk(HAUS_IMG)) { const h = 522, w = h * HAUS_IMG.naturalWidth / HAUS_IMG.naturalHeight, x = 262 - w / 2, y = 606 - h; return HAUS_AT.lamps.map(([fx, fy]) => [x + fx * w, y + fy * h - LAMP_TOP]); }
+  if (!cx.isPix && imgOk(HAUS_IMG)) { const h = HAUS_H, w = h * HAUS_IMG.naturalWidth / HAUS_IMG.naturalHeight, x = HAUS_X - w / 2, y = 604 - h; return HAUS_AT.lamps.map(([fx, fy]) => [x + fx * w, y + fy * h - LAMP_TOP]); }
   return [[212, 534], [310, 534]];   // gezeichnetes Haus steht 10 px weiter links
 }
 const LAMP_TOP = 14;
@@ -2516,16 +2550,16 @@ function drawLampBirds(c, t) {
     E(c, lx + 1, by, 3.6, 3, '#8a5a3a', 1.1);
     E(c, lx + 1 + look * 3, by - 3, 2.2, 2, '#8a5a3a', 0.9);
     P(c, [lx + 1 + look * 4.6, by - 2.8, lx + 1 + look * 6.8, by - 2.2, lx + 1 + look * 4.6, by - 1.6], '#e8a040', 0.7);
-    if (Math.sin(t * 0.0035 + lx) > 0.95) txt(c, '♪', lx + 7, by - 7, '700 7px "Baloo 2", sans-serif', '#3a2410');
+    if (Math.sin(t * 0.0035 + lx) > 0.95) txt(c, '♪', lx + 7, by - 7, '700 7px "Galindo", sans-serif', '#3a2410');
   });
 }
 function drawHaus3d(t) {
   if (cx.isPix || !imgOk(HAUS_IMG)) return false;
-  const h = 522, w = h * HAUS_IMG.naturalWidth / HAUS_IMG.naturalHeight, x = 262 - w / 2, y = 606 - h, at = ([fx, fy]) => [x + fx * w, y + fy * h];
+  const h = HAUS_H, w = h * HAUS_IMG.naturalWidth / HAUS_IMG.naturalHeight, x = HAUS_X - w / 2, y = 604 - h, at = ([fx, fy]) => [x + fx * w, y + fy * h];
   const [sx, sy] = at(HAUS_AT.chimney);
   for (let i = 0; i < 3; i++) { const k = ((t * 0.0003) + i / 3) % 1; cx.save(); cx.globalAlpha = (1 - k) * 0.5; E(cx, sx + Math.sin(t * 0.002 + i) * 10, sy - 6 - k * 90, 10 + k * 18, 7 + k * 12, 'rgba(122,90,154,0.9)', 0); cx.restore(); }
   cx.drawImage(HAUS_IMG, x, y, w, h);
-  HAUS_AT.windows.forEach((p, i) => { const [wx, wy] = at(p), k = 0.5 + 0.5 * Math.sin(t * 0.0021 + i * 1.7); glow(wx, wy, i < 10 ? 40 : 24, '#ffbe5a', 0.12 + 0.22 * k); });
+  HAUS_AT.windows.forEach((p, i) => { const [wx, wy] = at(p), k = 0.5 + 0.5 * Math.sin(t * 0.0021 + i * 1.7); glow(wx, wy, i < 14 ? 20 : 30, '#ff9a3c', 0.05 + 0.13 * k); });
   HAUS_AT.lamps.forEach((p, i) => { const [lx, ly] = at(p), f = 0.85 + 0.15 * Math.sin(t * 0.017 + i * 2.3) * Math.sin(t * 0.007 + i); glow(lx, ly, 38, '#ffc86e', 0.5 * f); });
   return true;
 }
@@ -2575,12 +2609,12 @@ function drawStormFront(t) {
 // Auch die drei Helden gibt es fürs Titelbild in 3D (gleicher Maßstab wie in Blender gerendert),
 // dazu Dr. Fred, Gertrude, Hancock, die Wache und der nett gewordene (rosa) Lila Tentakel für den Abspann.
 const TENT_IMG = Object.fromEntries([['green', 'tent_gruen'], ['lila', 'tent_lila'], ['nett', 'tent_nett'], ['bernard', 'held_bernard'], ['hoagie', 'held_hoagie'], ['laverne', 'held_laverne'],
-  ['drfred', 'npc_drfred'], ['gertrude', 'npc_gertrude'], ['hancock', 'npc_hancock'], ['wache', 'npc_wache']].map(([id, f]) => [id, loadImg(`img/${f}.png`)]));
+  ['drfred', 'npc_drfred'], ['gertrude', 'npc_gertrude'], ['hancock', 'npc_hancock'], ['wache', 'npc_wache']].map(([id, f]) => [id, loadImg(`img/${f}.webp`)]));
 // Fußpunkt (Anteil der Breite), Höhe bei Maßstab sc0 und Blickrichtung im gerenderten Bild
 const TENT_AT = {
-  green: [0.5, 205, 1.05, 1], lila: [0.476, 240, 1.2, 1], nett: [0.476, 240, 1.2, 1],   // Tentakel v2 (tent_titel.py): Mund nach rechts
-  bernard: [0.512, 151, 0.6, 1], hoagie: [0.463, 122, 0.6, 1], laverne: [0.54, 137, 0.6, 1],
-  drfred: [0.585, 143, 0.66, 1], gertrude: [0.48, 120, 0.62, 1], hancock: [0.59, 121, 0.62, 1], wache: [0.405, 228, 0.9, -1],
+  green: [0.499, 205, 1.05, 1], lila: [0.484, 240, 1.2, 1], nett: [0.484, 240, 1.2, 1],   // Tentakel v2 (tent_titel.py): Mund nach rechts
+  bernard: [0.48, 151, 0.6, 1], hoagie: [0.531, 122, 0.6, 1], laverne: [0.641, 137, 0.6, 1],
+  drfred: [0.579, 143, 0.66, 1], gertrude: [0.49, 120, 0.62, 1], hancock: [0.567, 121, 0.62, 1], wache: [0.522, 228, 0.9, 1],
 };
 function titleTent3d(id, x, y, seed, sc, dir) {
   const im = TENT_IMG[id];
@@ -2680,7 +2714,7 @@ function drawTitle() {
   }
   // Logo: dunkler Hof, Tiefe, Verlauf und ein Glanzlicht, das über die Buchstaben wandert
   if (!cx.isPix) { const lg = cx.createRadialGradient(W / 2, 100, 40, W / 2, 100, 380); lg.addColorStop(0, 'rgba(14,4,30,0.5)'); lg.addColorStop(1, 'rgba(14,4,30,0)'); cx.fillStyle = lg; cx.fillRect(0, 0, W, 260); }
-  const title = 'TENTAKEL-TOAST', font = '400 74px "Titan One", sans-serif', logo3d = drawLogo3d(t);
+  const title = 'TENTAKEL-TOAST', font = '400 74px "Slackey", sans-serif', logo3d = drawLogo3d(t);
   cx.font = font;
   const tw = cx.measureText(title).width, gl = ((t * 0.0045) % 26) - 6; let x = W / 2 - tw / 2;
   for (let i = 0; i < (logo3d ? 0 : title.length); i++) {
@@ -2690,18 +2724,20 @@ function drawTitle() {
     txt(cx, ch, 0, 0, font, grad(cx, 0, -60, 0, 0, [[0, mix('#fff0a0', '#ffffff', hl)], [0.5, mix('#ffd04a', '#fff6d0', hl * 0.8)], [1, '#ff7a30']]), 'center', 12, '#2a0a3a');
     cx.restore(); x += w;
   }
-  for (const [sx, sy, ph] of [[178, 52, 0], [790, 70, 2], [700, 34, 4], [256, 132, 1]]) {   // Funkeln am Logo
+  for (const [sx, sy, ph] of logo3d ? [[214, 90, 0], [768, 110, 2], [676, 34, 4], [452, 88, 1], [566, 98, 3]] : [[178, 52, 0], [790, 70, 2], [700, 34, 4], [256, 132, 1]]) {   // Funkeln am Logo
     const k = Math.sin(t * 0.004 + ph * 1.7); if (k < 0.2) continue;
     const r = 3 + k * 6; cx.globalAlpha = k; L(cx, [sx - r, sy, sx + r, sy], 2, '#fff6d0'); L(cx, [sx, sy - r, sx, sy + r], 2, '#fff6d0'); cx.globalAlpha = 1;
   }
   // Untertitel auf einem Banner
   const sub = 'Ein inoffizielles Day-of-the-Tentacle-Fanspiel';
-  cx.font = '700 19px "Baloo 2", sans-serif';
+  cx.font = '700 19px "Galindo", sans-serif';
   const sw2 = cx.measureText(T(sub)).width + 50, x0 = W / 2 - sw2 / 2, x1 = W / 2 + sw2 / 2;
-  P(cx, [x0 - 28, 140, x0 + 6, 138, x0 + 6, 168, x0 - 28, 170, x0 - 16, 154], '#5a1446', 2.5);
-  P(cx, [x1 + 28, 140, x1 - 6, 138, x1 - 6, 168, x1 + 28, 170, x1 + 16, 154], '#5a1446', 2.5);
-  P(cx, [x0, 132, x1, 132, x1, 162, x0, 162], '#8a2a6a', 3);
-  txt(cx, sub, W / 2, 153, '700 19px "Baloo 2", sans-serif', '#fff0fa', 'center', 4, '#3a0a2a');
+  const by = logo3d ? 52 : 0, fahne = grad(cx, 0, 132 + by, 0, 162 + by, [[0, '#c2408e'], [0.5, '#9a2c78'], [1, '#6e1c5c']]);
+  P(cx, [x0 - 28, 141 + by, x0 + 8, 139 + by, x0 + 8, 169 + by, x0 - 28, 171 + by, x0 - 17, 156 + by], '#5a1446', 2.5);
+  P(cx, [x1 + 28, 141 + by, x1 - 8, 139 + by, x1 - 8, 169 + by, x1 + 28, 171 + by, x1 + 17, 156 + by], '#5a1446', 2.5);
+  P(cx, [x0, 132 + by, W / 2, 129 + by, x1, 132 + by, x1, 162 + by, W / 2, 160 + by, x0, 162 + by], cx.isPix ? '#8a2a6a' : fahne, 3);
+  if (!cx.isPix) { cx.save(); cx.setLineDash([5, 4]); L(cx, [x0 + 6, 136 + by, W / 2, 133 + by, x1 - 6, 136 + by], 1.2, 'rgba(255,214,240,0.5)'); L(cx, [x0 + 6, 158 + by, W / 2, 156 + by, x1 - 6, 158 + by], 1.2, 'rgba(255,214,240,0.35)'); cx.restore(); }
+  txt(cx, sub, W / 2, 152 + by, '700 19px "Galindo", sans-serif', '#fff4fb', 'center', 4, '#4a0e36');
   if (G.photoMode) return;   // Foto vom Titelbild: ohne Menü
   drawLangPills();
   const bx = 596, bw = 300, btns = [];
@@ -2713,32 +2749,31 @@ function drawTitle() {
   btns.push({ id: 'music', label: 'Musik: ' + (G.settings.music ? 'an' : 'aus') });
   btns.push({ id: 'retro', label: 'Grafik: ' + (G.settings.retro ? 'Klassisch (Pixel)' : 'Remastered') });
   if (fsAvailable) btns.push({ id: 'fs', label: 'Vollbild beim Start: ' + (G.settings.fullscreen ? 'an' : 'aus') });
-  let y = (G.saved ? 236 : 262) - (G.hasSaves ? 22 : 0);
+  let y = (G.saved ? 242 : 262) - (G.hasSaves ? 22 : 0);
   G.titleBtns = btns.map(b => { const r = { ...b, x: bx, y, w: bw, h: b.big ? 50 : 34 }; y += r.h + 10; return r; });
   const p0 = G.titleBtns[0].y - 18;
   // Menütafel und Knöpfe schief wie ein DOTT-Schild: die Tafel kippt, jeder Knopf auf seine eigene Art, leicht versetzt
-  cx.save(); cx.translate(bx + bw / 2, (p0 + y) / 2); cx.rotate(-0.035); cx.translate(-bx - bw / 2, -(p0 + y) / 2);
-  R(cx, bx - 18, p0, bw + 36, y + 30 - p0, 'rgba(20,9,38,0.72)', 2.5, 18, '#7a5ab8');
-  L(cx, [bx - 4, p0 + 3, bx + bw + 4, p0 + 9], 1.5, 'rgba(255,255,255,0.14)');
+  cx.save(); cx.translate(bx + bw / 2, (p0 + y) / 2); cx.rotate(-0.015); cx.translate(-bx - bw / 2, -(p0 + y) / 2);
+  Tafel(cx, bx - 22, p0, bw + 44, y + 28 - p0, 18);
   cx.restore();
   G.titleBtns.forEach((b, i) => {
     const hot = inRect(G.mouse.x, G.mouse.y, b);
     b.hs = (b.hs || 1) + ((hot ? 1.045 : 1) - (b.hs || 1)) * 0.25;
-    const kipp = cx.isPix ? 0 : ((i * 7 + 3) % 5 - 2) * 0.03 - 0.02 + (hot ? Math.sin(G.t * 0.012) * 0.025 : 0), rueck = cx.isPix ? 0 : ((i * 5 + 1) % 3 - 1) * 7;
+    const kipp = cx.isPix ? 0 : ((i * 7 + 3) % 5 - 2) * 0.011 + (hot ? Math.sin(G.t * 0.012) * 0.016 : 0), rueck = cx.isPix ? 0 : ((i * 5 + 1) % 3 - 1) * 3;
     cx.save(); cx.translate(b.x + b.w / 2 + rueck, b.y + b.h / 2); cx.rotate(kipp); cx.scale(b.hs, b.hs); cx.translate(-b.x - b.w / 2, -b.y - b.h / 2);
     if (hot) R(cx, b.x - 2, b.y - 2, b.w + 4, b.h + 4, 'rgba(255,224,102,0.16)', 0, 14);
-    R(cx, b.x, b.y, b.w, b.h, b.big ? (hot ? '#ffe066' : '#ffd23a') : (hot ? '#3a2758' : '#251640'), 3, 12, b.big ? '#5a2a10' : (hot ? '#ffe066' : '#6a52a0'));
-    txt(cx, b.label, b.x + b.w / 2, b.y + b.h / 2 + (b.big ? 8 : 6), b.big ? '400 22px "Titan One", sans-serif' : '700 16px "Baloo 2", sans-serif', b.big ? '#2a0a3a' : (hot ? '#ffe066' : '#e6dcff'));
+    Tafel(cx, b.x, b.y, b.w, b.h, 14, b.big ? 'gold' : 'knopf', hot, undefined, b.big ? 'gold' : hot ? 'pink' : i % 2 ? 'lila' : 'gruen');
+    txt(cx, b.label, b.x + b.w / 2, b.y + b.h / 2 + (b.big ? 8 : 6), b.big ? '400 28px "Slackey", sans-serif' : '400 16px "Slackey", "Galindo", sans-serif', '#fffdf2', 'center', cx.isPix ? 0 : b.big ? 6 : 4, TUSCHE);
     cx.restore();
   });
-  txt(cx, 'Spielbar mit Maus, Touch, Tastatur oder Xbox-Controller', bx + bw / 2, y + 16, '600 13px "Baloo 2", sans-serif', 'rgba(255,240,255,0.8)');
+  txt(cx, 'Spielbar mit Maus, Touch, Tastatur oder Xbox-Controller', bx + bw / 2, y + 15, '600 11px "Galindo", sans-serif', 'rgba(255,240,255,0.85)');
   if (XBOX_EDGE && !PAD.direkt) {   // Edge auf der Xbox startet jede Seite im Browser-Modus (Controller = Mauszeiger)
     const hy = y + 44, puls = 0.75 + 0.25 * Math.sin(G.t * 0.005);
     R(cx, bx - 30, hy - 20, bw + 60, 44, `rgba(16,124,16,${0.85 * puls})`, 2, 12, '#9bf09b');
-    txt(cx, 'Xbox: Menü-Taste ☰ gedrückt halten → „Spielsteuerung verwenden“', bx + bw / 2, hy - 1, '800 14px "Baloo 2", sans-serif', '#ffffff');
-    txt(cx, 'dann steuert der Controller direkt – Vollbild kommt beim ersten Druck auf A', bx + bw / 2, hy + 16, '600 12px "Baloo 2", sans-serif', 'rgba(255,255,255,0.9)');
+    txt(cx, 'Xbox: Menü-Taste ☰ gedrückt halten → „Spielsteuerung verwenden“', bx + bw / 2, hy - 1, '800 14px "Galindo", sans-serif', '#ffffff');
+    txt(cx, 'dann steuert der Controller direkt – Vollbild kommt beim ersten Druck auf A', bx + bw / 2, hy + 16, '600 12px "Galindo", sans-serif', 'rgba(255,255,255,0.9)');
   }
-  txt(cx, 'Fan-Projekt · nicht verbunden mit LucasArts, Disney oder Double Fine', W / 2 + 140, H - 14, '600 12px "Baloo 2", sans-serif', 'rgba(255,240,255,0.7)');
+  txt(cx, 'Fan-Projekt · nicht verbunden mit LucasArts, Disney oder Double Fine', W - 14, H - 10, '600 11px "Galindo", sans-serif', 'rgba(255,240,255,0.7)', 'right');
 }
 const TITLE_HITS = [['green', 0, 440, 92, 600], ['bernard', 270, 450, 316, 592], ['hoagie', 326, 476, 386, 594], ['laverne', 390, 456, 434, 590], ['lila', 468, 396, 562, 604]];
 function titleEgg(x, y) {
@@ -2760,7 +2795,7 @@ function titleEgg(x, y) {
 }
 function drawTitleBark() {
   const b = G.titleBark; if (!b || G.t > b.until) return;
-  cx.font = '700 17px "Baloo 2", system-ui, sans-serif';
+  cx.font = '700 17px "Galindo", system-ui, sans-serif';
   const lines = wrap(b.text, 260), lh = 19, maxW = Math.max(...lines.map(l => krummBreite(cx, l)));
   const x = Math.max(maxW / 2 + 12, Math.min(W - maxW / 2 - 12, b.x));
   cx.save(); cx.globalAlpha = Math.max(0, Math.min(1, (b.until - G.t) / 300, (G.t - b.start) / 150));
@@ -2860,20 +2895,20 @@ function drawEnd() {
   const gl = ((t * 0.004) % 14) - 3;
   if (!drawEnde3d(t)) ['E', 'N', 'D', 'E'].forEach((ch, i) => {
     const x = W / 2 + (i - 1.5) * 76, y = 122 + Math.sin(t * 0.004 + i * 0.8) * 6, hl = Math.max(0, 1 - Math.abs(gl - i) / 1.4);
-    txt(cx, ch, x, y + 8, '400 96px "Titan One", sans-serif', '#6a1838', 'center', 12, '#2a0a3a');
-    txt(cx, ch, x, y, '400 96px "Titan One", sans-serif', grad(cx, 0, y - 80, 0, y, [[0, mix('#fff0a0', '#ffffff', hl)], [1, '#ff7a30']]), 'center', 12, '#2a0a3a');
+    txt(cx, ch, x, y + 8, '400 96px "Slackey", sans-serif', '#6a1838', 'center', 12, '#2a0a3a');
+    txt(cx, ch, x, y, '400 96px "Slackey", sans-serif', grad(cx, 0, y - 80, 0, y, [[0, mix('#fff0a0', '#ffffff', hl)], [1, '#ff7a30']]), 'center', 12, '#2a0a3a');
   });
-  txt(cx, 'Lila Tentakel ist jetzt nett. Vorerst.', W / 2, 172, '700 24px "Baloo 2", sans-serif', '#f3e6ff', 'center', 5, '#2a0a3a');
+  txt(cx, 'Lila Tentakel ist jetzt nett. Vorerst.', W / 2, 172, '700 24px "Galindo", sans-serif', '#f3e6ff', 'center', 5, '#2a0a3a');
   const st = G.endStats || { ms: 0, sent: 0 }, steps = G.state && G.state.stats.steps ? ` · ${G.state.stats.steps.toLocaleString('de-DE')} Schritte` : '';
-  txt(cx, `Spielzeit ${fmtTime(st.ms)} · Sendungen: ${st.sent}${steps} · Erfolge: ${achCount()}/${ACH.length} · Kristalle: ${G.state ? crystalCount() : 0}/${CRYSTAL_ROOMS.length}`, W / 2, 204, '800 16px "Baloo 2", sans-serif', '#ffd23a', 'center', 4, '#2a0a3a');
+  txt(cx, `Spielzeit ${fmtTime(st.ms)} · Sendungen: ${st.sent}${steps} · Erfolge: ${achCount()}/${ACH.length} · Kristalle: ${G.state ? crystalCount() : 0}/${CRYSTAL_ROOMS.length}`, W / 2, 204, '800 16px "Galindo", sans-serif', '#ffd23a', 'center', 4, '#2a0a3a');
   const ci = Math.floor(t / 3600) % CREDITS.length, ck = (t % 3600) / 3600, ca = Math.min(1, ck * 6, (1 - ck) * 6);
   cx.save(); cx.globalAlpha = ca;
-  txt(cx, CREDITS[ci][0], W / 2, 246, '400 22px "Titan One", sans-serif', '#ffffff', 'center', 5, '#2a0a3a');
-  txt(cx, CREDITS[ci][1], W / 2, 270, '600 15px "Baloo 2", sans-serif', '#d7c6ff', 'center', 4, '#2a0a3a');
+  txt(cx, CREDITS[ci][0], W / 2, 246, '400 22px "Slackey", sans-serif', '#ffffff', 'center', 5, '#2a0a3a');
+  txt(cx, CREDITS[ci][1], W / 2, 270, '600 15px "Galindo", sans-serif', '#d7c6ff', 'center', 4, '#2a0a3a');
   cx.restore();
   const bt = { x: W / 2 - 130, y: 294, w: 260, h: 40 }; G.endBtn = bt;
   R(cx, bt.x, bt.y, bt.w, bt.h, inRect(G.mouse.x, G.mouse.y, bt) ? '#ffe066' : '#ffd23a', 3, 12, '#5a2a10');
-  txt(cx, 'Nochmal von vorn', W / 2, bt.y + 28, '400 20px "Titan One", sans-serif', '#2a0a3a');
+  txt(cx, 'Nochmal von vorn', W / 2, bt.y + 28, '400 20px "Slackey", sans-serif', '#2a0a3a');
 }
 function endClick(x, y) { if (G.endBtn && inRect(x, y, G.endBtn)) { G.saved = null; G.hasSaves = anySave(); G.screen = 'title'; music(); } }
 
@@ -2959,7 +2994,7 @@ function drawRock() {
     R(cx, x - 38, ROCK.top - 20, 76, ROCK.hitY - ROCK.top + 60, 'rgba(10,4,24,0.55)', 2, 18, hexA(ROCK.cols[i], 0.35));
     const fl = Math.max(0, 1 - (t - RK.flash[i]) / 220);
     E(cx, x, ROCK.hitY, 30 + fl * 6, 30 + fl * 6, hexA(ROCK.cols[i], 0.18 + fl * 0.5), 4, 0, ROCK.cols[i]);
-    txt(cx, G.pointer === 'pad' ? ROCK.padLabels[i] : ROCK.keyLabels[i], x, ROCK.hitY + 56, '800 15px "Baloo 2", sans-serif', '#e6dcff', 'center', 4, '#0b0610');
+    txt(cx, G.pointer === 'pad' ? ROCK.padLabels[i] : ROCK.keyLabels[i], x, ROCK.hitY + 56, '800 15px "Galindo", sans-serif', '#e6dcff', 'center', 4, '#0b0610');
   });
   for (const n of RK.notes) {
     if (n.state === 1) continue;
@@ -2970,27 +3005,27 @@ function drawRock() {
     E(cx, x, y, 22, 22, col, 3); E(cx, x - 6, y - 7, 7, 5, 'rgba(255,255,255,0.55)', 0);
   }
   drawParts();
-  for (const f of RK.fx) { const k = (G.t - f.t0) / 700; cx.globalAlpha = 1 - k; txt(cx, f.text, f.x, f.y - k * 30, '400 22px "Titan One", sans-serif', f.col, 'center', 5, '#0b0610'); cx.globalAlpha = 1; }
+  for (const f of RK.fx) { const k = (G.t - f.t0) / 700; cx.globalAlpha = 1 - k; txt(cx, f.text, f.x, f.y - k * 30, '400 22px "Slackey", sans-serif', f.col, 'center', 5, '#0b0610'); cx.globalAlpha = 1; }
   // Anzeige
-  txt(cx, 'TENTAKEL-ROCK', 24, 44, '400 30px "Titan One", sans-serif', '#a6ff8f', 'left', 6, '#0b0610');
-  txt(cx, 'Esc / Menü: beenden', 24, 66, '600 13px "Baloo 2", sans-serif', '#c3b2ff', 'left', 3, '#0b0610');
-  txt(cx, `${RK.score}`, W - 24, 46, '400 32px "Titan One", sans-serif', '#ffe066', 'right', 6, '#0b0610');
-  if (RK.combo > 2) txt(cx, `${RK.combo}er-Kombo · x${1 + Math.min(3, Math.floor(RK.combo / 8))}`, W - 24, 70, '800 15px "Baloo 2", sans-serif', '#ffffff', 'right', 4, '#0b0610');
+  txt(cx, 'TENTAKEL-ROCK', 24, 44, '400 30px "Slackey", sans-serif', '#a6ff8f', 'left', 6, '#0b0610');
+  txt(cx, 'Esc / Menü: beenden', 24, 66, '600 13px "Galindo", sans-serif', '#c3b2ff', 'left', 3, '#0b0610');
+  txt(cx, `${RK.score}`, W - 24, 46, '400 32px "Slackey", sans-serif', '#ffe066', 'right', 6, '#0b0610');
+  if (RK.combo > 2) txt(cx, `${RK.combo}er-Kombo · x${1 + Math.min(3, Math.floor(RK.combo / 8))}`, W - 24, 70, '800 15px "Galindo", sans-serif', '#ffffff', 'right', 4, '#0b0610');
   R(cx, 300, 18, 360, 10, 'rgba(255,255,255,0.12)', 0, 5); R(cx, 300, 18, 360 * Math.max(0, Math.min(1, now / 32)), 10, '#a6ff8f', 0, 5);
-  if (now < 1.2) txt(cx, now < 0 ? 'Bereit?' : 'Los!', W / 2, 230, '400 54px "Titan One", sans-serif', '#ffe066', 'center', 9, '#0b0610');
+  if (now < 1.2) txt(cx, now < 0 ? 'Bereit?' : 'Los!', W / 2, 230, '400 54px "Slackey", sans-serif', '#ffe066', 'center', 9, '#0b0610');
   // Auswahl des Schwierigkeitsgrads
   RK.btns = [];
   if (RK.phase === 'select') {
     cx.fillStyle = 'rgba(8,3,18,0.6)'; cx.fillRect(0, 0, W, H);
-    R(cx, W / 2 - 250, 110, 500, 360, '#1f1432', 3, 18, '#7a5ab8');
-    txt(cx, 'Tentakel-Rock', W / 2, 166, '400 38px "Titan One", sans-serif', '#a6ff8f', 'center', 6, '#0b0610');
-    txt(cx, 'Triff die Noten im Takt – du spielst die Lead-Gitarre!', W / 2, 198, '700 16px "Baloo 2", sans-serif', '#e6dcff');
+    Tafel(cx, W / 2 - 250, 110, 500, 360, 18);
+    txt(cx, 'Tentakel-Rock', W / 2, 166, '400 38px "Slackey", sans-serif', '#a6ff8f', 'center', 6, '#0b0610');
+    txt(cx, 'Triff die Noten im Takt – du spielst die Lead-Gitarre!', W / 2, 198, '700 16px "Galindo", sans-serif', '#e6dcff');
     const best = rockBest();
     ['leicht', 'normal', 'schwer'].forEach((d, i) => {
       const b = { id: d, x: W / 2 - 160, y: 222 + i * 62, w: 320, h: 50 };
       RK.btns.push(b);
       button(b, `${ROCK_DIFF[d].label}${best[d] ? '   ·   Rekord ' + best[d] : ''}`, inRect(G.mouse.x, G.mouse.y, b), d === 'normal');
-      txt(cx, G.pointer === 'pad' ? ROCK.padLabels[i] : ROCK.keyLabels[i].split(' ')[0], b.x - 26, b.y + 31, '800 16px "Baloo 2", sans-serif', ROCK.cols[i], 'center', 4, '#0b0610');
+      txt(cx, G.pointer === 'pad' ? ROCK.padLabels[i] : ROCK.keyLabels[i].split(' ')[0], b.x - 26, b.y + 31, '800 16px "Galindo", sans-serif', ROCK.cols[i], 'center', 4, '#0b0610');
     });
     const bb = { id: 'back', x: W / 2 - 90, y: 412, w: 180, h: 38 }; RK.btns.push(bb); button(bb, 'Zurück zum Spiel', inRect(G.mouse.x, G.mouse.y, bb));
     return;
@@ -2999,12 +3034,12 @@ function drawRock() {
   if (RK.done) {
     cx.fillStyle = 'rgba(8,3,18,0.72)'; cx.fillRect(0, 0, W, H);
     const pct = RK.hits / RK.notes.length, rank = pct >= 0.95 ? 'Legende des Tentakel-Rock!' : pct >= 0.8 ? 'Rockstar!' : pct >= 0.55 ? 'Garagenband' : 'Nochmal üben, Mann.';
-    R(cx, W / 2 - 230, 120, 460, 330, '#1f1432', 3, 18, '#7a5ab8');
-    txt(cx, rank, W / 2, 180, '400 34px "Titan One", sans-serif', '#ffd23a', 'center', 6, '#2a0a3a');
-    txt(cx, `${RK.hits} von ${RK.notes.length} Tönen · ${Math.round(pct * 100)} %`, W / 2, 224, '800 20px "Baloo 2", sans-serif', '#ffffff');
-    txt(cx, `Punkte: ${RK.score} · beste Kombo: ${RK.best}`, W / 2, 254, '700 17px "Baloo 2", sans-serif', '#d7c6ff');
-    txt(cx, RK.record ? `Neuer Rekord (${ROCK_DIFF[RK.diff].label})!` : `Rekord (${ROCK_DIFF[RK.diff].label}): ${rockBest()[RK.diff] || 0}`, W / 2, 284, '800 16px "Baloo 2", sans-serif', RK.record ? '#ffe066' : '#c3b2ff');
-    if (pct >= 0.8) txt(cx, 'Erfolg: Tentakel-Rockstar', W / 2, 310, '800 15px "Baloo 2", sans-serif', '#a6ff8f');
+    Tafel(cx, W / 2 - 230, 120, 460, 330, 18);
+    txt(cx, rank, W / 2, 180, '400 34px "Slackey", sans-serif', '#ffd23a', 'center', 6, '#2a0a3a');
+    txt(cx, `${RK.hits} von ${RK.notes.length} Tönen · ${Math.round(pct * 100)} %`, W / 2, 224, '800 20px "Galindo", sans-serif', '#ffffff');
+    txt(cx, `Punkte: ${RK.score} · beste Kombo: ${RK.best}`, W / 2, 254, '700 17px "Galindo", sans-serif', '#d7c6ff');
+    txt(cx, RK.record ? `Neuer Rekord (${ROCK_DIFF[RK.diff].label})!` : `Rekord (${ROCK_DIFF[RK.diff].label}): ${rockBest()[RK.diff] || 0}`, W / 2, 284, '800 16px "Galindo", sans-serif', RK.record ? '#ffe066' : '#c3b2ff');
+    if (pct >= 0.8) txt(cx, 'Erfolg: Tentakel-Rockstar', W / 2, 310, '800 15px "Galindo", sans-serif', '#a6ff8f');
     RK.btns = [{ id: 'again', label: 'Nochmal', x: W / 2 - 200, y: 340, w: 180, h: 44 }, { id: 'back', label: 'Zurück zum Spiel', x: W / 2 + 20, y: 340, w: 180, h: 44 }];
     for (const b of RK.btns) button(b, b.label, inRect(G.mouse.x, G.mouse.y, b));
   }
@@ -3081,26 +3116,26 @@ function drawToaster() {
   const golden = Math.PI + 0.62 * Math.PI; L(cx, [gx + Math.cos(golden) * (r - 18), gy + Math.sin(golden) * (r - 18), gx + Math.cos(golden) * (r + 18), gy + Math.sin(golden) * (r + 18)], 3, '#ffd23a');
   const na = Math.PI + (TS.phase === 'play' ? TS.pos : TS.last ? TS.last.pos : 0) * Math.PI;
   L(cx, [gx, gy, gx + Math.cos(na) * (r - 6), gy + Math.sin(na) * (r - 6)], 5, '#c8322e'); E(cx, gx, gy, 10, 10, '#3a3a44', 3);
-  txt(cx, 'GUT-O-MAT', 0, 82, '400 22px "Titan One", sans-serif', '#7a3ab8', 'center', 0);
+  txt(cx, 'GUT-O-MAT', 0, 82, '400 22px "Slackey", sans-serif', '#7a3ab8', 'center', 0);
   cx.restore();
   // Dr. Fred schaut zu und kommentiert
   const fa = { ...ACT.drfred, x: 120, y: 470, dir: 1, walking: false, talking: TS.phase === 'stop' && t - TS.stopT < 1100, seed: 4 };
   if (hd) drawActorLit(fa, 1.15, [1, '#fff0d0', '#10182a'], 0); else { cx.save(); cx.translate(fa.x, fa.y); cx.scale(1.15, 1.15); CHAR.drfred(cx, fa, t); cx.restore(); }
   // Anzeige
-  txt(cx, 'GUT-O-MAT', 24, 44, '400 30px "Titan One", sans-serif', '#ffd23a', 'left', 6, '#0b0610');
-  txt(cx, `Runde ${Math.min(TS.round, TS.rounds)} von ${TS.rounds} · Punkte ${TS.score}`, W - 24, 44, '800 18px "Baloo 2", sans-serif', '#ffffff', 'right', 4, '#0b0610');
-  txt(cx, TS.line, W / 2, 84, '700 20px "Baloo 2", sans-serif', TS.phase === 'stop' ? ACT.drfred.color : '#e6dcff', 'center', 5, '#0b0610');
-  if (TS.phase === 'stop' && TS.last) txt(cx, `+${TS.last.pts}`, 480 + 150, 250, '400 40px "Titan One", sans-serif', TS.last.pts >= 85 ? '#ffe066' : TS.last.pts >= 50 ? '#c8f0ff' : '#ff8a8a', 'center', 7, '#0b0610');
-  txt(cx, TS.phase === 'play' ? 'Leertaste / Klick / A: Stopp!' : TS.phase === 'stop' ? 'Weiter mit Leertaste / Klick / A' : '', W / 2, 580, '700 15px "Baloo 2", sans-serif', '#c3b2ff', 'center', 4, '#0b0610');
+  txt(cx, 'GUT-O-MAT', 24, 44, '400 30px "Slackey", sans-serif', '#ffd23a', 'left', 6, '#0b0610');
+  txt(cx, `Runde ${Math.min(TS.round, TS.rounds)} von ${TS.rounds} · Punkte ${TS.score}`, W - 24, 44, '800 18px "Galindo", sans-serif', '#ffffff', 'right', 4, '#0b0610');
+  txt(cx, TS.line, W / 2, 84, '700 20px "Galindo", sans-serif', TS.phase === 'stop' ? ACT.drfred.color : '#e6dcff', 'center', 5, '#0b0610');
+  if (TS.phase === 'stop' && TS.last) txt(cx, `+${TS.last.pts}`, 480 + 150, 250, '400 40px "Slackey", sans-serif', TS.last.pts >= 85 ? '#ffe066' : TS.last.pts >= 50 ? '#c8f0ff' : '#ff8a8a', 'center', 7, '#0b0610');
+  txt(cx, TS.phase === 'play' ? 'Leertaste / Klick / A: Stopp!' : TS.phase === 'stop' ? 'Weiter mit Leertaste / Klick / A' : '', W / 2, 580, '700 15px "Galindo", sans-serif', '#c3b2ff', 'center', 4, '#0b0610');
   TS.btns = [];
   if (TS.phase === 'done') {
     cx.fillStyle = 'rgba(8,3,18,0.72)'; cx.fillRect(0, 0, W, H);
-    R(cx, W / 2 - 230, 140, 460, 300, '#1f1432', 3, 18, '#7a5ab8');
+    Tafel(cx, W / 2 - 230, 140, 460, 300, 18);
     const rank = TS.score >= 450 ? 'Toast-Großmeister!' : TS.score >= 400 ? 'Toast-Meister!' : TS.score >= 280 ? 'Ordentlicher Toast' : 'Eher Knäckebrot';
-    txt(cx, rank, W / 2, 196, '400 34px "Titan One", sans-serif', '#ffd23a', 'center', 6, '#2a0a3a');
-    txt(cx, `${TS.score} von ${TS.rounds * 100} Punkten · ${TS.results.join(' · ')}`, W / 2, 238, '800 18px "Baloo 2", sans-serif', '#ffffff');
-    txt(cx, TS.record ? 'Neuer Rekord!' : `Rekord: ${toasterBest()}`, W / 2, 268, '800 16px "Baloo 2", sans-serif', TS.record ? '#ffe066' : '#c3b2ff');
-    if (TS.score >= 400) txt(cx, 'Erfolg: Toast-Meister', W / 2, 294, '800 15px "Baloo 2", sans-serif', '#a6ff8f');
+    txt(cx, rank, W / 2, 196, '400 34px "Slackey", sans-serif', '#ffd23a', 'center', 6, '#2a0a3a');
+    txt(cx, `${TS.score} von ${TS.rounds * 100} Punkten · ${TS.results.join(' · ')}`, W / 2, 238, '800 18px "Galindo", sans-serif', '#ffffff');
+    txt(cx, TS.record ? 'Neuer Rekord!' : `Rekord: ${toasterBest()}`, W / 2, 268, '800 16px "Galindo", sans-serif', TS.record ? '#ffe066' : '#c3b2ff');
+    if (TS.score >= 400) txt(cx, 'Erfolg: Toast-Meister', W / 2, 294, '800 15px "Galindo", sans-serif', '#a6ff8f');
     TS.btns = [{ id: 'again', label: 'Nochmal', x: W / 2 - 200, y: 350, w: 180, h: 44 }, { id: 'back', label: 'Zurück zum Spiel', x: W / 2 + 20, y: 350, w: 180, h: 44 }];
     for (const b of TS.btns) button(b, b.label, inRect(G.mouse.x, G.mouse.y, b));
   }
@@ -3139,19 +3174,18 @@ function drawSign() {
   if (G.chapterCard || G.menu) { s.t0 = G.t; return; }   // wartet, bis die Kapitelkarte weg ist
   const k = (G.t - s.t0) / 3300; if (k < 0) return; if (k > 1) { G.sign = null; return; }
   const room = ROOMS[s.room], era = ERA[room.era], a = Math.min(1, k * 7, (1 - k) * 6), e = 1 - Math.pow(1 - Math.min(1, k * 4.5), 3);
-  cx.font = '400 30px "Titan One", sans-serif'; const tw = cx.measureText(T(room.name)).width;
-  cx.font = '800 12px "Baloo 2", sans-serif'; const sw = cx.measureText(T(era.label.toUpperCase())).width;
+  cx.font = '400 30px "Slackey", sans-serif'; const tw = cx.measureText(T(room.name)).width;
+  cx.font = '800 12px "Galindo", sans-serif'; const sw = cx.measureText(T(era.label.toUpperCase())).width;
   const x = 18 - (1 - e) * 70, y = 18, w = Math.max(tw, sw) + 92, h = 68;
   cx.save(); cx.globalAlpha = a;
   glow(x + 36, y + 34, 80, era.col, 0.3);
-  R(cx, x, y, w, h, 'rgba(14,6,26,0.84)', 2, 16, mix(era.col, '#241739', 0.25));
-  if (!cx.isPix) L(cx, [x + 14, y + 4, x + w - 14, y + 4], 1.5, 'rgba(255,255,255,0.14)');
+  Tafel(cx, x, y, w, h, 16, 'knopf', false, undefined, { present: 'lila', past: 'orange', future: 'tuerkis' }[room.era]);
   E(cx, x + 36, y + 34, 22, 22, mix(era.col, '#1a0e2c', 0.55), 2.5, 0, era.col);
   eraIcon(cx, room.era, x + 36, y + 34, 1.05);
-  txt(cx, room.name, x + 68, y + 38, '400 30px "Titan One", sans-serif', '#fff6e0', 'left', 6, '#1b0a2a');
+  txt(cx, room.name, x + 68, y + 38, '400 30px "Slackey", sans-serif', '#fff6e0', 'left', 6, '#1b0a2a');
   const lw = (w - 84) * Math.min(1, Math.max(0, k * 3.2 - 0.3));
   if (lw > 0) L(cx, [x + 68, y + 46, x + 68 + lw, y + 46], 2, mix(era.col, '#ffffff', 0.2));
-  txt(cx, era.label.toUpperCase(), x + 69, y + 61, '800 12px "Baloo 2", sans-serif', era.col, 'left');
+  txt(cx, era.label.toUpperCase(), x + 69, y + 61, '800 12px "Galindo", sans-serif', era.col, 'left');
   cx.restore();
 }
 
@@ -3200,37 +3234,37 @@ function drawMap() {
   cx.fillStyle = `rgba(8,3,16,${(0.8 * e).toFixed(3)})`; cx.fillRect(0, 0, W, H);
   cx.save(); cx.globalAlpha = e;
   const bx = 24, by = 12, bw = W - 48, bh = H - 24;
-  R(cx, bx, by, bw, bh, grad(cx, 0, by, 0, by + bh, [[0, '#2a1a40'], [1, '#150b24']]), 3, 18, '#7a5ab8');
-  txt(cx, 'Zeitreise-Karte', W / 2, by + 42, '400 30px "Titan One", sans-serif', '#ffd23a', 'center', 5, OUT);
-  txt(cx, 'Besuchte Orte deiner Zeit anklicken: Schnellreise · Andere Zeiten erreicht nur die Klo-Post', W / 2, by + 64, '600 13px "Baloo 2", sans-serif', '#a99ad0');
+  Tafel(cx, bx, by, bw, bh, 18);
+  txt(cx, 'Zeitreise-Karte', W / 2, by + 42, '400 30px "Slackey", sans-serif', '#ffd23a', 'center', 5, OUT);
+  txt(cx, 'Besuchte Orte deiner Zeit anklicken: Schnellreise · Andere Zeiten erreicht nur die Klo-Post', W / 2, by + 64, '600 13px "Galindo", sans-serif', '#a99ad0');
   const here = me().room, myEra = ROOMS[here].era, btns = [], vis = G.state.visited || {}, colW = (bw - 40) / 3;
   ['present', 'past', 'future'].forEach((era, ci) => {
     const ex = bx + 20 + ci * colW + 6, ew = colW - 12, own = era === myEra, er = ERA[era], top = by + 78;
     R(cx, ex, top, ew, bh - 150, own ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.025)', 2, 14, own ? er.col : '#3d2c5e');
     E(cx, ex + 30, top + 30, 18, 18, mix(er.col, '#1a0e2c', 0.55), 2, 0, er.col); eraIcon(cx, era, ex + 30, top + 30, 0.85);
-    txt(cx, er.label, ex + 56, top + 37, '400 21px "Titan One", sans-serif', own ? er.col : mix(er.col, '#6a5a88', 0.5), 'left', 4, OUT);
+    txt(cx, er.label, ex + 56, top + 37, '400 21px "Slackey", sans-serif', own ? er.col : mix(er.col, '#b7a2e6', 0.5), 'left', 4, OUT);
     const res = PLAYERS.find(p => HOME_ERA[p] === era);
     if (res) { drawPortrait(cx, res, ex + ew - 28, top + 30, 18, er.bg, t, false); E(cx, ex + ew - 28, top + 30, 18, 18, null, 2.5, 0, res === curId() ? '#ffe066' : mix(er.col, '#241739', 0.35)); }
-    const list = mapRooms(era), rh = Math.min(120, (bh - 222) / list.length);   // mehr Orte pro Epoche: kleinere Postkarten
+    const list = mapRooms(era), sp = list.length > 4 ? 2 : 1, rh = Math.min(120, (bh - 222) / Math.ceil(list.length / sp));   // mehr Orte pro Epoche: kleinere Postkarten
     list.forEach((id, ri) => {
-      const room = ROOMS[id], cw = Math.min(196, Math.round((rh - 30) * W / SH)), th = Math.round(cw * SH / W), x = ex + (ew - cw) / 2, y = top + 62 + ri * rh, seen = !!vis[id];
+      const room = ROOMS[id], cw = Math.min(196, sp === 2 ? (ew - 34) / 2 : 196, Math.round((rh - 30) * W / SH)), th = Math.round(cw * SH / W), x = sp === 2 ? ex + ew * (ri % 2 ? 0.75 : 0.25) - cw / 2 : ex + (ew - cw) / 2, y = top + 62 + Math.floor(ri / sp) * rh, seen = !!vis[id];
       const isHere = id === here, can = seen && own && !isHere && !G.busy, r = { id: 'mp_' + id, x, y, w: cw, h: th + 24 }, hot = can && inRect(G.mouse.x, G.mouse.y, r);
       if (isHere && !cx.isPix) glow(x + cw / 2, y + th / 2, 140, '#ffd23a', 0.22 + Math.sin(t * 0.005) * 0.08);
       if (hot && !cx.isPix) glow(x + cw / 2, y + th / 2, 130, er.col, 0.25);
       cx.save(); if (!own && seen) cx.globalAlpha *= 0.62;
-      R(cx, x - 3, y - 3, cw + 6, th + 30, isHere ? '#3a2758' : hot ? '#33224f' : '#1d1330', 2.5, 9, isHere ? '#ffe066' : hot ? er.col : '#3d2c5e');
+      Tafel(cx, x - 4, y - 4, cw + 8, th + 30, 9, 'knopf', hot, isHere ? '#ffe066' : undefined, isHere ? 'pink' : seen ? 'lila' : 'dunkel');
       if (seen) {
         const img = !cx.isPix && mapThumb(room, cw, th);
         if (img) cx.drawImage(img, x, y, cw, th); else R(cx, x, y, cw, th, mix(er.bg, '#1a0e2c', 0.3), 0, 6);
         for (const p of PLAYERS) if (ACT[p].room === id) { const pi = PLAYERS.indexOf(p), px = x + 18 + pi * 30, py = y + th - 16; drawPortrait(cx, p, px, py, 12, ERA[HOME_ERA[p]].bg, t, false); E(cx, px, py, 12, 12, null, 2, 0, p === curId() ? '#ffe066' : '#1b1020'); }
-        txt(cx, room.name, x + cw / 2, y + th + 18, '800 14px "Baloo 2", sans-serif', isHere ? '#ffe066' : hot ? '#ffffff' : '#e6dcff');
-        if (isHere) txt(cx, 'Du bist hier', x + cw - 8, y + 18, '800 12px "Baloo 2", sans-serif', '#ffe066', 'right', 4, '#1b1020');
-        else if (hot) txt(cx, 'Schnellreise »', x + cw - 8, y + 18, '800 12px "Baloo 2", sans-serif', '#ffffff', 'right', 4, '#1b1020');
+        txt(cx, room.name, x + cw / 2, y + th + 17, `800 ${sp === 2 ? 10 : 14}px "Galindo", sans-serif`, isHere ? '#ffe066' : hot ? '#ffffff' : '#e6dcff');
+        if (isHere) txt(cx, 'Du bist hier', x + cw - 8, y + 18, '800 12px "Galindo", sans-serif', '#ffe066', 'right', 4, '#1b1020');
+        else if (hot) txt(cx, 'Schnellreise »', x + cw - 8, y + 18, '800 12px "Galindo", sans-serif', '#ffffff', 'right', 4, '#1b1020');
       } else {
         R(cx, x, y, cw, th, '#120a1e', 0, 6);
-        for (let i = 0; i < 5; i++) E(cx, x + 30 + i * 34, y + th / 2 + Math.sin(t * 0.002 + i) * 6, 26, 14, 'rgba(120,100,170,0.08)', 0);
-        txt(cx, '?', x + cw / 2, y + th / 2 + 14, '400 38px "Titan One", sans-serif', '#4a3a68', 'center');
-        txt(cx, '???', x + cw / 2, y + th + 18, '800 14px "Baloo 2", sans-serif', '#6a5a88');
+        for (let i = 0; i < 5; i++) E(cx, x + cw * (0.15 + i * 0.17), y + th / 2 + Math.sin(t * 0.002 + i) * 4, cw * 0.13, th * 0.16, 'rgba(120,100,170,0.10)', 0);
+        txt(cx, '?', x + cw / 2, y + th / 2 + 14, `400 ${Math.min(38, Math.round(th * 0.6))}px "Slackey", sans-serif`, '#8a6ac0', 'center');
+        txt(cx, '???', x + cw / 2, y + th + 18, '800 14px "Galindo", sans-serif', '#b7a2e6');
       }
       cx.restore();
       if (can) btns.push(r);
@@ -3249,7 +3283,7 @@ function bioKnown(id) { return PLAYERS.includes(id) || !!(G.state && (G.state.ta
 function bioFigure(id, known, x, y, hgt) {
   const base = ACT[id], a = Object.assign({}, base, { x: null, dir: 1, walking: false, talking: false, target: null, pose: null, climb: false, climbY: null, seed: 1 }), sc = hgt / base.h;
   if (cx.isPix) {
-    if (!known) { txt(cx, '?', x, y - hgt * 0.4, '400 40px "Titan One", sans-serif', '#4a3a68'); return; }
+    if (!known) { txt(cx, '?', x, y - hgt * 0.4, '400 40px "Slackey", sans-serif', '#4a3a68'); return; }
     cx.save(); cx.translate(x, y); cx.scale(sc, sc); CHAR[base.kind](cx, a, 0); cx.restore(); return;
   }
   const k = VS * DPR, bw = 110, bh = hgt + 14, key = `${id}|${known ? 1 : 0}|${k.toFixed(2)}|${fig3dOk(base.kind) ? 3 : 2}`;
@@ -3269,18 +3303,18 @@ function bioFigure(id, known, x, y, hgt) {
 function drawBios(bx, y) {
   ['bernard', 'hoagie', 'laverne', ...NPCS].forEach((id, i) => {
     const x = bx + 20 + (i % 3) * 248, yy = y + 4 + Math.floor(i / 3) * 140, w = 240, h = 132, known = bioKnown(id), b = BIOS[id] || {}, col = ACT[id].color;
-    R(cx, x, yy, w, h, known ? '#281a40' : '#1a1129', 2, 12, known ? mix(col, '#241739', 0.45) : '#33224d');
+    Tafel(cx, x, yy, w, h, 12, 'glas', false, undefined, known ? 'lila' : 'dunkel');
     if (known && !cx.isPix) glow(x + 40, yy + h - 30, 60, col, 0.12);
     E(cx, x + 40, yy + h - 9, 26, 5, 'rgba(0,0,0,0.3)', 0);
     bioFigure(id, known, x + 40, yy + h - 8, 112);
-    const nm = known ? ACT[id].name : '???'; let nz = 18; cx.font = `400 ${nz}px "Titan One", sans-serif`;
-    while (nz > 13 && cx.measureText(nm).width > w - 94) { nz--; cx.font = `400 ${nz}px "Titan One", sans-serif`; }
-    txt(cx, nm, x + 84, yy + 26, `400 ${nz}px "Titan One", sans-serif`, known ? '#ffd23a' : '#6a5a88', 'left', 4, OUT);
-    const role = known ? b.role || '' : 'Noch nicht getroffen'; let fz = 11; cx.font = `800 ${fz}px "Baloo 2", sans-serif`;
-    while (fz > 8 && cx.measureText(role).width > w - 92) { fz--; cx.font = `800 ${fz}px "Baloo 2", sans-serif`; }
-    txt(cx, role, x + 84, yy + 43, `800 ${fz}px "Baloo 2", sans-serif`, known ? mix(col, '#ffffff', 0.25) : '#5a4a78', 'left');
-    cx.font = '600 12px "Baloo 2", sans-serif';
-    wrap(known ? b.bio || '' : 'Schau dir diese Figur an oder sprich mit ihr, um mehr zu erfahren.', w - 94).slice(0, 5).forEach((l, j) => txt(cx, l, x + 84, yy + 62 + j * 15, '600 12px "Baloo 2", sans-serif', known ? '#e6dcff' : '#6a5a88', 'left'));
+    const nm = known ? ACT[id].name : '???'; let nz = 18; cx.font = `400 ${nz}px "Slackey", sans-serif`;
+    while (nz > 13 && cx.measureText(nm).width > w - 94) { nz--; cx.font = `400 ${nz}px "Slackey", sans-serif`; }
+    txt(cx, nm, x + 84, yy + 26, `400 ${nz}px "Slackey", sans-serif`, known ? '#ffd23a' : '#b7a2e6', 'left', 4, OUT);
+    const role = known ? b.role || '' : 'Noch nicht getroffen'; let fz = 11; cx.font = `800 ${fz}px "Galindo", sans-serif`;
+    while (fz > 8 && cx.measureText(role).width > w - 92) { fz--; cx.font = `800 ${fz}px "Galindo", sans-serif`; }
+    txt(cx, role, x + 84, yy + 43, `800 ${fz}px "Galindo", sans-serif`, known ? mix(col, '#ffffff', 0.25) : '#5a4a78', 'left');
+    cx.font = '600 12px "Galindo", sans-serif';
+    wrap(known ? b.bio || '' : 'Schau dir diese Figur an oder sprich mit ihr, um mehr zu erfahren.', w - 94).slice(0, 5).forEach((l, j) => txt(cx, l, x + 84, yy + 62 + j * 15, '600 12px "Galindo", sans-serif', known ? '#e6dcff' : '#b7a2e6', 'left'));
   });
 }
 
@@ -3391,10 +3425,10 @@ function drawSceneModern() {
 }
 function drawCaption(y) {
   if (!G.caption) return;
-  cx.font = '400 26px "Titan One", sans-serif';
+  cx.font = '400 26px "Slackey", sans-serif';
   const w = cx.measureText(T(G.caption)).width + 40;
   R(cx, W / 2 - w / 2, y, w, 46, 'rgba(20,10,32,0.85)', 0, 12);
-  txt(cx, G.caption, W / 2, y + 32, '400 26px "Titan One", sans-serif', '#ffd23a');
+  txt(cx, G.caption, W / 2, y + 32, '400 26px "Slackey", sans-serif', '#ffd23a');
 }
 function drawSceneOverlays() {
   const room = ROOMS[viewRoomId()];
@@ -3412,7 +3446,7 @@ function drawSceneOverlays() {
     button(UI.skipAlle, 'Alles überspringen  »»', inRect(G.mouse.x, G.mouse.y, UI.skipAlle));
       const tp = vorspulen();
     button(UI.tempo, tp === 1 ? '▶ 1×' : `⏩ ${tp}×`, inRect(G.mouse.x, G.mouse.y, UI.tempo));
-    txt(cx, 'Klick: nächste Zeile · F / RT: Tempo', UI.skip.x + UI.skip.w / 2 - 38, 86, '600 12px "Baloo 2", sans-serif', 'rgba(255,255,255,0.7)');
+    txt(cx, 'Klick: nächste Zeile · F / RT: Tempo', UI.skip.x + UI.skip.w / 2 - 38, 86, '600 12px "Galindo", sans-serif', 'rgba(255,255,255,0.7)');
     if (tp > 1) drawVorspulZeichen(tp);
     }
     if (fsAvailable && !G.photoMode) fsIcon(UI.fs, inRect(G.mouse.x, G.mouse.y, UI.fs, 4));
@@ -3456,13 +3490,25 @@ function hitHUD(x, y) {
   return null;
 }
 function hudIcon(b, hot) {
-  R(cx, b.x, b.y, b.w, b.h, hot ? 'rgba(58,39,88,0.92)' : 'rgba(18,10,30,0.5)', 1.5, 10, hot ? '#ffe066' : 'rgba(170,140,230,0.55)');
-  const x = b.x + b.w / 2, y = b.y + b.h / 2, col = hot ? '#ffe066' : '#e6dcff';
+  Tafel(cx, b.x, b.y, b.w, b.h, 12, 'knopf', hot, undefined, hot ? 'gold' : { klo: 'lila', reveal: 'tuerkis', pixel: 'pink', hint: 'orange', menu: 'gruen' }[b.id]);
+  const x = b.x + b.w / 2, y = b.y + b.h / 2, col = cx.isPix && hot ? '#ffe066' : '#fffdf0';
+  if (!cx.isPix) { cx.shadowColor = TUSCHE; cx.shadowOffsetX = 1.6 * (cv.width / W); cx.shadowOffsetY = 2 * (cv.width / W); cx.shadowBlur = 0; }
   if (b.id === 'menu') for (const d of [-6, 0, 6]) L(cx, [x - 9, y + d, x + 9, y + d], 2.4, col);
-  else if (b.id === 'hint') txt(cx, '?', x, y + 8, '400 22px "Titan One", sans-serif', col);
+  else if (b.id === 'hint') txt(cx, '?', x, y + 8, '400 22px "Slackey", sans-serif', col);
   else if (b.id === 'reveal') { E(cx, x, y, 11, 6.5, null, 2.2, 0, col); E(cx, x, y, 3.5, 3.5, col, 0); }
   else if (b.id === 'pixel') { for (const [dx, dy, on] of [[-8, -8, 1], [0, -8, 0], [-8, 0, 0], [0, 0, 1]]) R(cx, x + dx, y + dy, 7, 7, on ? col : null, 1.6, 1, col); if (G.settings.retro) E(cx, x + 10, y - 9, 2.5, 2.5, '#7dff7a', 0); }
   else if (b.id === 'klo') { R(cx, x - 8, y - 10, 9, 9, null, 2, 2, col); S(cx, null, 2.2, () => { cx.moveTo(x - 10, y + 1); cx.lineTo(x + 10, y + 1); cx.quadraticCurveTo(x + 8, y + 9, x, y + 10); cx.quadraticCurveTo(x - 8, y + 9, x - 10, y + 1); }, col); }
+  cx.shadowColor = 'transparent'; cx.shadowOffsetX = cx.shadowOffsetY = 0;
+}
+function klobrille(x, y, r, cur, hot, t, id) {
+  const [a, b] = cur ? ['#fff0a0', '#ffb020'] : hot ? ['#ffffff', '#d8c4ff'] : ['#f4ecff', '#a48ccc'];
+  cx.save(); cx.translate(x, y); cx.rotate({ bernard: -0.12, hoagie: 0.07, laverne: 0.16 }[id] + (cur ? Math.sin(t * 0.003) * 0.05 : 0));
+  cx.lineJoin = 'round'; cx.strokeStyle = TUSCHE; cx.fillStyle = TUSCHE; cx.beginPath(); cx.ellipse(2, 3.5, r + 7, r + 8, 0, 0, 7); cx.globalAlpha *= 0.55; cx.fill(); cx.globalAlpha /= 0.55;
+  for (const d of [-1, 1]) { cx.beginPath(); cx.roundRect(d * 7.5 - 4, -r - 11, 8, 9, 2.5); cx.fillStyle = '#c8b0e8'; cx.fill(); cx.lineWidth = 2.4; cx.stroke(); }   // Scharniere
+  cx.beginPath(); cx.moveTo(0, -r - 5); cx.bezierCurveTo(r * 0.9, -r - 6, r + 7, -r * 0.45, r + 6, 2); cx.bezierCurveTo(r + 5, r * 0.8, r * 0.6, r + 7, 0, r + 7); cx.bezierCurveTo(-r * 0.6, r + 7, -r - 5, r * 0.8, -r - 6, 2); cx.bezierCurveTo(-r - 7, -r * 0.45, -r * 0.9, -r - 6, 0, -r - 5); cx.closePath();
+  cx.lineWidth = 6; cx.stroke(); cx.fillStyle = grad(cx, 0, -r, 0, r, [[0, a], [1, b]]); cx.fill();
+  cx.beginPath(); cx.arc(0, 0, r + 3.4, Math.PI * 1.08, Math.PI * 1.55); cx.lineWidth = 1.8; cx.strokeStyle = 'rgba(255,255,255,0.9)'; cx.lineCap = 'round'; cx.stroke();
+  cx.restore();
 }
 function drawHUD() {
   if (G.inIntro) return;
@@ -3472,30 +3518,31 @@ function drawHUD() {
   for (const b of HUD.btns) {
     const hot = !dim && inRect(mx, my, b);
     hudIcon(b, hot || (b.id === 'reveal' && G.t < G.reveal) || (b.id === 'klo' && G.verb === 'give' && !G.first));
-    if (hot) txt(cx, b.tip, Math.min(W - 60, b.x + b.w / 2), b.y + b.h + uf(16), `700 ${uf(12)}px "Baloo 2", sans-serif`, '#fff6d0', 'center', 4, '#0b0610');
+    if (hot) txt(cx, b.tip, Math.min(W - 60, b.x + b.w / 2), b.y + b.h + uf(16), `700 ${uf(12)}px "Galindo", sans-serif`, '#fff6d0', 'center', 4, '#0b0610');
   }
   // Tasche unten links mit Anzahl
   const bg = HUD.bag, bh = inRect(mx, my, bg) || G.invPin, n = inv().length;
   if (!cx.isPix) glow(bg.x + bg.w / 2, bg.y + bg.h / 2, 46, '#000000', 0);
-  R(cx, bg.x, bg.y, bg.w, bg.h, bh ? 'rgba(58,39,88,0.92)' : 'rgba(18,10,30,0.55)', 1.5, 14, bh ? '#ffe066' : 'rgba(170,140,230,0.55)');
+  Tafel(cx, bg.x, bg.y, bg.w, bg.h, 16, 'knopf', bh, undefined, bh ? 'gold' : 'tuerkis');
   const bx = bg.x + bg.w / 2, by = bg.y + bg.h / 2 + 3;
   R(cx, bx - 14, by - 9, 28, 20, '#a8743a', 2, 6, '#3a2010'); S(cx, '#c08848', 2, () => { cx.moveTo(bx - 14, by - 7); cx.quadraticCurveTo(bx, by + 6, bx + 14, by - 7); cx.lineTo(bx + 14, by - 9); cx.quadraticCurveTo(bx, by - 15, bx - 14, by - 9); cx.closePath(); }, '#3a2010');
   S(cx, null, 2.4, () => { cx.moveTo(bx - 8, by - 10); cx.quadraticCurveTo(bx, by - 22, bx + 8, by - 10); }, '#3a2010'); E(cx, bx, by - 1, 2.6, 2.6, '#ffd23a', 1.2, 0, '#3a2010');
-  if (n) { E(cx, bg.x + bg.w - 6, bg.y + 6, 9, 9, '#ff5fa8', 2, 0, '#1b1020'); txt(cx, String(n), bg.x + bg.w - 6, bg.y + 10.5, '800 12px "Baloo 2", sans-serif', '#ffffff'); }
+  if (n) { E(cx, bg.x + bg.w - 6, bg.y + 6, 9, 9, '#ff5fa8', 2, 0, '#1b1020'); txt(cx, String(n), bg.x + bg.w - 6, bg.y + 10.5, '800 12px "Galindo", sans-serif', '#ffffff'); }
   // Gesichter unten rechts: Figur wechseln, Gegenstand hierher = Klo-Post
   for (const p of HUD.ports) {
     const isCur = p.id === curId(), fla = G.flash[p.id] && G.t - G.flash[p.id] < 2000, hot = !dim && Math.hypot(mx - p.x, my - p.y) <= p.r + 5;
     if ((isCur || hot) && !cx.isPix) glow(p.x, p.y, 34, isCur ? '#ffe066' : '#c8b0ff', 0.35);
+    if (!cx.isPix) klobrille(p.x, p.y, p.r, isCur, hot, G.t, p.id);   // die Gesichter schauen durch Chrono-Klo-Brillen
     drawPortrait(cx, p.id, p.x, p.y, p.r, ERA[HOME_ERA[p.id]].bg, G.t, !!(G.speech && G.speech.a && G.speech.a.id === p.id));
-    E(cx, p.x, p.y, p.r, p.r, null, isCur || fla || hot ? 3 : 2, 0, fla && Math.floor(G.t / 200) % 2 ? '#7dff7a' : isCur ? '#ffe066' : hot ? '#ffffff' : mix(ERA[HOME_ERA[p.id]].col, '#241739', 0.3));
-    if (hot) txt(cx, G.first && G.first[0] === 'i' ? `An ${ACT[p.id].name} schicken` : `${ACT[p.id].name} · ${ERA[HOME_ERA[p.id]].label}`, Math.min(W - 70, p.x), p.y - p.r - 11, `800 ${uf(13)}px "Baloo 2", sans-serif`, '#fff6d0', 'center', 4, '#0b0610');
+    E(cx, p.x, p.y, p.r, p.r, null, isCur || fla || hot ? 2.5 : 1.8, 0, fla && Math.floor(G.t / 200) % 2 ? '#7dff7a' : !cx.isPix ? TUSCHE : isCur ? '#ffe066' : hot ? '#ffffff' : mix(ERA[HOME_ERA[p.id]].col, '#241739', 0.3));
+    if (hot) txt(cx, G.first && G.first[0] === 'i' ? `An ${ACT[p.id].name} schicken` : `${ACT[p.id].name} · ${ERA[HOME_ERA[p.id]].label}`, Math.min(W - 70, p.x), p.y - p.r - 11, `800 ${uf(13)}px "Galindo", sans-serif`, '#fff6d0', 'center', 4, '#0b0610');
   }
   // Inventarleiste
   if (G.hudK > 0.02) {
     const sh = hudShelf(), items = inv();
     cx.save(); cx.globalAlpha *= Math.min(1, G.hudK * 1.6);
-    R(cx, sh.x, sh.y, sh.w, sh.h, 'rgba(14,7,26,0.82)', 1.5, 16, 'rgba(170,140,230,0.45)');
-    if (!cx.isPix) L(cx, [sh.x + 16, sh.y + 2, sh.x + sh.w - 16, sh.y + 2], 1.5, 'rgba(255,255,255,0.12)');
+    Tafel(cx, sh.x, sh.y, sh.w, sh.h, 18, 'glas');
+    if (!cx.isPix) for (const q of hudSlots()) { cx.beginPath(); cx.roundRect(q.x, q.y + 1, q.w, q.h - 2, 12); cx.fillStyle = 'rgba(8,2,20,0.38)'; cx.fill(); cx.strokeStyle = 'rgba(190,160,255,0.16)'; cx.lineWidth = 1; cx.stroke(); }
     for (const s of hudSlots()) {
       const id = items[s.i], hot = id && inRect(mx, my, s), sel = id && G.first === 'i:' + id;
       if (hot || sel) R(cx, s.x, s.y, s.w, s.h, sel ? 'rgba(255,224,102,0.16)' : 'rgba(200,180,255,0.12)', 1.5, 12, sel ? '#ffe066' : 'rgba(200,180,255,0.5)');
@@ -3506,7 +3553,7 @@ function drawHUD() {
         cx.save(); cx.translate(s.x + s.w / 2, s.y + s.h / 2 - lift); cx.scale(0.92, 0.92); ICON[id](cx); cx.restore();
       }
     }
-    if (!items.length) txt(cx, 'Noch nichts dabei', sh.x + sh.w / 2, sh.y + 36, '700 15px "Baloo 2", sans-serif', '#8a7aa8');
+    if (!items.length) txt(cx, 'Noch nichts dabei', sh.x + sh.w / 2, sh.y + 36, '700 15px "Galindo", sans-serif', '#8a7aa8');
     cx.restore();
   }
   cx.restore();
@@ -3516,13 +3563,14 @@ function drawHUD() {
     cx.fillStyle = grad(cx, 0, y0 - 46, 0, H, [[0, 'rgba(8,3,16,0)'], [0.35, 'rgba(8,3,16,0.78)'], [1, 'rgba(8,3,16,0.92)']]); cx.fillRect(0, y0 - 46, W, H - y0 + 46);
     G.dialog.opts.forEach((o, i) => {
       const yy = y0 + i * lh, on = i === hi;
-      if (on) R(cx, 24, yy - lh * 0.72, W - 48, lh - 2, 'rgba(255,224,102,0.1)', 0, 10);
-      txt(cx, '​' + (on ? '›  ' : '·  ') + T(o.text), 44, yy, `700 ${uf(20)}px "Baloo 2", sans-serif`, on ? '#ffe066' : '#d7c6ff', 'left', 4, '#0b0610');
+      if (!cx.isPix) { cx.font = `700 ${uf(18)}px "Galindo", sans-serif`; const bw = Math.min(W - 40, krummBreite(cx, T(o.text)) + 58); Tafel(cx, 22, yy - lh * 0.7, bw, lh - 6, 12, 'knopf', on, undefined, on ? 'pink' : i % 2 ? 'lila' : 'gruen'); }
+      else if (on) R(cx, 24, yy - lh * 0.72, W - 48, lh - 2, 'rgba(255,224,102,0.1)', 0, 10);
+      txt(cx, '​' + (on ? '›  ' : '·  ') + T(o.text), 44, yy, `700 ${uf(cx.isPix ? 20 : 18)}px "Galindo", sans-serif`, on ? '#fff2a0' : cx.isPix ? '#d7c6ff' : '#fffdf2', 'left', 4, '#0b0610');
     });
   }
   if (G.coin) drawCoin();
 }
-function dialogLayout() { const n = G.dialog ? G.dialog.opts.length : 0, lh = Math.round(32 * UIS); return { y0: H - 20 - (n - 1) * lh, lh }; }
+function dialogLayout() { const n = G.dialog ? G.dialog.opts.length : 0, lh = Math.round(36 * UIS); return { y0: H - 22 - (n - 1) * lh, lh }; }
 
 // Aktionsmenü (Rechtsklick / langes Tippen): nur die Aktionen, die bei diesem Ding etwas bewirken können
 function verbsFor(key) {
@@ -3542,7 +3590,7 @@ function verbsFor(key) {
 }
 function openCoin(x, y, key) {
   const vs = verbsFor(key); if (!vs.length) return;
-  cx.font = `800 ${uf(15)}px "Baloo 2", sans-serif`;
+  cx.font = `800 ${uf(15)}px "Galindo", sans-serif`;
   const n = vs.length, rad = (n <= 2 ? 44 : 64) * Math.min(UIS, 1.3);
   const ccx = Math.max(110, Math.min(W - 110, x)), ccy = Math.max(90, Math.min(H - 70, y));
   const items = vs.map((v, i) => {
@@ -3558,12 +3606,12 @@ function drawCoin() {
   if (!cx.isPix) glow(c.x, c.y, 120, '#000000', 0);
   E(cx, c.x, c.y, 9, 9, 'rgba(14,7,26,0.86)', 2, 0, '#ffe066');
   const n = c.items.length, ny = c.y + (n === 1 ? 34 : n === 2 ? 76 : n === 3 ? 62 : 92);
-  txt(cx, nameOf(c.key), c.x, c.y + (ny - c.y) * Math.min(UIS, 1.3), `800 ${uf(15)}px "Baloo 2", sans-serif`, '#ffe066', 'center', 4, '#0b0610');
+  txt(cx, nameOf(c.key), c.x, c.y + (ny - c.y) * Math.min(UIS, 1.3), `800 ${uf(15)}px "Galindo", sans-serif`, '#ffe066', 'center', 4, '#0b0610');
   for (const b of c.items) {
     const hot = inRect(mx, my, b), bx = c.x + (b.x - c.x) * k, by = c.y + (b.y - c.y) * k;
     L(cx, [c.x, c.y, bx + b.w / 2, by + b.h / 2], 1.5, 'rgba(255,224,102,0.35)');
-    R(cx, bx, by, b.w, b.h, hot ? '#ffe066' : 'rgba(30,18,50,0.94)', 2, 15, hot ? '#fff6d0' : 'rgba(255,224,102,0.7)');
-    txt(cx, b.label, bx + b.w / 2, by + b.h * 0.67, `800 ${uf(15)}px "Baloo 2", sans-serif`, hot ? '#2a0a3a' : '#fff6d0');
+    Tafel(cx, bx, by, b.w, b.h, 15, 'knopf', hot, undefined, hot ? 'gold' : 'lila');
+    txt(cx, b.label, bx + b.w / 2, by + b.h * 0.67, `800 ${uf(15)}px "Galindo", sans-serif`, '#fffdf2', 'center', cx.isPix ? 0 : 4, TUSCHE);
   }
   cx.restore();
 }
@@ -3611,16 +3659,16 @@ function modernClick(x, y, right) {
 }
 // Beschriftung am Zeiger: Ding unter dem Zeiger bzw. ganzer Satz, getragener Gegenstand hängt am Zeiger
 function drawTip(x, y, inSc) {
-  if (G.pointer === 'touch' || x < 0) return;
+  if (G.pointer === 'touch' || x < 0 || G.speech || G.dialog || G.chapterCard) return;   // Sprechtext und Antworten haben Vorrang
   if (G.first && G.first[0] === 'i') { cx.save(); cx.globalAlpha = 0.9; cx.translate(x + 22, y + 22); cx.scale(0.62, 0.62); ICON[G.first.slice(2)](cx); cx.restore(); }
   let label = null;
   if (G.first || G.verb) label = sentence();
   else if (G.hover && (inSc || G.hover[0] === 'i')) label = nameOf(G.hover);
   if (G.hover && inSc && !G.verb && !G.first) { const v = defaultVerb(G.hover); if (v) verbBadge(x, y, v); }
   if (!label) return;
-  const tz = uf(15); cx.font = `800 ${tz}px "Baloo 2", sans-serif`;
+  const tz = uf(15); cx.font = `800 ${tz}px "Galindo", sans-serif`;
   const w = cx.measureText(T(label)).width, tx = Math.max(w / 2 + 8, Math.min(W - w / 2 - 8, x)), ty = Math.max(24, y - 22);
-  txt(cx, label, tx, ty, `800 ${tz}px "Baloo 2", sans-serif`, G.first ? '#ffffff' : '#ffe066', 'center', 4, '#0b0610');
+  txt(cx, label, tx, ty, `800 ${tz}px "Galindo", sans-serif`, G.first ? '#ffffff' : '#ffe066', 'center', 4, '#0b0610');
 }
 function navTargetsModern() {
   if (G.coin) return G.coin.items.map(b => [b.x + b.w / 2, b.y + b.h / 2]);
@@ -3697,12 +3745,12 @@ function eggsFound() { const s = G.state && G.state.eggs; return s ? Object.keys
 // Liste der Easter Eggs: gefundene mit Namen, Ort und Zeit-Symbol, die anderen als Rätsel mit Hinweis auf die Epoche
 function drawEggList(bx, y, bw) {
   const seen = (G.state && G.state.eggs) || {};
-  txt(cx, 'Kleine Verbeugungen vor den Klassikern – gefunden, wenn man sie einmal anschaut.', W / 2, y + 12, '600 13px "Baloo 2", sans-serif', '#a99ad0');
+  txt(cx, 'Kleine Verbeugungen vor den Klassikern – gefunden, wenn man sie einmal anschaut.', W / 2, y + 12, '600 13px "Galindo", sans-serif', '#a99ad0');
   Object.entries(EGGS).forEach(([id, e], i) => {
-    const yy = y + 42 + i * 30, got = !!seen[id], room = ROOMS[e.room], era = ERA[room.era];
+    const yy = y + 42 + i * eggRow(), got = !!seen[id], room = ROOMS[e.room], era = ERA[room.era];
     cx.globalAlpha = got ? 1 : 0.45; eraIcon(cx, room.era, bx + 44, yy - 5, 0.8); cx.globalAlpha = 1;
-    txt(cx, got ? e.name : '???', bx + 70, yy, '800 16px "Baloo 2", sans-serif', got ? '#ffd23a' : '#8a7aa8', 'left');
-    txt(cx, got ? `${room.name} · ${era.label}` : `irgendwo in der Epoche „${era.label}“`, bx + bw - 30, yy, '600 13px "Baloo 2", sans-serif', got ? '#e6dcff' : '#6a5a88', 'right');
+    txt(cx, got ? e.name : '???', bx + 70, yy, '800 16px "Galindo", sans-serif', got ? '#ffd23a' : '#c9b8f0', 'left');
+    txt(cx, got ? `${room.name} · ${era.label}` : `irgendwo in der Epoche „${era.label}“`, bx + bw - 30, yy, '600 13px "Galindo", sans-serif', got ? '#e6dcff' : '#b7a2e6', 'right');
   });
 }
 async function eggResolve(v, a, b) {
@@ -3835,14 +3883,14 @@ function updateKloFunk() {
 function drawKloFunk() {
   const f = G.funk; if (!f || G.screen !== 'game') return;
   const k = (G.t - f.t0) / 6500, a = Math.min(1, k * 8, (1 - k) * 6); if (a <= 0) return;
-  const fz = uf(14); cx.font = `700 ${fz}px "Baloo 2", sans-serif`;
+  const fz = uf(14); cx.font = `700 ${fz}px "Galindo", sans-serif`;
   const lines = wrap(T(f.text), 300 * Math.min(UIS, 1.3)), lh = fz + 3, w = Math.max(...lines.map(l => krummBreite(cx, l))) + 84, h = 34 + lines.length * lh;
   const x = 14 - (1 - Math.min(1, k * 6)) * 60, y = 96;
   cx.save(); cx.globalAlpha = a;
-  R(cx, x, y, w, h, 'rgba(20,10,32,0.9)', 2.5, 12, ERA[HOME_ERA[f.from]].col);
+  Tafel(cx, x, y, w, h, 12, 'glas', false, ERA[HOME_ERA[f.from]].col);
   drawPortrait(cx, f.from, x + 30, y + h / 2, 20, ERA[HOME_ERA[f.from]].bg, G.t, k < 0.4);
-  txt(cx, `Klo-Post von ${ACT[f.from].name}`, x + 58, y + 20, `800 ${uf(12)}px "Baloo 2", sans-serif`, ERA[HOME_ERA[f.from]].col, 'left');
-  lines.forEach((l, i) => txt(cx, '\u200b' + l, x + 58, y + 22 + (i + 1) * lh, `700 ${fz}px "Baloo 2", sans-serif`, '#f3eaff', 'left'));
+  txt(cx, `Klo-Post von ${ACT[f.from].name}`, x + 58, y + 20, `800 ${uf(12)}px "Galindo", sans-serif`, ERA[HOME_ERA[f.from]].col, 'left');
+  lines.forEach((l, i) => txt(cx, '\u200b' + l, x + 58, y + 22 + (i + 1) * lh, `700 ${fz}px "Galindo", sans-serif`, '#f3eaff', 'left'));
   cx.restore();
 }
 function updateEggs() {
@@ -4149,7 +4197,7 @@ function drawScreen() {
     R(cx, -20, -20, 40, 40, '#f6dca0', 0, 6); E(cx, -8, -4, 3, 3.5, '#1b1020', 0); E(cx, 8, -4, 3, 3.5, '#1b1020', 0);
     S(cx, null, 2.5, () => { cx.moveTo(-7, 8); cx.quadraticCurveTo(0, 14, 7, 8); });
     cx.restore();
-    txt(cx, 'Lade' + '.'.repeat(1 + Math.floor(t / 400) % 3), W / 2, H / 2 + 80, '400 26px "Titan One", sans-serif', '#ffd23a', 'center', 5, '#1b1020');
+    txt(cx, 'Lade' + '.'.repeat(1 + Math.floor(t / 400) % 3), W / 2, H / 2 + 80, '400 26px "Slackey", sans-serif', '#ffd23a', 'center', 5, '#1b1020');
   }
   if (!G.photoMode && typeof drawEcht3dParkour === 'function') drawEcht3dParkour();
   drawCursor();
@@ -4215,7 +4263,7 @@ async function boot() {
   requestAnimationFrame(frame);
   try {
     await Promise.race([
-      Promise.all(['800 21px "Baloo 2"', '600 18px "Baloo 2"', '700 15px "Baloo 2"', '400 40px "Titan One"', '500 20px "Pixelify Sans"', '700 20px "Pixelify Sans"'].map(f => document.fonts.load(f))),
+      Promise.all(['800 21px "Galindo"', '600 18px "Galindo"', '700 15px "Galindo"', '400 40px "Slackey"', '500 20px "Pixelify Sans"', '700 20px "Pixelify Sans"'].map(f => document.fonts.load(f))),
       new Promise(r => setTimeout(r, 3000)),
     ]);
   } catch (e) { /* Fallback-Schrift */ }

@@ -147,7 +147,7 @@ function mimikDeko(c, a, t, f) {
     const s = Math.min(1, k / 0.09) * (1 + Math.sin(Math.min(1, k / 0.16) * Math.PI) * 0.4);
     c.save(); c.translate(sx * 0.4, top - 30); c.rotate(Math.sin(k * 20) * 0.06 * (1 - k)); c.scale(s, s);
     for (let i = 0; i < 6; i++) { const w = i * Math.PI / 3 + 0.3; L(c, [Math.cos(w) * 22, Math.sin(w) * 22 + 12, Math.cos(w) * 30, Math.sin(w) * 30 + 12], 2.5, '#ffe066'); }   // Strahlenkranz
-    txt(c, '!', 0, 14, '400 40px "Titan One", sans-serif', '#ffe066', 'center', 6, '#1b1020'); c.restore();
+    txt(c, '!', 0, 14, '400 40px "Slackey", sans-serif', '#ffe066', 'center', 6, '#1b1020'); c.restore();
     if (k > 0.07 && k < 0.42) {   // Speed-Linien beim Hochschießen
       c.save(); c.globalAlpha = Math.sin((k - 0.07) / 0.35 * Math.PI) * 0.8;
       for (const dx of [-26, 30]) for (let i = 0; i < 3; i++) L(c, [dx + i * 3 - 3, top + 24 + i * 16, dx + i * 3 - 3, top - 8 + i * 16], 2, 'rgba(255,255,255,0.75)');
@@ -193,7 +193,7 @@ function mimikDeko(c, a, t, f) {
     if (k < 0.85) {   // „?!“ pulsiert und wächst, kräftig konturiert
       const q = Math.min(1, k / 0.15), pu = 1 + Math.sin(k * 9) * 0.08;
       c.save(); c.globalAlpha = 1 - k / 0.85; c.translate(sx * 0.35 + 13, top - 16); c.scale(q * pu, q * pu);
-      txt(c, '?!', 0, 11, '400 31px "Titan One", sans-serif', '#ffe066', 'center', 7, '#1b1020'); c.restore();
+      txt(c, '?!', 0, 11, '400 31px "Slackey", sans-serif', '#ffe066', 'center', 7, '#1b1020'); c.restore();
     }
     c.save(); c.globalAlpha = 0.5 + Math.sin(t * 0.025) * 0.2;   // Kreise um den Kopf
     for (let i = 0; i < 3; i++) E(c, sx * 0.3 + Math.sin(t * 0.006 + i * 2) * 4, kopf + 6, 30 - i * 6, 9 - i * 2, null, 1.4, 0, 'rgba(255,255,255,0.55)');

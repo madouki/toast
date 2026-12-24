@@ -496,16 +496,16 @@ function drawVania() {
     g0.fillStyle = vg; g0.fillRect(x, y, w, h);
     g0.save(); g0.globalAlpha = 0.07; g0.fillStyle = '#ffffff'; g0.beginPath(); g0.ellipse(x + w * 0.3, y + h * 0.18, w * 0.25, h * 0.08, -0.2, 0, Math.PI * 2); g0.fill(); g0.restore();
   }
-  txt(g0, 'TENTAKELVANIA', W / 2, y - 38, '400 24px "Titan One", sans-serif', '#e88aea', 'center', 6, '#1b0a2a');
+  txt(g0, 'TENTAKELVANIA', W / 2, y - 38, '400 24px "Slackey", sans-serif', '#e88aea', 'center', 6, '#1b0a2a');
   const K = vaKnoepfe();
   if (touch) for (const [n, r] of Object.entries(K)) {
     g0.save(); if (n === 'wurf' && VA.herzen <= 0) g0.globalAlpha = 0.35;
     R(g0, r.x, r.y, r.w, r.h, VA.touch[n] ? 'rgba(232,138,234,0.5)' : 'rgba(40,20,60,0.55)', 2, 14, '#e88aea');
     if (n === 'wurf') {   // derselbe Pixel-Toast wie in der Anzeige oben
       const m = r.x + r.w / 2, k = r.y + r.h / 2; g0.fillStyle = '#e0901c'; g0.fillRect(m - 15, k - 15, 30, 30); g0.fillStyle = '#f8d890'; g0.fillRect(m - 10, k - 10, 20, 20);
-    } else txt(g0, { links: '◀', rechts: '▶', sprung: 'A', nudel: 'B', raus: '✕' }[n], r.x + r.w / 2, r.y + r.h / 2 + 10, '800 28px "Baloo 2", sans-serif', '#ffffff');
+    } else txt(g0, { links: '◀', rechts: '▶', sprung: 'A', nudel: 'B', raus: '✕' }[n], r.x + r.w / 2, r.y + r.h / 2 + 10, '800 28px "Galindo", sans-serif', '#ffffff');
     g0.restore();
-  } else txt(g0, T('Pfeile/WASD laufen · Leertaste springen · J/Z Poolnudel · ↑+J Toast werfen · Esc beenden'), W / 2, H - 14, '600 13px "Baloo 2", sans-serif', '#b8a4e8');
+  } else txt(g0, T('Pfeile/WASD laufen · Leertaste springen · J/Z Poolnudel · ↑+J Toast werfen · Esc beenden'), W / 2, H - 14, '600 13px "Galindo", sans-serif', '#b8a4e8');
 }
 
 // ---------- in die Spielschleife einhängen ----------
@@ -542,7 +542,7 @@ function drawSpielautomat(c) {
   c.translate(x + w / 2, y + 60); c.rotate(-0.035); c.translate(-x - w / 2, -y - 60);
   R(c, x, y + 4, w, 160, '#3a1a5a', 3, 6, '#160a24');
   R(c, x + 4, y - 4, w - 8, 22, '#e88aea', 3, 5, '#160a24');
-  txt(c, 'TENTAKELVANIA', x + w / 2, y + 11, '400 9px "Titan One", sans-serif', '#3a0a4a');
+  txt(c, 'TENTAKELVANIA', x + w / 2, y + 11, '400 9px "Slackey", sans-serif', '#3a0a4a');
   R(c, x + 9, y + 24, w - 18, 54, '#0a0410', 3, 4, '#160a24');
   if (!c.isPix) { c.save(); c.imageSmoothingEnabled = false; c.drawImage(vaVorschau(), x + 12, y + 27, w - 24, 48); c.restore(); }
   R(c, x + 6, y + 84, w - 12, 16, '#5a2a7a', 2, 3, '#160a24');

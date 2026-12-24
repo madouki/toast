@@ -1099,6 +1099,14 @@ async function INTRO() {
   G.inIntro = false;
 }
 async function INTRO_TIP() {
+  if (modernUI() && typeof echt3dAktiv === 'function' && echt3dAktiv() && G.pointer !== 'touch') {   // 3D: direkt steuern
+    const pad = G.pointer === 'pad';
+    await say(null, pad ? 'Linker Stick: laufen. A: springen, zweimal für den Doppelsprung, halten zum Gleiten. X: benutzen. LT: flitzen. RT: Toast werfen.'
+      : 'WASD: laufen. Leertaste: springen, zweimal für den Doppelsprung, halten zum Gleiten. E: benutzen. Umschalt: flitzen. Q: Toast werfen.');
+    await say(null, 'Klicken geht genauso: links = hingehen oder benutzen, rechts = alle Aktionen. Nicht weiter? ' + (pad ? 'Y' : 'H') + ' gibt einen Tipp.');
+    await say(null, 'Gegenstand in der Tasche anklicken (I), dann ein Ziel – oder ein Gesicht unten rechts: ab durchs Chrono-Klo in eine andere Zeit.');
+    return;
+  }
   if (modernUI()) {
     await say(null, 'Linksklick: hingehen oder die passende Aktion. Rechtsklick: alle Aktionen für ein Ding.');
     await say(null, 'Inventar: Maus an den unteren Rand oder Taste I. Gegenstand anklicken, dann ein Ziel – oder ein Gesicht unten rechts: ab durchs Chrono-Klo in eine andere Zeit.');

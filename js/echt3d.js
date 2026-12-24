@@ -14,15 +14,23 @@ const ECHT3D = {
 const ECHT3D_XBOX = /xbox/i.test(navigator.userAgent || '');   // Konsole: kleineres 3D-Bild, ohne Schatten (js/echt3d-szene.js)
 // Bildrate halten: das 3D-Bild wird kleiner gerechnet, wenn die Bilder zu lange dauern, und wieder größer, wenn Luft ist
 const ECHT3D_Q = { k: 1, ema: 16, letzt: 0 };
+// Grafikstufe: automatisch (schwache Grafikchips starten gleich sparsam statt erst nach langem Ruckeln), niedrig oder hoch
+function echt3dStufeSetzen() {
+  const m = ECHT3D.mod, s = G.settings.q3d || 'auto'; if (!m || !m.grafikStufe || ECHT3D_Q.stufe === s) return;
+  ECHT3D_Q.stufe = s; ECHT3D_Q.schwach = m.grafikStufe(s); ECHT3D_Q.einfach = s === 'niedrig'; ECHT3D_Q.ohneAO = false; ECHT3D_Q.aoZeit = ECHT3D_Q.amBoden = 0;
+  ECHT3D_Q.k = s === 'niedrig' || ECHT3D_Q.schwach ? 0.7 : 1;
+}
 function echt3dBreite(voll) {
+  echt3dStufeSetzen();
+  if (ECHT3D_Q.stufe === 'hoch') return Math.round(voll);
   const jetzt = performance.now(), d = ECHT3D_Q.letzt ? Math.min(120, jetzt - ECHT3D_Q.letzt) : 16; ECHT3D_Q.letzt = jetzt;
   ECHT3D_Q.ema += (d - ECHT3D_Q.ema) * 0.05;
   if (ECHT3D_Q.ema > 24) ECHT3D_Q.k = Math.max(0.62, ECHT3D_Q.k - 0.004); else if (ECHT3D_Q.ema < 17.5) ECHT3D_Q.k = Math.min(1, ECHT3D_Q.k + 0.0015);   // Ziel: flüssige 50–60 Bilder
   // erste Stufe, still: die Umgebungsverdeckung (SSAO) ist der teuerste Bildschritt – sie geht zuerst
-  if (ECHT3D_Q.k <= 0.75 && ECHT3D_Q.ema > 22 && !ECHT3D_Q.ohneAO && ECHT3D.mod && ECHT3D.mod.postWerte) { ECHT3D_Q.aoZeit = (ECHT3D_Q.aoZeit || 0) + d; if (ECHT3D_Q.aoZeit > 3000) { ECHT3D_Q.ohneAO = true; ECHT3D.mod.postWerte({ ao: 0 }); } }
+  if (ECHT3D_Q.k <= 0.75 && ECHT3D_Q.ema > 22 && !ECHT3D_Q.ohneAO && ECHT3D.mod && ECHT3D.mod.postWerte) { ECHT3D_Q.aoZeit = (ECHT3D_Q.aoZeit || 0) + d; if (ECHT3D_Q.aoZeit > 1500) { ECHT3D_Q.ohneAO = true; ECHT3D.mod.postWerte({ ao: 0 }); } }
   else ECHT3D_Q.aoZeit = 0;
   // bleibt es trotz kleinster Auflösung ruckelig: Leuchten, Linse und Tiefenunschärfe abschalten (einmal, mit Hinweis)
-  if (ECHT3D_Q.k <= 0.62 && ECHT3D_Q.ema > 30) { ECHT3D_Q.amBoden = (ECHT3D_Q.amBoden || 0) + d; if (ECHT3D_Q.amBoden > 8000 && !ECHT3D_Q.einfach && ECHT3D.mod && ECHT3D.mod.nachbearbeitung) { ECHT3D_Q.einfach = true; ECHT3D.mod.nachbearbeitung(false); ECHT3D_Q.k = 0.85; note('Grafik vereinfacht, damit es flüssig läuft.'); } }
+  if (ECHT3D_Q.k <= 0.62 && ECHT3D_Q.ema > 30) { ECHT3D_Q.amBoden = (ECHT3D_Q.amBoden || 0) + d; if (ECHT3D_Q.amBoden > (ECHT3D_Q.schwach ? 2500 : 5000) && !ECHT3D_Q.einfach && ECHT3D.mod && ECHT3D.mod.nachbearbeitung) { ECHT3D_Q.einfach = true; ECHT3D.mod.nachbearbeitung(false); ECHT3D_Q.k = 0.85; note('Grafik vereinfacht, damit es flüssig läuft.'); } }
   else ECHT3D_Q.amBoden = 0;
   return Math.max(Math.min(800, Math.round(voll)), Math.round(voll * ECHT3D_Q.k / 160) * 160);   // nie unter 800 Bildpunkte Breite (sonst pixelig)   // in Stufen, damit der Renderer nicht dauernd neu anlegt
 }
@@ -248,7 +256,7 @@ let echt3dHinweisKamera = false;
 function echt3dZeigeKamerahinweis() {
   if (echt3dHinweisKamera) return;
   echt3dHinweisKamera = true;
-  note('3D-Kamera: Links- oder Rechtsziehen, rechter Stick oder Wischen dreht; Mausrad oder Pinch zoomt; C, RS-Klick oder zwei Finger setzen zurück.');
+  note('3D-Kamera: Ziehen, rechter Stick oder Wischen dreht; Mausrad oder Pinch zoomt; C, RS-Klick oder zwei Finger setzen zurück.');
 }
 function echt3dPadDreh(rx, ry, dt) {
   if (!echt3dAktiv() || !echt3dKameraSteuerungErlaubt()) return false;
@@ -380,6 +388,7 @@ let echt3dTastenT = 0;   // zuletzt mit WASD/Pfeilen gelaufen (dann zeigt das Fo
 function drawEcht3dFokus() {
   const tasten = performance.now() - echt3dTastenT < 6000;
   if (!echt3dParkourAktiv() || (G.pointer === 'mouse' && !tasten) || G.busy || G.photoMode || cx.isPix) return;
+  if (typeof KAMPF !== 'undefined' && KAMPF.inGefahr()) return;   // im Gefecht kein Schild vor der Nase
   const h = echt3dNaechsterHotspot(); if (!h) return;
   const room = ROOMS[viewRoomId()];
   let pos = null, name = '', verb = 'look';
@@ -396,16 +405,16 @@ function drawEcht3dFokus() {
   const [sx, sy] = toScreen(pos[0], pos[1]);
   const label = `${T(VERB_LABEL[verb] || verb)} ${T(name)}`;
   cx.save();
-  cx.font = '800 15px "Baloo 2", sans-serif';
-  const w = cx.measureText(label).width + 44, x = Math.max(w / 2 + 6, Math.min(W - w / 2 - 6, sx)), y = Math.max(30, sy - 18);
+  cx.font = '800 15px "Galindo", sans-serif';
+  const w = krummBreite(cx, label) + 50, x = Math.max(w / 2 + 6, Math.min(W - w / 2 - 6, sx)), y = Math.max(30, sy - 18);
   const puls = 1 + Math.sin(G.t * 0.008) * 0.04;
   cx.translate(x, y); cx.scale(puls, puls);
   const raus = !!h.exit;   // Ausgang: grünes Schild mit Pfeil – X geht hindurch
-  R(cx, -w / 2, -15, w + (raus ? 22 : 0), 30, raus ? 'rgba(10,40,18,0.88)' : 'rgba(18,10,28,0.82)', 2, 15, raus ? '#7dff7a' : '#f1d6a0');
+  Tafel(cx, -w / 2, -15, w + (raus ? 22 : 0), 30, 15, 'glas', false, undefined, raus ? 'gruen' : 'nacht');
   E(cx, -w / 2 + 16, 0, 10, 10, '#2a6ad8', 2, 0, '#0b0610');
-  txt(cx, G.pointer === 'pad' ? 'X' : 'E', -w / 2 + 16, 5, '400 13px "Titan One", sans-serif', '#ffffff', 'center');
-  txt(cx, label, 12, 5, '800 15px "Baloo 2", sans-serif', raus ? '#c8ffc0' : '#fff0c8', 'center');
-  if (raus) txt(cx, '➜', w / 2 + 8, 6, '800 17px "Baloo 2", sans-serif', '#7dff7a', 'center');
+  txt(cx, G.pointer === 'pad' ? 'X' : 'E', -w / 2 + 16, 5, '400 13px "Slackey", sans-serif', '#ffffff', 'center');
+  txt(cx, label, 11, 5, '800 15px "Galindo", sans-serif', raus ? '#c8ffc0' : '#fff0c8', 'center');
+  if (raus) txt(cx, '➜', w / 2 + 8, 6, '800 17px "Galindo", sans-serif', '#7dff7a', 'center');
   cx.restore();
 }
 function echt3dBenutzen() {
@@ -493,7 +502,7 @@ function echt3dGoldtoastPruefen(p) {
     }
     if (!ort) { const [x, y] = clampWalk(room, 220 + (s % 520), 0); ort = m.weltVonSpiel(id, x, y + 6); }
     echt3dGold[id] = ort;
-    if (ort && !G.inIntro && goldtoastZahl() < 3) setTimeout(() => { if (viewRoomId() === id && !goldtoastHat(id)) note('✨ Hier glänzt irgendwo ein goldener Toast – folg den Krümeln!'); }, 2500);   // die ersten Male als Wegweiser
+    if (ort && !G.inIntro && goldtoastZahl() < 3 && (G.state.flags.goldHinweis = (G.state.flags.goldHinweis || 0) + 1) <= 2) setTimeout(() => { if (viewRoomId() === id && !goldtoastHat(id)) note('✨ Hier glänzt irgendwo ein goldener Toast – folg den Krümeln!'); }, 2500);   // die ersten Male als Wegweiser
   }
   const ort = echt3dGold[id]; if (!ort) return;
   if (!m.goldtoastDa(id)) m.goldtoastSetzen(id, ort);   // (wieder) aufstellen – der Raum kann neu geladen worden sein
@@ -554,22 +563,24 @@ function kruemelGefunden(id, weg) {   // aus js/echt3d-szene.js
   if (liste && bitZahl(weg) >= liste.length) { note('Alle Krümel in diesem Raum!'); Sound.sfx('coin'); }
   clearTimeout(kruemelSpeichern); kruemelSpeichern = setTimeout(() => save(), 1500);
 }
+const echt3dHudY = () => G.sign ? 128 : 96;   // Zähler rutschen unter das Ortsschild
 function drawGoldtoastZaehler() {
   if (!echt3dParkourAktiv() || cx.isPix || G.photoMode || !G.state || G.inIntro) return;
   const n = goldtoastZahl(), alle = GOLDTOAST_RAEUME.length, hier = GOLDTOAST_RAEUME.includes(viewRoomId()) && !goldtoastHat(viewRoomId());
   const frisch = G.goldtoastT && G.t - G.goldtoastT < 2500, k = frisch ? 1 + Math.sin((G.t - G.goldtoastT) * 0.02) * 0.12 * (1 - (G.t - G.goldtoastT) / 2500) : 1;
-  const x = 30, y = 96;
-  cx.save(); cx.translate(x, y); cx.scale(k, k); cx.rotate(-0.08);
-  R(cx, -15, -13, 30, 26, '#ffd23a', 2, 8, '#8a5a10'); R(cx, -10, -8, 20, 16, '#ffe680', 0, 5);   // kleiner Goldtoast
-  cx.restore();
-  txt(cx, `${n}/${alle}`, x + 22, y + 6, '800 17px "Baloo 2", sans-serif', hier ? '#ffe066' : '#d7c6ff', 'left', 4, '#1b1020');
+  const x = 30, y = echt3dHudY(), kampf = typeof KAMPF !== 'undefined' && KAMPF.karte ? KAMPF.karte() : 0;
+  Tafel(cx, 11, y - 21, 152, 42 + kampf, 16, 'glas', false, undefined, 'lila');   // eine Karte für Goldtoast, Krümel und Leben
+  if (!cx.isPix && kampf) { const u = y + 21 + kampf, wk = Math.sin(G.t * 0.002) * 3; tentakelArm(cx, [[-26, u + 26], [2, u + 8], [70, u + 5], [128, u + 9], [166 + wk, u - 6], [172 + wk, u - 26], [158 + wk, u - 28], [157 + wk, u - 17]], 9, 2.4, '#6fd43c', '#2c8a26', '#e4ffb0', -1); }
+  cx.save(); cx.translate(x + 2, y); cx.scale(k, k); cx.rotate(-0.08); toastBild(cx); cx.restore();
+  txt(cx, `${n}/${alle}`, x + 22, y + 6, '400 16px "Slackey", sans-serif', hier ? '#ffe066' : '#f0e6ff', 'left', 4, '#1b1020');
   const kz = kruemelZahl(), kk = G.kruemelT && G.t - G.kruemelT < 400 ? 1.25 - (G.t - G.kruemelT) / 1600 : 1;   // Krümel daneben
-  cx.save(); cx.translate(x + 84, y); cx.scale(kk, kk); cx.rotate(0.5); R(cx, -7, -7, 14, 14, '#f2b448', 2, 3, '#6a3a00'); cx.restore();
-  txt(cx, String(kz), x + 98, y + 6, '800 17px "Baloo 2", sans-serif', '#f2d29a', 'left', 4, '#1b1020');
+  cx.save(); cx.translate(x + 82, y); cx.scale(kk, kk); cx.rotate(0.5); cx.beginPath(); cx.roundRect(-7, -7, 14, 14, 4); cx.fillStyle = grad(cx, 0, -7, 0, 7, [[0, '#ffe08a'], [1, '#e8902a']]); cx.fill(); cx.strokeStyle = '#5a2a00'; cx.lineWidth = 2; cx.stroke(); cx.restore();
+  txt(cx, String(kz), x + 96, y + 6, '400 16px "Slackey", sans-serif', '#ffdf9a', 'left', 4, '#1b1020');
 }
 function drawEcht3dParkour() {
   drawEcht3dFokus();
   drawGoldtoastZaehler();
+  if (typeof KAMPF !== 'undefined') KAMPF.zeichnen();
   if (!echt3dParkourAktiv() || (!COARSE && G.pointer !== 'touch') || cx.isPix || G.photoMode) return;
   const y = SH - 66, x = 92, jx = W - 92, r = 45;
   cx.save(); cx.globalAlpha = 0.62;
@@ -580,8 +591,12 @@ function drawEcht3dParkour() {
   cx.globalAlpha = 0.66; cx.fillStyle = '#120a1c'; cx.strokeStyle = '#fff0b5';
   cx.beginPath(); cx.arc(jx, y, r, 0, Math.PI * 2); cx.fill(); cx.stroke();
   cx.globalAlpha = 1; cx.fillStyle = '#fff0b5'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-  cx.font = '800 13px "Baloo 2", sans-serif'; cx.fillText('LAUFEN', x, y + 66); cx.font = '400 25px "Titan One", sans-serif'; cx.fillText('A', jx, y - 3); cx.font = '800 13px "Baloo 2", sans-serif'; cx.fillText('SPRINGEN', jx, y + 66);
+  cx.font = '800 13px "Galindo", sans-serif'; cx.fillText('LAUFEN', x, y + 66); cx.font = '400 25px "Slackey", sans-serif'; cx.fillText('A', jx, y - 3); cx.font = '800 13px "Galindo", sans-serif'; cx.fillText('SPRINGEN', jx, y + 66);
   cx.restore();
+  if (typeof KAMPF !== 'undefined' && KAMPF.an()) for (const b of echt3dActionKnoepfe()) {
+    cx.save(); cx.globalAlpha = 0.66; cx.fillStyle = b.id === 'werfen' && KAMPF.inGefahr() ? '#7a1838' : '#120a1c'; cx.strokeStyle = '#fff0b5'; cx.lineWidth = 3; cx.beginPath(); cx.arc(b.x, b.y, b.r, 0, Math.PI * 2); cx.fill(); cx.stroke(); cx.restore();
+    txt(cx, b.text, b.x, b.y + 5, '800 14px "Galindo", sans-serif', '#fff0b5', 'center');
+  }
   // Aktionsknopf: zeigt, was in Reichweite ist, und benutzt es beim Antippen
   const h = !G.busy && !G.dialog ? echt3dNaechsterHotspot() : null;
   echt3dAktionsKnopf = null;
@@ -592,12 +607,21 @@ function drawEcht3dParkour() {
     cx.save(); cx.translate(bx, by); cx.scale(puls, puls);
     cx.globalAlpha = 0.8; cx.fillStyle = tuer ? '#1e4a2a' : '#2a1640'; cx.strokeStyle = tuer ? '#8aff9a' : '#ffe066'; cx.lineWidth = 3;
     cx.beginPath(); cx.arc(0, 0, br, 0, Math.PI * 2); cx.fill(); cx.stroke(); cx.globalAlpha = 1;
-    txt(cx, tuer ? '➜' : h.npc ? '💬' : '✋', 0, 10, '800 28px "Baloo 2", sans-serif', '#ffffff');
+    txt(cx, tuer ? '➜' : h.npc ? '💬' : '✋', 0, 10, '800 28px "Galindo", sans-serif', '#ffffff');
     cx.restore();
-    txt(cx, T(name), bx, by + br + 16, '800 13px "Baloo 2", sans-serif', tuer ? '#b8ffc4' : '#ffe9a0', 'center', 4, '#120a1c');
+    txt(cx, T(name), bx, by + br + 16, '800 13px "Galindo", sans-serif', tuer ? '#b8ffc4' : '#ffe9a0', 'center', 4, '#120a1c');
   }
 }
 let echt3dAktionsKnopf = null;
+function echt3dActionKnoepfe() {   // Touch: links neben dem Sprungknopf
+  const y = SH - 66, l = [{ id: 'flitzen', text: 'FLITZ', x: W - 188, y: y + 22, r: 32 }];
+  if (KAMPF.hatGegner()) l.push({ id: 'werfen', text: 'TOAST', x: W - 176, y: y - 62, r: 36 });
+  return l;
+}
+let echt3dMausT = 0;
+window.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) echt3dMausT = performance.now(); }, true);
+// Wer mit Tasten läuft, braucht kein Fadenkreuz mitten im Bild – die nächste Mausbewegung holt es zurück
+const echt3dOhneZeiger = () => echt3dParkourAktiv() && G.pointer === 'mouse' && echt3dTastenT > echt3dMausT;
 {
   const cv = document.getElementById('game');
   let dreh = null, geste = null;
@@ -626,6 +650,7 @@ let echt3dAktionsKnopf = null;
     if (Math.hypot(p.x - 92, p.y - y) <= r) return 'laufen';
     if (Math.hypot(p.x - (W - 92), p.y - y) <= r) return 'springen';
     if (echt3dAktionsKnopf && Math.hypot(p.x - echt3dAktionsKnopf.x, p.y - echt3dAktionsKnopf.y) <= echt3dAktionsKnopf.r + 8) return 'benutzen';
+    if (typeof KAMPF !== 'undefined' && KAMPF.an()) for (const b of echt3dActionKnoepfe()) if (Math.hypot(p.x - b.x, p.y - b.y) <= b.r + 7) return b.id;
     return null;
   };
   const parkourStickSetzen = (f, p) => {
@@ -658,6 +683,8 @@ let echt3dAktionsKnopf = null;
         const f = { kind: knopf, sx: p.x, sy: p.y, x: 0, y: 0 };
         parkourFinger.set(e.pointerId, f);
         if (knopf === 'springen') echt3dPadSpringen();
+        else if (knopf === 'werfen') KAMPF.wurf();
+        else if (knopf === 'flitzen') KAMPF.flitzen();
         else if (knopf === 'benutzen') { if (!G.busy) echt3dBenutzen(); }
         else parkourStickSetzen(f, p);
         return;
@@ -733,13 +760,15 @@ let echt3dAktionsKnopf = null;
       const drag = dreh; dreh = null; stopEvent(e);
       if (!drag.moved) {
         const p = toLogical(e); G.mouse.x = p.x; G.mouse.y = p.y;
+        if (drag.button === 0 && typeof KAMPF !== 'undefined' && !G.busy && !hitHUD(p.x, p.y) && KAMPF.inGefahr() && KAMPF.wurf()) return;   // im Gefecht wirft der Linksklick Toast
         if (ECHT3D.mod.freiAktiv() && raumKlickAt(p, drag.button === 2)) return;
         onClick(p.x, p.y, drag.button === 2);
       }
       return;
     }
     if (parkourFinger.has(e.pointerId)) {
-      stopEvent(e); parkourFinger.delete(e.pointerId);
+      stopEvent(e); const los = parkourFinger.get(e.pointerId); parkourFinger.delete(e.pointerId);
+      if (los.kind === 'springen' && ECHT3D.mod && ECHT3D.mod.sprungLos) ECHT3D.mod.sprungLos(me());
       if (![...parkourFinger.values()].some(f => f.kind === 'laufen')) echt3dVirtualStick = { x: 0, y: 0, aktiv: false };
       return;
     }
@@ -791,7 +820,13 @@ let echt3dAktionsKnopf = null;
     if (!aktiv() || !echt3dSteuerungErlaubt()) return;
     const k = e.key.toLowerCase();
     if (k === ' ') {
+      if (e.repeat) { e.stopImmediatePropagation(); e.preventDefault(); return; }   // gehalten = gleiten, nicht dauernd neu springen
       if (G.screen === 'game' && !G.busy && !G.dialog) { e.stopImmediatePropagation(); e.preventDefault(); ECHT3D.mod.huepfen(me()); }
+      return;
+    }
+    if ((k === 'q' || k === 'shift') && typeof KAMPF !== 'undefined' && KAMPF.an()) {   // Action (js/kampf3d.js)
+      e.stopImmediatePropagation(); e.preventDefault();
+      if (!e.repeat && !G.dialog) { echt3dTastenT = performance.now(); if (k === 'q') KAMPF.wurf(); else KAMPF.flitzen(); }
       return;
     }
     if (k === 'e' && !e.repeat) {
@@ -820,7 +855,8 @@ let echt3dAktionsKnopf = null;
         hinweisDirekt = true;
         note(G.pointer === 'touch' || COARSE ? 'Echtzeit-3D: links laufen, A springt, der Knopf darüber benutzt, was in der Nähe ist. Wischen dreht die Kamera.'
           : G.pointer === 'pad' ? 'Echtzeit-3D: linker Stick läuft, A springt, X benutzt das Nächste, rechter Stick dreht die Kamera.'
-            : 'Echtzeit-3D: WASD laufen, Leertaste springt, E benutzt das Nächste. Ziehen dreht die Kamera um dich.');
+            : 'WASD laufen · Leertaste springt, zweimal = Doppelsprung, halten = gleiten · Umschalt flitzt · E benutzt · Ziehen dreht die Kamera');
+        G.note.until = G.t + 7000;
       }
     }
     letzterRaum = drei ? raum : null;

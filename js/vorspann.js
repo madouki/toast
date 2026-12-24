@@ -67,8 +67,8 @@ function drawLadebild() {
   // Logo (wenn schon geladen), sonst Schriftzug
   if (!c.isPix && typeof LOGO_IMG !== 'undefined' && imgOk(LOGO_IMG)) {
     const w = 520, h = w * LOGO_IMG.naturalHeight / LOGO_IMG.naturalWidth, k = Math.min(1, t / 600), sc = 0.8 + 0.2 * (1 - Math.pow(1 - k, 3)) + Math.sin(t * 0.0021) * 0.01;
-    c.save(); c.globalAlpha = k; c.translate(W / 2 - 110, 110); c.scale(sc, sc); krummBild(c, LOGO_IMG, w, h, t); c.restore();
-  } else txt(c, 'TENTAKEL-TOAST', W / 2 - 110, 120, '400 52px "Titan One", sans-serif', '#ffd23a', 'center', 8, '#1b1020');
+    c.save(); c.globalAlpha = k; c.translate(W / 2 - 110, 110); c.scale(sc, sc); c.drawImage(LOGO_IMG, -w / 2, -h / 2, w, h); c.restore();
+  } else txt(c, 'TENTAKEL-TOAST', W / 2 - 110, 120, '400 52px "Slackey", sans-serif', '#ffd23a', 'center', 8, '#1b1020');
   // Verfolgungsjagd: der Toast flieht, der Lila Tentakel hüpft hinterher (Schleife über den Bildschirm)
   const per = 4200, q = (t % per) / per, bx = -80 + q * (W + 240), boden = 520;
   const hopT = Math.abs(Math.sin(t * 0.009)), hopL = Math.abs(Math.sin(t * 0.0075 + 0.8));
@@ -76,14 +76,14 @@ function drawLadebild() {
   toastFigur(c, bx, boden - 26 - hopT * 34, 1 + (1 - hopT) * 0.08, -0.15 + Math.sin(t * 0.02) * 0.1);
   E(c, bx - 150, boden + 4, 28 - hopL * 8, 6, 'rgba(0,0,0,0.35)', 0);
   tentakelFigur(c, bx - 150, boden - hopL * 40, 1 + (1 - hopL) * 0.1, t);
-  if (q > 0.1 && q < 0.9) txt(c, Math.floor(t / 900) % 2 ? 'AAAH!' : 'HILFE!', bx + 4, boden - 96 - hopT * 34, '400 18px "Titan One", sans-serif', '#ffffff', 'center', 4, '#1b1020');
+  if (q > 0.1 && q < 0.9) txt(c, Math.floor(t / 900) % 2 ? 'AAAH!' : 'HILFE!', bx + 4, boden - 96 - hopT * 34, '400 18px "Slackey", sans-serif', '#ffffff', 'center', 4, '#1b1020');
   // Fortschrittsbalken und Tipp
   const p = ladeFortschritt(), bw = 360, bxx = W / 2 - bw / 2, by = 556;
   R(c, bxx - 4, by - 4, bw + 8, 26, 'rgba(10,4,20,0.7)', 3, 13, '#f1d6a0');
   if (p > 0.01) R(c, bxx, by, Math.max(18, bw * p), 18, grad(c, bxx, 0, bxx + bw, 0, [[0, '#ffd23a'], [1, '#ff8a2a']]), 0, 9);
-  txt(c, `Lade … ${Math.round(p * 100)} %`, W / 2, by + 14, '800 13px "Baloo 2", sans-serif', '#1b1020', 'center');
+  txt(c, `Lade … ${Math.round(p * 100)} %`, W / 2, by + 14, '800 13px "Galindo", sans-serif', '#1b1020', 'center');
   const tip = LADE_TIPPS[Math.floor(t / 2600) % LADE_TIPPS.length];
-  txt(c, tip, W / 2, by - 16, '700 15px "Baloo 2", sans-serif', 'rgba(255,240,200,0.9)', 'center', 3, '#1b1020');
+  txt(c, tip, W / 2, by - 16, '700 15px "Galindo", sans-serif', 'rgba(255,240,200,0.9)', 'center', 3, '#1b1020');
 }
 
 // ---------- Kino-Vorspann fürs Intro ----------
@@ -109,18 +109,18 @@ function drawKino() {
   const my = VB / 2;
   if (!k.logo) {   // Kapitelkarte: kleine Überschrift, Zierlinien, Text per Schreibmaschine
     const s = T(k.text), n = Math.floor(Math.max(0, e - 0.1) / 0.5 * s.length);
-    txt(cx, k.kapitel || '', W / 2, my - 34, '800 18px "Baloo 2", sans-serif', '#ffd23a', 'center', 3, '#1b1020');
+    txt(cx, k.kapitel || '', W / 2, my - 34, '800 18px "Galindo", sans-serif', '#ffd23a', 'center', 3, '#1b1020');
     L(cx, [W / 2 - 240, my - 18, W / 2 + 240, my - 18], 2, 'rgba(255,210,58,0.55)');
-    txt(cx, s.slice(0, n), W / 2, my + 22, '400 34px "Titan One", sans-serif', '#ffe8b0', 'center', 6, '#1b1020');
+    txt(cx, s.slice(0, n), W / 2, my + 22, '400 34px "Slackey", sans-serif', '#ffe8b0', 'center', 6, '#1b1020');
     L(cx, [W / 2 - 240, my + 46, W / 2 + 240, my + 46], 2, 'rgba(255,210,58,0.55)');
     cx.restore(); return;
   }
   if (!cx.isPix && typeof LOGO_IMG !== 'undefined' && imgOk(LOGO_IMG)) {
     const w = 560, lh = w * LOGO_IMG.naturalHeight / LOGO_IMG.naturalWidth, z = 0.7 + 0.3 * (1 - Math.pow(1 - ein, 3)) + e * 0.06;
-    cx.save(); cx.translate(W / 2, my - 40); cx.scale(z, z); cx.rotate(Math.sin(G.t * 0.002) * 0.015); krummBild(cx, LOGO_IMG, w, lh, G.t); cx.restore();
-  } else txt(cx, 'TENTAKEL-TOAST', W / 2, my - 30, '400 60px "Titan One", sans-serif', '#ffd23a', 'center', 8, '#1b1020');
+    cx.save(); cx.translate(W / 2, my - 40); cx.scale(z, z); cx.rotate(Math.sin(G.t * 0.002) * 0.015); cx.drawImage(LOGO_IMG, -w / 2, -lh / 2, w, lh); cx.restore();
+  } else txt(cx, 'TENTAKEL-TOAST', W / 2, my - 30, '400 60px "Slackey", sans-serif', '#ffd23a', 'center', 8, '#1b1020');
   const s = T(k.text), n = Math.floor(Math.max(0, e - 0.18) / 0.45 * s.length);   // Schreibmaschine
-  txt(cx, s.slice(0, n), W / 2, my + 92, '400 26px "Titan One", sans-serif', '#ffe8b0', 'center', 5, '#1b1020');
+  txt(cx, s.slice(0, n), W / 2, my + 92, '400 26px "Slackey", sans-serif', '#ffe8b0', 'center', 5, '#1b1020');
   cx.restore();
 }
 {
@@ -135,7 +135,7 @@ function drawKino() {
     const yy = (typeof VH !== 'undefined' ? VH : SH) - 46 * kinoK - 18;
     L(cx, [W / 2 - 220, yy - 34, W / 2 - 40, yy - 34], 2, 'rgba(255,210,58,0.6)'); L(cx, [W / 2 + 40, yy - 34, W / 2 + 220, yy - 34], 2, 'rgba(255,210,58,0.6)');
     E(cx, W / 2, yy - 34, 4, 4, '#ffd23a', 0);
-    txt(cx, s, W / 2, yy, '400 24px "Titan One", sans-serif', '#ffe8b0', 'center', 5, '#1b1020');
+    txt(cx, s, W / 2, yy, '400 24px "Slackey", sans-serif', '#ffe8b0', 'center', 5, '#1b1020');
     cx.restore();
   };
 }

@@ -151,7 +151,7 @@ raum3d('testkammer', 'img/raum_testkammer.jpg', {
   ],
   dyn(c, t) {
     if (!c.isPix) for (const [x, col] of [[203, '#3aa0ff'], [539, '#ff8a20']]) glow(x, 229, 70 + Math.sin(t * 0.004 + x) * 6, col, 0.35);
-    txt(c, 'KUCHEN-AUSGABE: BALD', 173, 127, '800 13px "Baloo 2", sans-serif', '#3a3c46', 'center');
+    txt(c, 'KUCHEN-AUSGABE: BALD', 173, 127, '800 13px "Galindo", sans-serif', '#3a3c46', 'center');
   },
 });
 // Ausgänge in den alten Räumen dazu (mit kleinem Wegweiser)
@@ -159,25 +159,26 @@ function wegweiser(c, x, y, text, col, dir) {
   R(c, x - 3, y, 6, 70, '#6a4426', 2, 2);
   c.save(); c.translate(x, y + 8);
   P(c, dir > 0 ? [-34, -12, 30, -12, 42, 0, 30, 12, -34, 12] : [34, -12, -30, -12, -42, 0, -30, 12, 34, 12], col, 2);
-  txt(c, text, 0, 5, '800 12px "Baloo 2", sans-serif', '#2a1a10', 'center');
+  txt(c, text, 0, 5, '800 12px "Galindo", sans-serif', '#2a1a10', 'center');
   c.restore();
 }
 ROOMS.garten1776.objs.push({ id: 'zum_hafen', name: 'Weg zum Hafen', rect: [904, 170, 56, 180], walk: [934, 374], exit: ['hafen', 70, 408, 1],
   draw: c => wegweiser(c, 930, 278, 'Hafen', '#e8c890', 1) });
 ROOMS.fgarten.objs.push({ id: 'zum_landeplatz', name: 'Weg zum Landeplatz', rect: [0, 150, 72, 200], walk: [38, 374], exit: ['landeplatz', 880, 408, -1],
-  draw: c => { wegweiser(c, 34, 270, 'Lande-', '#7fe8ff', -1); txt(c, 'platz', 34, 300, '800 12px "Baloo 2", sans-serif', '#7fe8ff', 'center', 3, '#140828'); } });
+  draw: c => { wegweiser(c, 34, 270, 'Lande-', '#7fe8ff', -1); txt(c, 'platz', 34, 300, '800 12px "Galindo", sans-serif', '#7fe8ff', 'center', 3, '#140828'); } });
 ROOMS.vorraum.objs.push({ id: 'zur_testkammer', name: 'Aufzug zur Testkammer', rect: [870, 150, 90, 200], walk: [905, 374], exit: ['testkammer', 80, 408, 1],
   draw: c => {
     R(c, 878, 196, 74, 146, '#d8dce4', 3, 6); R(c, 886, 206, 58, 136, '#9aa0b0', 2, 2); L(c, [915, 206, 915, 342], 2, '#5a5e6a');
-    E(c, 915, 184, 16, 9, '#24262e', 2); txt(c, '19', 915, 189, '800 11px "Baloo 2", sans-serif', '#ffd84a', 'center');
+    E(c, 915, 184, 16, 9, '#24262e', 2); txt(c, '19', 915, 189, '800 11px "Galindo", sans-serif', '#ffd84a', 'center');
   } });
 Object.assign(ROOM_FX, {
   hafen: { verb: [0.4, 0.08], light: [1, '#fff0c8', '#2a4a70'], bloom: 0.24, amb: ['wind', 'birds'], music: 'samba' },
-  landeplatz: { verb: [0.9, 0.12], light: [-1, '#ffb8f0', '#1c0c48'], bloom: 0.36, amb: ['future', 'traffic'], motes: 'firefly' },
+  landeplatz: { verb: [0.9, 0.12], light: [-1, '#ffb8f0', '#1c0c48'], bloom: 0.36, amb: ['future', 'traffic'], motes: 'firefly', music: 'raumhafen' },
   testkammer: { verb: [1.8, 0.2], light: [1, '#f4f8ff', '#3a4058'], bloom: 0.2, amb: ['hum', 'beeps'], music: 'kammer', reflect: 0.12 },
 });
 MAP_ORDER.past.push('hafen');
 JUKEBOX.splice(JUKEBOX.findIndex(j => j[0] === 'tavern') + 1, 0, ['samba', 'Hafen-Samba']);
+JUKEBOX.splice(JUKEBOX.findIndex(j => j[0] === 'uhrwerk') + 1, 0, ['keller', 'Kellerjazz'], ['messe', 'Scherzartikel-Messe'], ['raumhafen', 'Raumhafen-Funk'], ['mars', 'Unter zwei Monden'], ['lilaBoss', 'Lila rastet aus']);
 JB_COL.samba = '#3ad06a';
 MAP_ORDER.future.push('testkammer', 'landeplatz');
 
@@ -272,7 +273,7 @@ function gastExtras(c, a, t, id) {
     const k = (t + (a.seed || 0) * 2311) % 8000 / 1700, fa = a.fotoBis > t ? (t % 900) / 900 : k;
     if (fa > 0.5 && fa < 0.62) glowAt(c, f[12] + 6, f[13] - 2, 62, '#fff8d0', 1);
   }
-  if (id === 'prof' && a._fig === FIG3D.prof.f.news) floaters(c, a, t, 30, -200, 1, (x, y, s) => txt(c, '!', x, y, `800 ${Math.round(20 * s)}px "Baloo 2", sans-serif`, '#ffe066', 'center', 4, OUT));
+  if (id === 'prof' && a._fig === FIG3D.prof.f.news) floaters(c, a, t, 30, -200, 1, (x, y, s) => txt(c, '!', x, y, `800 ${Math.round(20 * s)}px "Galindo", sans-serif`, '#ffe066', 'center', 4, OUT));
   if (id === 'salad' && a._fig === FIG3D.salad.f.touch) floaters(c, a, t, 34, -150, 2, (x, y, s) => E(c, x, y, 3 * s, 3 * s, 'rgba(200,120,60,0.8)', 0));   // Rostkrümel
 }
 // Leuchten auch im Figurenpuffer (dort ist cx ein anderer Kontext)
@@ -324,31 +325,31 @@ function gbKnown() { return GUESTS.some(id => G.state && (G.state.talked[id] || 
 function drawGuestbook(bx, y) {
   const page = gbSeite(), rows = gbRows();
   txt(cx, page ? 'Seit Dr. Fred den Riss zum Tor gebaut hat, kommt Besuch aus noch mehr Welten. Hilf ihnen – dann tragen sie sich ein.'
-    : 'Durch den Riss im Chrono-Klo sind Gäste aus anderen Welten gefallen. Hilf ihnen – dann tragen sie sich ein.', W / 2, y + 12, '600 13px "Baloo 2", sans-serif', '#a99ad0');
+    : 'Durch den Riss im Chrono-Klo sind Gäste aus anderen Welten gefallen. Hilf ihnen – dann tragen sie sich ein.', W / 2, y + 12, '600 13px "Galindo", sans-serif', '#a99ad0');
   for (let i = gbListe().length; i < gbSlots(); i++) {   // freie Plätze
     const x = bx + 20 + (i % 4) * 196, yy = y + 26 + Math.floor(i / 4) * 128;
     R(cx, x, yy, 188, 120, '#1a1129', 2, 12, '#2a1c40');
-    txt(cx, 'Noch frei', x + 94, yy + 62, '700 14px "Baloo 2", sans-serif', '#4a3a68');
+    txt(cx, 'Noch frei', x + 94, yy + 62, '700 14px "Galindo", sans-serif', '#4a3a68');
   }
   gbListe().forEach((id, i) => {
     const x = bx + 20 + (i % 4) * 196, yy = y + 26 + Math.floor(i / 4) * 128, w = 188, h = 120, known = bioKnown(id), signed = known && G.state && fl()['gb_' + id], d = GUEST_DEF[id];
-    R(cx, x, yy, w, h, signed ? '#2c2046' : known ? '#241838' : '#1a1129', 2, 12, signed ? mix(d.color, '#241739', 0.35) : '#33224d');
+    Tafel(cx, x, yy, w, h, 12, 'glas', false, signed ? d.color : undefined, known || signed ? 'lila' : 'dunkel');
     if (known && !cx.isPix) glow(x + 40, yy + h - 30, 56, d.color, 0.12);
     E(cx, x + 40, yy + h - 9, 24, 5, 'rgba(0,0,0,0.3)', 0);
     bioFigure(id, known, x + 40, yy + h - 6, id === 'max' ? 78 : 102);
-    let nz = 15; const nm = known ? d.card || d.name : '???'; cx.font = `400 ${nz}px "Titan One", sans-serif`;
-    while (nz > 9 && cx.measureText(nm).width > w - 84) { nz--; cx.font = `400 ${nz}px "Titan One", sans-serif`; }
-    txt(cx, nm, x + 78, yy + 24, `400 ${nz}px "Titan One", sans-serif`, known ? '#ffd23a' : '#6a5a88', 'left', 4, OUT);
-    txt(cx, known ? d.from : 'unbekannte Welt', x + 78, yy + 41, '800 11px "Baloo 2", sans-serif', known ? mix(d.color, '#ffffff', 0.3) : '#5a4a78', 'left');
+    let nz = 15; const nm = known ? d.card || d.name : '???'; cx.font = `400 ${nz}px "Slackey", sans-serif`;
+    while (nz > 9 && cx.measureText(nm).width > w - 84) { nz--; cx.font = `400 ${nz}px "Slackey", sans-serif`; }
+    txt(cx, nm, x + 78, yy + 24, `400 ${nz}px "Slackey", sans-serif`, known ? '#ffd23a' : '#6a5a88', 'left', 4, OUT);
+    txt(cx, known ? d.from : 'unbekannte Welt', x + 78, yy + 41, '800 11px "Galindo", sans-serif', known ? mix(d.color, '#ffffff', 0.3) : '#5a4a78', 'left');
     if (signed) {   // Unterschrift: geschwungen, in Tinte
       cx.save(); cx.translate(x + 130, yy + 76); cx.rotate(-0.12);
-      txt(cx, d.sig || d.name.split(' ')[0], 0, 0, 'italic 700 19px "Baloo 2", cursive', '#7fe8ff', 'center', 3, '#140828');
+      txt(cx, d.sig || d.name.split(' ')[0], 0, 0, 'italic 700 19px "Galindo", cursive', '#7fe8ff', 'center', 3, '#140828');
       L(cx, [-46, 8, -10, 12, 28, 6, 50, 10], 1.6, '#7fe8ff');
       cx.restore();
-      txt(cx, '✓ unterschrieben', x + 130, yy + 108, '800 11px "Baloo 2", sans-serif', '#7dff7a', 'center');
-    } else txt(cx, known ? 'noch keine Unterschrift' : 'noch nicht getroffen', x + 128, yy + 84, '600 10px "Baloo 2", sans-serif', known ? '#a99ad0' : '#5a4a78', 'center');
+      txt(cx, '✓ unterschrieben', x + 130, yy + 108, '800 11px "Galindo", sans-serif', '#7dff7a', 'center');
+    } else txt(cx, known ? 'noch keine Unterschrift' : 'noch nicht getroffen', x + 128, yy + 84, '600 10px "Galindo", sans-serif', known ? '#a99ad0' : '#5a4a78', 'center');
   });
-  txt(cx, `${gbCount()} von ${gbGesamt()} Unterschriften${G.state && fl().rissZu ? ' – der Riss ist jetzt ein Tor!' : ''}${gbBlaettern() ? `  ·  Seite ${page + 1} von ${gbSeiten()}` : ''}`, W / 2, y + 26 + rows * 128 + 12, '800 14px "Baloo 2", sans-serif', '#ffd23a');
+  txt(cx, `${gbCount()} von ${gbGesamt()} Unterschriften${G.state && fl().rissZu ? ' – der Riss ist jetzt ein Tor!' : ''}${gbBlaettern() ? `  ·  Seite ${page + 1} von ${gbSeiten()}` : ''}`, W / 2, y + 26 + rows * 128 + 12, '800 14px "Galindo", sans-serif', '#ffd23a');
 }
 
 // ---------- kleine Gespräche und Nebenbei-Sprüche ----------
@@ -658,19 +659,19 @@ function drawDuelHud() {
     for (let i = 1; i < DUEL_HP; i++) L(cx, [x0 + dir * bw * i / DUEL_HP, y, x0 + dir * bw * i / DUEL_HP, y + bh], 1.5, 'rgba(27,16,32,0.55)');
     // Kombo-Anzeige: zwei Treffer in Folge – der nächste zündet den Spritzer
     const st = d.str[k];
-    if (st >= 1) txt(cx, st >= 2 ? (Math.floor(G.t / 200) % 2 ? 'SPEZIAL BEREIT!' : 'KOMBO ×2') : 'KOMBO ×1', dir > 0 ? x0 : x0, y + bh + 20, '400 15px "Titan One", sans-serif', st >= 2 ? '#7fe8ff' : '#ffffff', dir > 0 ? 'left' : 'right', 4, '#1b1020');
+    if (st >= 1) txt(cx, st >= 2 ? (Math.floor(G.t / 200) % 2 ? 'SPEZIAL BEREIT!' : 'KOMBO ×2') : 'KOMBO ×1', dir > 0 ? x0 : x0, y + bh + 20, '400 15px "Slackey", sans-serif', st >= 2 ? '#7fe8ff' : '#ffffff', dir > 0 ? 'left' : 'right', 4, '#1b1020');
   };
   bar('p', cxm - bw - 44, 1); bar('g', cxm + bw + 44, -1);
   P(cx, [cxm - 26, y - 6, cxm + 26, y - 6, cxm + 20, y + bh + 6, cxm - 20, y + bh + 6], '#d8262e', 2.5);
-  txt(cx, 'KO', cxm, y + 17, '400 20px "Titan One", sans-serif', '#ffd23a', 'center', 4, '#1b1020');
-  txt(cx, String(d.timer).padStart(2, '0'), cxm, y + 58, '400 32px "Titan One", sans-serif', '#ffffff', 'center', 6, '#1b1020');
-  txt(cx, ACT[d.p].name.toUpperCase(), cxm - bw - 44, y + 62, '400 18px "Titan One", sans-serif', '#ffd23a', 'left', 5, '#1b1020');
-  txt(cx, FECHTER[d.opp].label, cxm + bw + 44, y + 62, '400 18px "Titan One", sans-serif', '#ffd23a', 'right', 5, '#1b1020');
+  txt(cx, 'KO', cxm, y + 17, '400 20px "Slackey", sans-serif', '#ffd23a', 'center', 4, '#1b1020');
+  txt(cx, String(d.timer).padStart(2, '0'), cxm, y + 58, '400 32px "Slackey", sans-serif', '#ffffff', 'center', 6, '#1b1020');
+  txt(cx, ACT[d.p].name.toUpperCase(), cxm - bw - 44, y + 62, '400 18px "Slackey", sans-serif', '#ffd23a', 'left', 5, '#1b1020');
+  txt(cx, FECHTER[d.opp].label, cxm + bw + 44, y + 62, '400 18px "Slackey", sans-serif', '#ffd23a', 'right', 5, '#1b1020');
   const mt = G.t - d.msgT;
   if (d.msg && mt < 1400) {
     const k = Math.min(1, mt / 180), a = mt > 1100 ? 1 - (mt - 1100) / 300 : 1, sz = Math.round(Math.min(70, 1100 / Math.max(6, d.msg.length)) * (1.6 - 0.6 * k));
     cx.save(); cx.globalAlpha = Math.max(0, a);
-    txt(cx, d.msg, cxm, 230, `400 ${sz}px "Titan One", sans-serif`, '#ffd23a', 'center', 10, '#9a1018');
+    txt(cx, d.msg, cxm, 230, `400 ${sz}px "Slackey", sans-serif`, '#ffd23a', 'center', 10, '#9a1018');
     cx.restore();
   }
 }
@@ -686,7 +687,7 @@ function drawChallenger() {
   cx.save(); cx.globalAlpha = a;
   R(cx, 0, 150, W, 96, 'rgba(20,6,30,0.82)', 0, 0);
   const x = W / 2 + (1 - Math.min(1, k * 5)) * 400;
-  txt(cx, 'EIN NEUER HERAUSFORDERER!', x, 212, '400 44px "Titan One", sans-serif', Math.floor(G.t / 120) % 2 ? '#ffd23a' : '#ff5a3a', 'center', 8, '#1b1020');
+  txt(cx, 'EIN NEUER HERAUSFORDERER!', x, 212, '400 44px "Slackey", sans-serif', Math.floor(G.t / 120) % 2 ? '#ffd23a' : '#ff5a3a', 'center', 8, '#1b1020');
   cx.restore();
 }
 {
@@ -910,7 +911,7 @@ function drawAbsperrband(c, t) {
     const len = Math.hypot(x1 - x0, y1 - y0);
     c.save(); c.translate(x0, y0); c.rotate(Math.atan2(y1 - y0, x1 - x0));
     R(c, 0, -7, len, 14, '#ffd23a', 2, 1, OUT);
-    txt(c, 'TATORT', len / 2, 4, '800 10px "Baloo 2", sans-serif', '#1b1020', 'center');
+    txt(c, 'TATORT', len / 2, 4, '800 10px "Galindo", sans-serif', '#1b1020', 'center');
     c.restore();
   }
   // lose Enden flattern
@@ -1147,7 +1148,7 @@ ITEM_SFX.sicherung = 'click2';
 ICON.sicherung = c => {
   R(c, -11, -14, 22, 30, '#f2ece0', 2.5, 6); L(c, [-11, 1, 11, 1], 2, '#3a2a40');
   R(c, -9, -20, 18, 7, '#d8b04a', 2.5, 3); E(c, 0, -21, 4.5, 2, '#d8323a', 1.5);
-  R(c, -4.5, 16, 9, 6, '#d8b04a', 2, 2); txt(c, '16A', 0, 12, '800 8px "Baloo 2", sans-serif', '#3a2a40');
+  R(c, -4.5, 16, 9, 6, '#d8b04a', 2, 2); txt(c, '16A', 0, 12, '800 8px "Galindo", sans-serif', '#3a2a40');
 };
 ICON_3D.sicherung = loadImg('img/items/sicherung.png');
 { const drawn = ICON.sicherung; ICON.sicherung = c => { const im = ICON_3D.sicherung; if (hd(c) && imgOk(im)) c.drawImage(im, -30, -30, 60, 60); else drawn(c); }; }
@@ -1200,7 +1201,7 @@ raum3d('keller', 'img/raum_keller.jpg', {
     { id: 'mauseloch', name: 'Mauseloch', rect: [522, 302, 36, 20], walk: [540, 362] },
   ],
 });
-ROOM_FX.keller = { verb: [1.6, 0.22], light: [1, '#ffd8a0', '#140c24'], bloom: 0.3, amb: ['drip', 'hum'], motes: 'dust' };
+ROOM_FX.keller = { music: 'keller', verb: [1.6, 0.22], light: [1, '#ffd8a0', '#140c24'], bloom: 0.3, amb: ['drip', 'hum'], motes: 'dust' };
 MAP_ORDER.present.push('keller');
 
 // Lobby: Teppich und Falltür (offen gezeichnet, sobald Dave sie aufgesprungen hat)
@@ -1225,7 +1226,7 @@ ROOMS.lobby.objs.push({ id: 'zettel_automat', name: 'Zettel', rect: [694, 182, 6
   draw: c => {
     c.save(); c.translate(724, 198); c.rotate(-0.1);
     R(c, -30, -15, 60, 30, '#fff6d8', 2, 2); R(c, -9, -19, 18, 7, 'rgba(230,220,180,0.85)', 0, 1);
-    txt(c, 'KEIN STROM!', 0, -1, '800 10px "Baloo 2", sans-serif', '#c8262e', 'center'); txt(c, '– Fred', 12, 10, '700 8px "Baloo 2", sans-serif', '#3a2a40', 'center');
+    txt(c, 'KEIN STROM!', 0, -1, '800 10px "Galindo", sans-serif', '#c8262e', 'center'); txt(c, '– Fred', 12, 10, '700 8px "Galindo", sans-serif', '#3a2a40', 'center');
     c.restore();
   } });
 const ZETTEL_TEXT = '„KEIN STROM. Die Hauptsicherung im Keller ist wieder rausgeflogen. Den Keller habe ich zugemauert, wegen gewisser Einbrecher. Gruß, Fred.“';

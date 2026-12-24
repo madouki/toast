@@ -18,15 +18,15 @@ const Sound = (() => {
   let lite = MOBILE;
   // Musik wird nicht mehr als ganzer Loop auf einmal angelegt, sondern kurz vor dem Erklingen (Lookahead):
   // so warten nie Hunderte Klangknoten gleichzeitig, und der Hauptthread bekommt keine Lastspitzen
-  let noteQ = [];
+  let noteQ = [], vel = 1, jit = 1;   // vel: Anschlagstärke der gerade erzeugten Note, jit: Tonhöhen-Variation des laufenden Effekts
   const AHEAD = 1.5;
-  function queueNote(t, i, n, d, out, tr = 0, layer = false) { noteQ.push({ t, i, n, d, out, tr, layer }); }
+  function queueNote(t, i, n, d, out, tr = 0, layer = false, v = 1) { noteQ.push({ t, i, n, d, out, tr, layer, v }); }
   function flushNotes(ahead = AHEAD) {
     if (!ac || !noteQ.length) return;
     const now = ac.currentTime; let k = 0;
     while (k < noteQ.length && noteQ[k].t < now + ahead) {
       const e = noteQ[k++];
-      if (e.t > now - 0.04) inst(e.i, e.n, Math.max(e.t, now + 0.004), e.d, e.out, e.tr);
+      if (e.t > now - 0.04) { vel = e.v; try { inst(e.i, e.n, Math.max(e.t, now + 0.004), e.d, e.out, e.tr); } finally { vel = 1; } }
     }
     if (k) noteQ.splice(0, k);
   }
@@ -59,6 +59,7 @@ const Sound = (() => {
     verbSend = ac.createGain(); verbSend.gain.value = verbWanted[1]; verbSend.connect(verbIn);
     musicSend = ac.createGain(); musicSend.gain.value = retro ? 0 : 0.06; musicSend.connect(verbIn);
     sfxBus.connect(verbSend); ambBus.connect(verbSend); musicBus.connect(musicSend);
+    if (!lite) raumklangBauen();
     setReverb(verbWanted[0], verbWanted[1]);
     if (!offline) {
       setInterval(tick, 100);
@@ -69,6 +70,20 @@ const Sound = (() => {
     ambience(ambWanted);
   }
 
+  // Chorus (zwei leicht schwankende Verzögerungen, links und rechts) für Flächen, Echo von links nach rechts für Melodien
+  let chorIn = null, echoIn = null, echoL = null, echoR = null;
+  function raumklangBauen() {
+    if (!ac.createStereoPanner || !ac.createDelay) return;
+    const pan = (n, p) => { const q = ac.createStereoPanner(); q.pan.value = p; n.connect(q); q.connect(musicBus); };
+    chorIn = ac.createGain(); chorIn.gain.value = 0.38;
+    [[0.013, 0.31, -0.8], [0.019, 0.23, 0.8]].forEach(([d, hz, p]) => {
+      const v = ac.createDelay(0.1), l = ac.createOscillator(), lg = ac.createGain(); v.delayTime.value = d; l.frequency.value = hz; lg.gain.value = 0.0032; l.connect(lg); lg.connect(v.delayTime); l.start();
+      chorIn.connect(v); pan(v, p);
+    });
+    echoIn = ac.createGain(); echoIn.gain.value = 0.26; echoL = ac.createDelay(1.5); echoR = ac.createDelay(1.5);
+    const dumpf = ac.createBiquadFilter(), fb = ac.createGain(); dumpf.type = 'lowpass'; dumpf.frequency.value = 2400; fb.gain.value = 0.34;
+    echoIn.connect(dumpf); dumpf.connect(echoL); echoL.connect(echoR); echoR.connect(fb); fb.connect(dumpf); pan(echoL, -0.75); pan(echoR, 0.75);
+  }
   function midi(n) {
     const m = /^([A-G])(#|b)?(-?\d)$/.exec(n);
     if (!m) return 60;
@@ -78,7 +93,8 @@ const Sound = (() => {
   const freq = n => 440 * Math.pow(2, (midi(n) - 69) / 12);
 
   function osc(type, f, t, dur, vol, bus, o = {}) {
-    const { attack = 0.01, release = 0.08, lp = null, lp2 = null, lpT = null, q = 1, f2 = null, detune = 0, decay = false, vib = 0 } = o;
+    let { attack = 0.01, release = 0.08, lp = null, lp2 = null, lpT = null, q = 1, f2 = null, detune = 0, decay = false, vib = 0 } = o;
+    vol *= vel; if (jit !== 1) { f *= jit; if (f2) f2 *= jit; }
     const s = ac.createOscillator(); s.type = type; s.frequency.setValueAtTime(f, t);
     if (f2) s.frequency.exponentialRampToValueAtTime(f2, t + dur);
     if (detune) s.detune.value = detune;
@@ -97,6 +113,7 @@ const Sound = (() => {
   }
   // FM-Klang: Modulator steuert die Frequenz des Trägers (E-Piano, Glocken)
   function fm(f, t, dur, vol, bus, ratio = 1, index = 1.2) {
+    vol *= vel; index *= 0.6 + 0.4 * vel;   // härter angeschlagen klingt heller
     const car = ac.createOscillator(), mod = ac.createOscillator(), mg = ac.createGain(), g = ac.createGain();
     car.frequency.value = f; mod.frequency.value = f * ratio;
     mg.gain.setValueAtTime(f * index, t); mg.gain.exponentialRampToValueAtTime(Math.max(1, f * 0.04), t + Math.min(dur, 0.9));
@@ -107,6 +124,7 @@ const Sound = (() => {
   // E-Gitarre: zwei leicht verstimmte Sägezähne durch eine Verzerrung (tanh-Kennlinie) und einen Tiefpass
   let distCurve = null;
   function guitar(f, t, dur, vol, bus, mute) {
+    vol *= vel;
     if (!distCurve) { distCurve = new Float32Array(1024); for (let i = 0; i < 1024; i++) distCurve[i] = Math.tanh((i / 512 - 1) * 5); }
     const pre = ac.createGain(), sh = ac.createWaveShaper(), fl = ac.createBiquadFilter(), g = ac.createGain();
     pre.gain.value = 2.2; sh.curve = distCurve; fl.type = 'lowpass'; fl.frequency.value = mute ? 1400 : 3200; fl.Q.value = 1.2;
@@ -117,7 +135,8 @@ const Sound = (() => {
     g.gain.setValueAtTime(vol * 0.7, t + Math.max(0.01, d * 0.6)); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.06);
   }
   function nz(t, dur, vol, bus, o = {}) {
-    const { type = 'lowpass', f = 1000, f2 = null, q = 1, attack = 0.005 } = o;
+    let { type = 'lowpass', f = 1000, f2 = null, q = 1, attack = 0.005 } = o;
+    vol *= vel; if (jit !== 1) { f *= jit; if (f2) f2 *= jit; }
     const s = ac.createBufferSource(); s.buffer = noiseBuf;
     const fl = ac.createBiquadFilter(); fl.type = type; fl.frequency.setValueAtTime(f, t);
     if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + dur);
@@ -138,6 +157,7 @@ const Sound = (() => {
     if (n === 'X') { nz(t, 1.7, 0.06, bus, { type: 'highpass', f: 5200 }); return nz(t, 0.7, 0.045, bus, { type: 'bandpass', f: 8800, q: 0.7 }); }   // Becken
     if (n === 'U') { nz(t, 0.04, 0.12, bus, { type: 'lowpass', f: 900 }); return osc('sine', 230, t, 0.22, 0.3, bus, { f2: 130, decay: true }); }   // hohes Tom
     if (n === 'M') { nz(t, 0.04, 0.12, bus, { type: 'lowpass', f: 700 }); return osc('sine', 170, t, 0.26, 0.32, bus, { f2: 92, decay: true }); }   // mittleres Tom
+    if (n === 'Wt' || n === 'Wb') { const f = n === 'Wt' ? 1480 : 1040; osc('sine', f, t, 0.05, 0.11, bus, { decay: true, attack: 0.001 }); osc('sine', f * 2.6, t, 0.02, 0.03, bus, { decay: true, attack: 0.001 }); return nz(t, 0.01, 0.05, bus, { type: 'bandpass', f: f * 1.4, q: 3 }); }   // Holzblock: tick, tack
     if (n === 'R') { nz(t, 0.02, 0.1, bus, { type: 'bandpass', f: 2600, q: 2 }); return osc('square', 1700, t, 0.02, 0.05, bus, { decay: true }); }
     // Samba-Batterie: Surdo offen/gedämpft, Tamborim, Ganzá, Agogô hoch/tief, Cuíca rauf/runter, Pfeife (Apito)
     if (n === 'Su') { nz(t, 0.03, 0.1, bus, { type: 'lowpass', f: 300 }); return osc('sine', 74, t, 0.55, 0.5, bus, { f2: 50, decay: true }); }
@@ -169,7 +189,13 @@ const Sound = (() => {
         case 'nesbass': osc('triangle', f, t, d * 0.9, 0.15, bus, { attack: 0.003, release: 0.02 }); break;   // Dreieck-Bass wie auf der Konsole
         case 'harp': osc('sawtooth', f, t, 0.5, 0.08, bus, { lp: 2800, decay: true, attack: 0.003 }); osc('square', f * 2, t, 0.25, 0.02, bus, { lp: 3500, decay: true, attack: 0.003 }); break;
         case 'bassoon': osc('square', f, t, d * 0.85, 0.06, bus, { lp: 1000, q: 2, attack: 0.02, release: 0.06 }); break;
-        case 'pizz': osc('triangle', f, t, 0.3, 0.22, bus, { decay: true, attack: 0.004 }); break;
+        case 'pizz': osc('triangle', f, t, 0.42, 0.2, bus, { decay: true, attack: 0.004 }); osc('sine', f, t, 0.5, 0.09, bus, { decay: true, attack: 0.006 }); nz(t, 0.018, 0.05, bus, { type: 'bandpass', f: 1500, q: 1.4 }); break;   // Kontrabass: Saite, Korpus, Fingerkuppe
+        case 'slap': osc('sawtooth', f, t, Math.min(d, 0.34), 0.13, bus, { lp: 2200, lp2: 320, lpT: 0.12, q: 5, decay: true, attack: 0.002 }); osc('sine', f, t, Math.min(d, 0.4), 0.12, bus, { decay: true }); break;
+        // Cartoon-Orchester (DOTT): Xylofon, Fagott im Staccato, gestopfte Trompete mit Wah-Wah, Lotusflöte
+        case 'xylo': osc('sine', f, t, 0.26, 0.13, bus, { decay: true, attack: 0.001 }); osc('sine', f * 3.93, t, 0.07, 0.05, bus, { decay: true, attack: 0.001 }); nz(t, 0.012, 0.07, bus, { type: 'bandpass', f: 2600, q: 2 }); break;
+        case 'fagott': osc('sawtooth', f, t, Math.min(d * 0.55, 0.3), 0.075, bus, { lp: 620, q: 3.5, attack: 0.012, release: 0.05 }); osc('square', f, t, Math.min(d * 0.5, 0.26), 0.035, bus, { lp: 1150, q: 5, attack: 0.012, release: 0.05 }); break;
+        case 'wah': osc('sawtooth', f, t, d * 0.92, 0.05, bus, { lp: 420, lp2: 2300, lpT: Math.min(0.16, d * 0.45), q: 6, attack: 0.02, release: 0.06, vib: d > 0.5 ? 6 : 0 }); osc('square', f, t, d * 0.9, 0.016, bus, { lp: 900, lp2: 2600, lpT: 0.14, q: 4, attack: 0.02 }); break;
+        case 'floete': osc('sine', f, t, d, 0.05, bus, { f2: f * 2, attack: 0.02, release: 0.05, vib: 7 }); nz(t, d, 0.006, bus, { type: 'bandpass', f: f * 2, f2: f * 3, q: 3, attack: 0.03 }); break;
         case 'tuba': osc('sawtooth', f, t, d * 0.7, 0.12, bus, { lp: 420, attack: 0.02 }); break;
         case 'arp': osc('sawtooth', f, t, 0.2, 0.045, bus, { lp: 2000, decay: true }); osc('sawtooth', f, t, 0.2, 0.03, bus, { lp: 2000, decay: true, detune: 9 }); break;
         case 'synbass': osc('square', f, t, d * 0.9, 0.08, bus, { lp: 600, attack: 0.01 }); break;
@@ -235,6 +261,63 @@ const Sound = (() => {
       { inst: 'drum', seq: Array(16).fill('K:0.5 S:0.5').join(' ') },
     ] },
 
+    // Kellerjazz (eigene Komposition): schleichender Swing in c-Moll – Laufbass, gedämpfte Akkorde, freche Klarinette
+    keller: { fill: true, swing: 0.16, bpm: 106, tracks: [
+      { inst: 'clar', seq: '-:1 G4:0.5 F#4:0.5 G4:1 C5:1 -:1 Eb5:0.5 D5:0.5 C5:1 A4:1 -:0.5 G4:0.5 Bb4:0.5 C5:0.5 Eb5:1 C5:1 C5:1 Ab4:1 F4:2 ' +
+        '-:1 Ab4:0.5 G4:0.5 Ab4:1 C5:1 Eb5:1.5 D5:0.5 C5:1 G4:1 Ab4:1 C5:1 Eb5:1 F#5:1 F5:1 D5:1 B4:2 ' +
+        'C5:0.5 Eb5:0.5 F5:0.5 F#5:0.5 G5:1 Eb5:1 -:1 C5:0.5 Bb4:0.5 A4:1 G4:1 G5:0.5 F5:0.5 Eb5:0.5 C5:0.5 Bb4:1 C5:1 Ab4:0.5 C5:0.5 F5:1 Eb5:2 ' +
+        'F5:0.5 Ab5:0.5 G5:0.5 F5:0.5 Eb5:1 C5:1 G4:0.5 C5:0.5 Eb5:1 D5:1 C5:1 F#5:1 F5:0.5 Eb5:0.5 C5:1 Ab4:1 G4:0.5 B4:0.5 D5:1 C5:2' },
+      { inst: 'pizz', seq: ['C2 Eb2 G2 A2', 'Bb2 A2 G2 Eb2', 'C2 D2 Eb2 E2', 'F2 G2 Ab2 A2', 'F2 Ab2 C3 Ab2', 'C2 Eb2 G2 Eb2', 'Ab1 C2 Eb2 F#2', 'G1 B1 D2 F2',
+        'C2 G2 Eb2 G2', 'C2 Bb1 A1 G1', 'C2 D2 Eb2 E2', 'F2 Eb2 D2 C2', 'F2 G2 Ab2 A2', 'C2 G2 C3 G2', 'Ab1 Eb2 C2 Ab1', 'G1 D2 C2 G1'].map(z => z.split(' ').map(n => n + ':1').join(' ')).join(' ') },
+      { inst: 'epiano', seq: ['Eb3+G3+A3+D4', 'Eb3+G3+A3+D4', 'Eb3+G3+Bb3+D4', 'Ab3+C4+Eb4+G4', 'Ab3+C4+Eb4+G4', 'Eb3+G3+A3+D4', 'C3+Eb3+F#3+Bb3', 'B2+F3+Ab3+D4',
+        'Eb3+G3+A3+D4', 'Eb3+G3+A3+D4', 'Eb3+G3+Bb3+D4', 'Ab3+C4+Eb4+G4', 'Ab3+C4+Eb4+G4', 'Eb3+G3+A3+D4', 'C3+Eb3+F#3+Bb3', 'B2+F3+G3+D4'].map(c => `-:1.5 ${c}:0.5 -:1 ${c}:1`).join(' ') },
+      { inst: 'drum', seq: Array(16).fill('H:1 R:0.5 H:0.5 H:1 R:0.5 H:0.5').join(' ') },
+      { inst: 'bell', lvl: 1, seq: Array(4).fill('-:3 G5:0.5 C6:0.5 -:7 F#5:0.5 G5:0.5 -:4').join(' ') },
+    ] },
+    // Scherzartikel-Messe (eigene Komposition): übermütiger Zirkus-Ragtime in C-Dur mit Tuba-Humptata
+    messe: { fill: true, swing: 0.08, bpm: 138, tracks: [
+      { inst: 'clar', seq: 'E5:0.5 D#5:0.5 E5:0.5 C5:0.5 G4:1 C5:1 D5:0.5 C#5:0.5 D5:0.5 B4:0.5 G4:2 F5:0.5 E5:0.5 F5:0.5 D5:0.5 B4:1 D5:1 E5:0.5 F5:0.5 F#5:0.5 G5:0.5 E5:2 ' +
+        'A5:0.5 G#5:0.5 A5:0.5 E5:0.5 C5:1 A4:1 F5:0.5 A5:0.5 G5:0.5 F5:0.5 E5:1 D5:1 C5:0.5 E5:0.5 G5:1 F5:0.5 D5:0.5 B4:1 C5:1 G4:0.5 B4:0.5 C5:2 ' +
+        'C5:0.5 -:0.5 C5:0.5 -:0.5 A4:0.5 C5:0.5 F5:1 E5:0.5 -:0.5 E5:0.5 -:0.5 C5:0.5 E5:0.5 G5:1 F#5:0.5 A5:0.5 C6:0.5 A5:0.5 F#5:1 D5:1 G5:0.5 F#5:0.5 F5:0.5 E5:0.5 D5:2 ' +
+        'E5:0.5 D#5:0.5 E5:0.5 C5:0.5 G4:1 C5:1 A5:0.5 G5:0.5 F5:0.5 E5:0.5 D5:1 F5:1 E5:0.5 G5:0.5 C6:1 B5:0.5 A5:0.5 G5:0.5 F5:0.5 E5:0.5 D5:0.5 C5:0.5 B4:0.5 C5:2' },
+      { inst: 'tuba', seq: [['C', 'G'], ['G', 'D'], ['G', 'D'], ['C', 'G'], ['A', 'E'], ['F', 'C'], ['G', 'D'], ['C', 'G'], ['F', 'C'], ['C', 'G'], ['D', 'A'], ['G', 'D'], ['C', 'G'], ['F', 'C'], ['C', 'G'], ['G', 'C']].map(([a, b]) => { const o = n => n + ({ C: 2, D: 2, E: 2, F: 2, G: 1, A: 1 }[n]); return `${o(a)}:1 -:1 ${o(b)}:1 -:1`; }).join(' ') },
+      { inst: 'pluck', seq: ['E3+G3+C4', 'F3+G3+B3', 'F3+G3+B3', 'E3+G3+C4', 'E3+A3+C4', 'F3+A3+C4', 'F3+G3+B3', 'E3+G3+C4', 'F3+A3+C4', 'E3+G3+C4', 'F#3+A3+C4', 'F3+G3+B3', 'E3+G3+C4', 'F3+A3+D4', 'E3+G3+C4', 'F3+G3+B3'].map(c => `-:1 ${c}:1 -:1 ${c}:1`).join(' ') },
+      { inst: 'drum', seq: Array(16).fill('K:1 S:0.5 H:0.5 K:1 S:1').join(' ') },
+      { inst: 'brass', lvl: 1, seq: '-:28 G4:0.5 A4:0.5 B4:0.5 C5:0.5 -:2 -:28 G4+B4:1 C5+E5:1 -:2'.replace('-:2 -:28', '-:30') },
+    ] },
+    // Raumhafen-Funk (eigene Komposition): Slap-Bass in e-dorisch, E-Piano-Tupfer, Bläsersätze unter Neonlicht
+    raumhafen: { fill: true, bpm: 108, tracks: [
+      { inst: 'brass', seq: '-:0.5 E4:0.5 G4:0.5 A4:0.5 B4:1 D5:0.5 B4:0.5 C#5:1.5 A4:0.5 E4:2 -:0.5 E4:0.5 G4:0.5 A4:0.5 B4:0.5 D5:0.5 E5:1 F#5:0.5 E5:0.5 C#5:1 A4:2 ' +
+        'G5:1 F#5:0.5 D5:0.5 B4:1 D5:1 C#5:1 B4:0.5 A4:0.5 F#4:1 A4:1 G4:0.5 A4:0.5 B4:0.5 D5:0.5 E5:1 D5:0.5 B4:0.5 A4:0.5 B4:0.5 C#5:1 E5:2 ' +
+        'B5:1 A5:0.5 G5:0.5 E5:1 D5:1 C#5:0.5 E5:0.5 A5:1 G5:0.5 E5:0.5 C#5:1 B4:0.5 D5:0.5 E5:0.5 G5:0.5 F#5:1 D5:1 E5:1 C#5:0.5 A4:0.5 B4:2 ' +
+        'G5:0.5 G5:0.5 F#5:0.5 D5:0.5 B4:1 G4:1 A4:0.5 C#5:0.5 E5:0.5 F#5:0.5 E5:1 C#5:1 C5:1 E5:1 G5:1 E5:1 D#5:0.5 F#5:0.5 B5:1 A5:0.5 F#5:0.5 D#5:1' },
+      { inst: 'slap', seq: ['E', 'A', 'E', 'A', 'G', 'D', 'E', 'A', 'E', 'A', 'G', 'A', 'G', 'A', 'C', 'B'].map(n => { const o = { E: 2, A: 1, G: 1, D: 2, C: 2, B: 1 }[n], q = { E: 'B1', A: 'E2', G: 'D2', D: 'A1', C: 'G2', B: 'F#2' }[n]; return `${n}${o}:0.75 ${n}${o}:0.25 -:0.5 ${n}${o + 1}:0.5 -:0.25 ${n}${o}:0.75 ${q}:0.5 ${n}${o + 1}:0.5`; }).join(' ') },
+      { inst: 'epiano', seq: ['G3+B3+D4+F#4', 'G3+A3+C#4+E4', 'G3+B3+D4+F#4', 'G3+A3+C#4+E4', 'G3+B3+D4+F#4', 'F#3+A3+D4+E4', 'G3+B3+D4+F#4', 'G3+A3+C#4+E4', 'G3+B3+D4+F#4', 'G3+A3+C#4+E4', 'G3+B3+D4+F#4', 'G3+A3+C#4+E4', 'G3+B3+D4+F#4', 'G3+A3+C#4+E4', 'G3+B3+C4+E4', 'F#3+A3+B3+D#4'].map(c => `-:0.5 ${c}:0.25 -:0.75 ${c}:0.5 -:0.75 ${c}:0.25 ${c}:1`).join(' ') },
+      { inst: 'drum', seq: Array(16).fill('K:0.75 K:0.25 S:0.75 K:0.25 -:0.5 K:0.5 S:1').join(' ') },
+      { inst: 'drum', seq: Array(64).fill('H:0.25 H:0.25 H:0.25 H:0.25').join(' ') },
+      { inst: 'arp', lvl: 1, seq: Array(8).fill('E5:0.25 B4:0.25 D5:0.25 F#5:0.25 -:3 E5:0.25 C#5:0.25 A4:0.25 G4:0.25 -:3').join(' ') },
+    ] },
+    // Unter zwei Monden (Mars, eigene Komposition): einsamer Weltraum-Western in e-phrygisch, Theremin über gezupfter Gitarre
+    mars: { bpm: 84, tracks: [
+      { inst: 'theremin', seq: 'B4:3 E5:1 F5:1.5 E5:0.5 D5:2 C5:2 D5:1 E5:1 B4:4 A4:2 C5:1 E5:1 G5:1.5 F5:0.5 D5:2 F5:1 E5:1 D5:1 C5:1 B4:4 ' +
+        'E5:2 G5:1 B5:1 A5:1.5 G5:0.5 F5:2 E5:2 C5:1 G5:1 F#5:4 A5:2 F5:1 D5:1 G5:2 E5:1 C5:1 F5:1 E5:1 D5:0.5 C5:0.5 D5:1 E5:4' },
+      { inst: 'pluck', seq: ['E2 B2 E3 G3', 'F2 C3 F3 A3', 'C3 G3 C4 E4', 'E2 B2 E3 G3', 'A2 E3 A3 C4', 'D3 F3 A3 D4', 'F2 C3 F3 A3', 'E2 B2 E3 G#3', 'E2 B2 E3 G3', 'F2 C3 F3 A3', 'C3 G3 C4 E4', 'B2 F#3 B3 D4', 'D3 F3 A3 D4', 'C3 G3 C4 E4', 'F2 C3 F3 A3', 'E2 B2 E3 G#3'].map(z => { const [a, b, c, d] = z.split(' '); return `${a}:0.75 ${a}:0.25 ${c}:0.5 ${b}:0.5 ${d}:0.75 ${c}:0.25 ${d}:0.5 ${b}:0.5`; }).join(' ') },
+      { inst: 'pad', seq: 'E3+G3+B3:4 F3+A3+C4:4 E3+G3+C4:4 E3+G3+B3:4 E3+A3+C4:4 F3+A3+D4:4 F3+A3+C4:4 E3+G#3+B3:4 E3+G3+B3:4 F3+A3+C4:4 E3+G3+C4:4 F#3+B3+D4:4 F3+A3+D4:4 E3+G3+C4:4 F3+A3+C4:4 E3+G#3+B3:4' },
+      { inst: 'tuba', seq: 'E2:4 F2:4 C2:4 E2:4 A1:4 D2:4 F2:4 E2:4 E2:4 F2:4 C2:4 B1:4 D2:4 C2:4 F2:4 E2:4' },
+      { inst: 'drum', seq: Array(16).fill('T:1.5 T:0.5 R:1 T:0.5 T:0.5').join(' ') },
+      { inst: 'bell', lvl: 1, seq: Array(8).fill('B5:1 -:1 E6:1 -:5').join(' ') },
+    ] },
+    // Lila rastet aus (Bosskampf, eigene Komposition): c-Moll im Galopp, Orgel, Bläser und Gitarre, B-Teil über neapolitanischem Des
+    lilaBoss: { fill: true, bpm: 164, tracks: [
+      { inst: 'brass', seq: 'C5:1 -:0.5 C5:0.5 Eb5:1 D5:1 C5:0.5 B4:0.5 C5:1 G4:2 Ab4:1 -:0.5 Ab4:0.5 C5:1 Eb5:1 D5:0.5 C5:0.5 B4:1 G4:2 C5:1 -:0.5 C5:0.5 Eb5:1 G5:1 Ab5:0.5 G5:0.5 F5:1 Eb5:2 F5:0.5 Eb5:0.5 D5:0.5 C5:0.5 B4:1 D5:1 C5:3 -:1 ' +
+        'Db5:1.5 F5:0.5 Ab5:1 F5:1 C5:1.5 Eb5:0.5 G5:1 Eb5:1 Db5:1 F5:1 Ab5:1 Bb5:1 G5:1.5 F5:0.5 Eb5:2 F#5:1 A5:1 C6:1 A5:1 G5:1 Eb5:1 C5:2 Ab5:0.5 G5:0.5 F#5:0.5 F5:0.5 Eb5:0.5 D5:0.5 C5:0.5 B4:0.5 G5:2 B5:2' },
+      { inst: 'synbass', seq: ['C', 'C', 'Ab', 'G', 'C', 'F', 'G', 'C', 'Db', 'C', 'Db', 'C', 'F#', 'C', 'Ab', 'G'].map(n => { const o = /Ab|G|F/.test(n) ? 1 : 2; return Array(4).fill(`${n}${o}:0.5 ${n}${o}:0.25 ${n}${o + 1}:0.25`).join(' '); }).join(' ') },
+      { inst: 'organ', seq: ['C3+Eb3+G3', 'C3+Eb3+G3', 'C3+Eb3+Ab3', 'B2+D3+G3', 'C3+Eb3+G3', 'C3+F3+Ab3', 'B2+D3+G3', 'C3+Eb3+G3', 'Db3+F3+Ab3', 'C3+Eb3+G3', 'Db3+F3+Ab3', 'C3+Eb3+G3', 'C3+Eb3+F#3', 'C3+Eb3+G3', 'C3+Eb3+Ab3', 'B2+D3+G3'].map(c => `${c}:3 ${c}:1`).join(' ') },
+      { inst: 'chug', seq: ['C3+G3', 'C3+G3', 'Ab2+Eb3', 'G2+D3', 'C3+G3', 'F2+C3', 'G2+D3', 'C3+G3', 'Db3+Ab3', 'C3+G3', 'Db3+Ab3', 'C3+G3', 'F#2+C3', 'C3+G3', 'Ab2+Eb3', 'G2+D3'].map(c => `${c}:0.5 ${c}:0.5 -:0.5 ${c}:0.5 ${c}:0.5 -:0.5 ${c}:1`).join(' ') },
+      { inst: 'drum', seq: Array(16).fill('K:0.5 K:0.5 S:0.5 K:0.5 K:0.5 K:0.5 S:0.5 S:0.5').join(' ') },
+      { inst: 'drum', seq: Array(128).fill('H:0.5').join(' ') },
+    ] },
+
     title: { bpm: 100, tracks: [
       { inst: 'tuba', seq: x2('E2:1 B2:1 E2:1 B2:1 E2:1 B2:1 E2:1 B2:1 C2:1 G2:1 C2:1 G2:1 B1:1 F#2:1 B1:1 F#2:1') },
       { inst: 'clar', seq: 'E4:0.5 F#4:0.5 G4:1 B4:1 -:1 A4:0.5 G4:0.5 F#4:1 E4:1 -:1 C5:1 B4:0.5 A4:0.5 G4:1 E4:1 F#4:1 D#4:1 B3:2 E4:0.5 F#4:0.5 G4:1 B4:1 E5:1 D5:0.5 C5:0.5 B4:1 A4:1 G4:1 C5:1 E5:1 D#5:1 B4:1 E5:2 -:2' },
@@ -283,7 +366,7 @@ const Sound = (() => {
       { inst: 'clar', lvl: 1, seq: 'D5:3 D5:3 F#5:3 E5:3 D5:3 D5:3 C#5:3 D5:3 B4:3 B4:3 A4:3 C#5:3 D5:3 B4:3 C#5:3 D5:3' },
       { inst: 'drum', lvl: 2, seq: Array(16).fill('-:0.5 H:0.5 H:0.5 -:0.5 H:0.5 H:0.5').join(' ') },
     ] },
-    lounge: { fill: true, bpm: 112, tracks: [
+    lounge: { fill: true, swing: 0.1, bpm: 112, tracks: [
       { inst: 'epiano', seq: CHORDS('A3+C4+E4+G4 D3+F3+A3+C4 G3+B3+D4+F4 C4+E4+G4+B4 F3+A3+C4+E4 B3+D4+F4+A4 E3+G#3+B3+D4 A3+C4+E4+G4', 'bossa') },
       { inst: 'pizz', seq: 'A2:1.5 E2:0.5 A2:1.5 E2:0.5 D2:1.5 A2:0.5 D2:1.5 A2:0.5 G2:1.5 D2:0.5 G2:1.5 D2:0.5 C2:1.5 G2:0.5 C2:1.5 G2:0.5 F2:1.5 C2:0.5 F2:1.5 C2:0.5 B1:1.5 F2:0.5 B1:1.5 F2:0.5 E2:1.5 B1:0.5 E2:1.5 B1:0.5 A2:1.5 E2:0.5 A2:1.5 E2:0.5' },
       { inst: 'clar', seq: 'E5:1.5 D5:0.5 C5:1 B4:1 A4:2 C5:1 D5:1 F5:1.5 E5:0.5 D5:1 B4:1 E5:3 -:1 A5:1.5 G5:0.5 E5:1 C5:1 D5:1.5 C5:0.5 A4:1 F4:1 G#4:1 B4:1 D5:1 F5:1 E5:2 -:2' },
@@ -455,7 +538,7 @@ const Sound = (() => {
   let partyOn = false;
   // Jede Spielfigur färbt die Leitmelodie: Bernard spielt sie auf dem E-Piano mit, Hoagie eine Oktave tiefer
   // auf der E-Gitarre, Laverne eine Oktave höher auf Glocken – beim Figurenwechsel wechselt die Klangfarbe sofort
-  const LEAD = { title: 1, past: 0, present: 1, future: 2, palace: 1, tavern: 0, lounge: 2, ending: 0, march: 1, lab: 0, samba: 0 };
+  const LEAD = { title: 1, past: 0, present: 1, future: 2, palace: 1, tavern: 0, lounge: 2, ending: 0, march: 1, lab: 0, samba: 0, keller: 0, messe: 0, raumhafen: 0, mars: 0, ankunft: 2, uhrwerk: 0, kammer: 1 };
   const HERO_INST = { bernard: ['epiano', 0, 0.85], hoagie: ['guitar', -12, 0.55], laverne: ['bell', 12, 0.65] };
   let hero = null, heroLayers = [], loopT0 = 0, loopN = 0;
   function scheduleHero(t0, from) {
@@ -466,14 +549,14 @@ const Sound = (() => {
     let out = g;
     if (ac.createStereoPanner) { out = ac.createStereoPanner(); out.pan.value = -(PAN[tr.inst] || 0) || 0.18; out.connect(g); }
     g.connect(musicBus);
-    for (const e of p.ev) { const t = t0 + e.b * spb; if (!from || t >= from) queueNote(t, hi[0], e.n, e.len * spb, out, hi[1], true); }
+    for (const e of p.ev) { const t = t0 + (e.b + schwung(th, e.b)) * spb; if (!from || t >= from) queueNote(t, hi[0], e.n, e.len * spb, out, hi[1], true, anschlag(e.b)); }
     noteQ.sort((a, b) => a.t - b.t); flushNotes();
     heroLayers.push({ g, end: t0 + p.len * spb + 2 });
     heroLayers = heroLayers.filter(h => { if (h.end < ac.currentTime) { try { h.g.disconnect(); } catch (e) { /* ok */ } return false; } return true; });
   }
   function dropHero() {
     for (const h of heroLayers) { h.g.gain.setTargetAtTime(0.0001, ac.currentTime, 0.12); const g = h.g; later(() => { try { g.disconnect(); } catch (e) { /* ok */ } }, 1.2); }
-    heroLayers = []; noteQ = noteQ.filter(e => !e.layer);
+    heroLayers = []; noteQ = noteQ.filter(e => e.layer !== true);
   }
   function setHero(id) {
     id = id || null; if (hero === id) return; hero = id;
@@ -481,20 +564,117 @@ const Sound = (() => {
     dropHero();
     if (cur && hero) scheduleHero(loopT0, ac.currentTime + 0.05);
   }
+  const TAUSCH = { clar: 'epiano', bassoon: 'clar', bell: 'harp', fiddle: 'clar', epiano: 'clar', brass: 'strings', harp: 'pluck', theremin: 'bell', strings: 'bell', guitar: 'epiano', pluck: 'clar' };
+  const schwung = (th, b) => th.swing && Math.abs(b % 1 - 0.5) < 0.01 ? th.swing : 0;
+  const anschlag = (b, trommel, n) => retro ? 1 : (b % 4 === 0 ? 1.08 : b % 1 === 0 ? 0.98 : 0.86) * (trommel && n === 'H' ? 0.8 + Math.random() * 0.3 : 0.94 + Math.random() * 0.12);
+  function spielRaum(name, out) {   // Flächen in den Chorus, Melodien ins Echo
+    if (retro) return;
+    if (chorIn && /^(pad|strings|organ|epiano)$/.test(name)) out.connect(chorIn);
+    if (echoIn && /^(bell|clar|theremin|harp|arp|fiddle|epiano|pluck)$/.test(name)) out.connect(echoIn);
+  }
+  // Akkord des Stücks zu jeder Viertel (aus der Flächen- oder Begleitstimme) und Grundton aus der Bassstimme
+  const NOTEN = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], alsNote = m => NOTEN[m % 12] + (Math.floor(m / 12) - 1);
+  function harmonie(th) {
+    if (th._h) return th._h;
+    let len = 0; const ps = th.tracks.map(tr => { const p = tr._p || (tr._p = parse(tr.seq)); len = Math.max(len, p.len); return [tr.inst, p]; });
+    const akk = ps.filter(([, p]) => p.ev.some(e => e.n.includes('+'))), bass = ps.find(([i, p]) => /tuba|pizz|synbass|slap|nesbass/.test(i) && !p.ev[0].n.includes('+')), out = [];
+    let a = null, g = null;
+    for (let b = 0; b < len; b++) {
+      for (const [, p] of akk) { const e = p.ev.find(e => e.n.includes('+') && e.b < b + 1 && e.b + e.len > b); if (e) { a = e.n.split('+').map(midi); break; } }
+      if (bass) { const e = bass[1].ev.find(e => e.b >= b && e.b < b + 1); if (e) g = midi(e.n); }
+      out.push({ a, g: g != null ? g : a && a[0] });
+    }
+    return (th._h = { len, out });
+  }
+  function zweiteStimme(th, p, t0, spb, ziel) {   // begleitet die Melodie mit dem nächsten Akkordton darunter
+    const h = harmonie(th), g = ac.createGain(), pn = ac.createStereoPanner ? ac.createStereoPanner() : null; g.gain.value = 0.55; if (pn) { pn.pan.value = 0.4; g.connect(pn); pn.connect(ziel); } else g.connect(ziel);
+    for (const e of p.ev) {
+      if (e.len < 0.5 || e.n.includes('+')) continue; const c = h.out[Math.floor(e.b) % h.len]; if (!c || !c.a) continue;
+      const m = midi(e.n); let best = null; for (const x of c.a) for (let y = x % 12; y < 100; y += 12) if (m - y >= 3 && m - y <= 9 && (best == null || y > best)) best = y;
+      if (best != null) queueNote(t0 + (e.b + schwung(th, e.b)) * spb + 0.01, 'strings', alsNote(best), e.len * spb, g, 0, false, 0.9);
+    }
+  }
+  // Cartoon-Ebene für jedes Stück: die Uhr tickt (es geht ja um Zeitreisen), das Fagott schleicht Grundton und Quinte,
+  // Pizzicato antwortet in den Pausen der Melodie, und alle vier Takte kommt ein Gag: Xylofonlauf, Wah-Trompete,
+  // Lotusflöte oder Theremin-Schlenker. Alles aus Akkord, Tonart und Takt des laufenden Stücks abgeleitet
+  const OHNE_CARTOON = /^(vania|kampf_|rock|ending)/, LEISER = { spuk: 0.75, kammer: 0.7, future: 0.8, palace: 0.8, samba: 0.6, lilaBoss: 0.7 };
+  function cartoonLage(th, name, t0, spb, len, ziel, runde) {
+    if (retro || lite || OHNE_CARTOON.test(name) || len < 8) return;
+    const h = harmonie(th), takt = TAKT[name] || 4, g = ac.createGain(); g.gain.value = 1.3 * (LEISER[name] || 1); g.connect(ziel);
+    const seite = (v, w) => { if (!ac.createStereoPanner) return g; const n = ac.createStereoPanner(), a = ac.createGain(); n.pan.value = v; a.gain.value = w; n.connect(a); a.connect(g); return n; };
+    const uhrL = seite(-0.5, 0.42), uhrR = seite(0.5, 0.42), tief = seite(0.12, 1), xyl = seite(-0.4, 0.8), blech = seite(0.45, 0.9); if (echoIn) xyl.connect(echoIn);
+    const q = (b, i, n, d, out, v = 1) => queueNote(t0 + (b + schwung(th, b)) * spb, i, n, d * spb, out, 0, false, v), lead = LEAD[name] != null && th.tracks[LEAD[name]], mel = lead ? (lead._p || (lead._p = parse(lead.seq))) : null, gross = takt * 4;
+    for (let b = 0; b < len; b++) {
+      const c = h.out[b % h.len], z = b % takt; if (!c) continue;
+      if (runde % 4 !== 2 || b < len / 2) q(b, 'drum', b % 2 ? 'Wb' : 'Wt', 0.1, b % 2 ? uhrR : uhrL, z === 0 ? 1.1 : 0.8);
+      const gag = b >= Math.floor(b / gross) * gross + gross - takt && b % gross >= gross - takt;   // letzter Takt jeder Viergruppe
+      if (c.g != null && !gag && (takt === 3 ? z === 0 : z % 2 === 0)) { let m = c.g; while (m > 50) m -= 12; while (m < 38) m += 12; q(b, 'fagott', alsNote(z && takt === 4 ? (m + 7 > 50 ? m - 5 : m + 7) : m), 0.6, tief, 0.95); if (runde % 2 && z === 2) q(b + 0.5, 'fagott', alsNote(m - 1), 0.4, tief, 0.7); }
+      if (c.a && !gag && (takt === 3 ? z > 0 : z % 2 === 1)) q(b, 'pizz', c.a.map(m => { while (m < 60) m += 12; return alsNote(m); }).slice(0, 3).join('+'), 0.3, xyl, 0.4);
+      if (mel && c.a && !gag && z !== 0 && !mel.ev.some(e => e.b < b + 0.95 && e.b + e.len > b + 0.05)) {   // Pause in der Melodie: freche Antwort
+        const a = c.a.map(m => { while (m < 72) m += 12; while (m > 83) m -= 12; return m; }).sort((x, y) => x - y); q(b, 'xylo', alsNote(a[a.length - 1] - 1), 0.12, xyl, 0.55); q(b + 0.14, 'xylo', alsNote(a[a.length - 1]), 0.3, xyl, 0.8); q(b + 0.5, 'xylo', alsNote(a[0]), 0.3, xyl, 0.7);
+      }
+      if (gag && b % gross === gross - takt) {
+        const art = (Math.floor(b / gross) + runde) % 4, nx = h.out[(b + takt) % h.len] || c; let zi = nx.g != null ? nx.g : c.g != null ? c.g : 60; while (zi < 72) zi += 12; while (zi > 83) zi -= 12;
+        if (art === 0) for (let i = 0; i < takt * 4 - 2; i++) { const m = zi - (takt * 4 - 2) + i; q(b + i * 0.25, 'xylo', alsNote(m), 0.2, xyl, 0.5 + i * 0.035); }   // chromatisch hinauf zum nächsten Akkord
+        else if (art === 1) [[0, 3], [1, 2], [2, 1]].slice(0, takt).forEach(([o, d]) => q(b + o, 'wah', alsNote(zi - 12 + d), o === 2 ? 1.1 : 0.8, blech, 0.9));   // Wah – wah – waaah
+        else if (art === 2) { q(b, 'floete', alsNote(zi - 12), 1.1, blech, 0.8); q(b + 1.5, 'drum', 'Wt', 0.1, uhrL, 1.6); q(b + 1.75, 'drum', 'Wb', 0.1, uhrR, 1.6); q(b + 2, 'xylo', alsNote(zi), 0.4, xyl, 1); }
+        else { q(b, 'theremin', alsNote(zi - 5), 1, blech, 0.7); q(b + 1, 'theremin', alsNote(zi - 1), 0.9, blech, 0.7); q(b + 2, 'theremin', alsNote(zi), 1, blech, 0.8); }
+      }
+    }
+  }
+  // Kampf-Ebene: treibendes Schlagzeug, Achtelbass und Bläserstöße in Tonart und Takt des laufenden Stücks –
+  // so kippt jede Raummusik nahtlos ins Gefecht und wieder zurück
+  const TAKT = { past: 3, lab: 3, spuk: 3, tavern: 3 }, OHNE_KAMPF = /^(vania|kampf_|rock|lilaBoss|title|ending|ankunft)/;
+  let kampf = false, kampfLagen = [];
+  function kampfLage(t0, from) {
+    const th = THEMES[cur]; if (!th || OHNE_KAMPF.test(cur) || !ac) return;
+    const h = harmonie(th), spb = 60 / th.bpm, takt = TAKT[cur] || 4, g = ac.createGain(), schnell = th.bpm >= 125 ? 1 : 0.5;
+    if (from) { g.gain.setValueAtTime(0.0001, from); g.gain.exponentialRampToValueAtTime(1, from + 0.35); } else g.gain.value = 1;
+    g.connect(musicBus);
+    const q = (b, i, n, d, v) => { const t = t0 + (b + schwung(th, b)) * spb; if (!from || t >= from) queueNote(t, i, n, d * spb, g, 0, 'k', v); };
+    for (let b = 0; b < h.len; b++) {
+      const c = h.out[b], z = b % takt; if (!c) continue;
+      q(b, 'drum', takt === 3 ? (z === 0 ? 'K' : 'S') : z % 2 ? 'S' : 'K', 0.2, takt === 3 && z === 1 ? 0.55 : 1); if (z === takt - 1) { q(b + 0.5, 'drum', 'U', 0.2, 0.9); q(b + 0.75, 'drum', 'M', 0.2, 0.9); } else if (z === 0) q(b + 0.5, 'drum', 'K', 0.2, 0.7);
+      for (let k = 0; k < 1; k += schnell * 0.5) q(b + k, 'drum', 'H', 0.1, k ? 0.8 : 1.1);
+      if (c.g != null) { let m = c.g; while (m > 43) m -= 12; while (m < 31) m += 12; for (let k = 0; k < 1; k += 0.5) q(b + k, 'synbass', alsNote(k && z % 2 ? m + 12 : m), 0.45, 0.9); }
+      if (c.a && z === 0) { const st = c.a.map(m => alsNote(m < 55 ? m + 12 : m)).join('+'); q(b, 'brass', st, 0.4, 0.9); q(b + 1.5, 'brass', st, 0.3, 0.75); }
+    }
+    noteQ.sort((a, b) => a.t - b.t); flushNotes();
+    kampfLagen.push(g);
+  }
+  function setKampf(on) {
+    on = !!on; if (kampf === on) return; kampf = on; if (!ac) return;
+    if (on) { if (cur) kampfLage(loopT0, ac.currentTime + 0.03); return; }
+    noteQ = noteQ.filter(e => e.layer !== 'k');
+    for (const g of kampfLagen) { g.gain.cancelScheduledValues(ac.currentTime); g.gain.setTargetAtTime(0.0001, ac.currentTime, 0.35); later(() => { try { g.disconnect(); } catch (e) { /* ok */ } }, 2.5); }
+    kampfLagen = [];
+  }
+  // gemessene Lautheit ausgeglichen: kein Raum brüllt, keiner flüstert
+  const PEGEL = {title: 0.95, lounge: 1.17, lab: 1.27, keller: 1.61, messe: 1.27, raumhafen: 1.19, mars: 0.58, lilaBoss: 0.99, past: 1.45, tavern: 1.13, future: 0.72, palace: 0.59, march: 1.05, uhrwerk: 1.08, spuk: 1.17, kammer: 0.8, samba: 1.08, present: 1.0, ending: 1.17, ankunft: 1.11};
   function scheduleLoop(t0) {
     const th = THEMES[cur]; if (!th) return;
     const spb = 60 / th.bpm;
     const lg = ac.createGain(); lg.connect(musicBus);
     if (fadeNext) { lg.gain.setValueAtTime(0.06, t0); lg.gain.exponentialRampToValueAtTime(1, t0 + 0.3); fadeNext = false; } else lg.gain.value = 1;
-    let maxLen = 0;
+    const pegel = ac.createGain(); pegel.gain.value = retro ? 1 : PEGEL[cur] || 1; lg.disconnect(); lg.connect(pegel); pegel.connect(musicBus);
+    let maxLen = 0; const teil = LEAD[cur] == null || retro ? 0 : loopN % 4;   // Arrangement: Thema – mit zweiter Stimme – ruhig, ohne Schlagzeug – volle Besetzung
     for (const tr of th.tracks) {
       const p = tr._p || (tr._p = parse(tr.seq));
       maxLen = Math.max(maxLen, p.len);
       if (tr.lvl && (intensity < (tr.lvl === 1 ? 0.25 : 0.6) || (lite && tr.lvl === 2))) continue;
       let out = lg; const pv = tr.pan != null ? tr.pan : PAN[tr.inst];
       if (pv && ac.createStereoPanner) { out = ac.createStereoPanner(); out.pan.value = pv; out.connect(lg); }
-      for (const e of p.ev) queueNote(t0 + e.b * spb, tr.inst, e.n, e.len * spb, out);
+      spielRaum(tr.inst, out);
+      const lead = LEAD[cur] != null && th.tracks[LEAD[cur]] === tr, trommel = tr.inst === 'drum', pause = teil === 2 && trommel && !th.dauer;
+      const klang = teil === 2 && lead && TAUSCH[tr.inst] ? TAUSCH[tr.inst] : tr.inst;   // im ruhigen Teil übernimmt ein anderes Instrument die Melodie
+      for (const e of p.ev) {
+        if (pause && e.b < p.len / 2) continue;
+        queueNote(t0 + (e.b + schwung(th, e.b)) * spb + (retro ? 0 : (Math.random() - 0.5) * (trommel ? 0.004 : 0.012)), klang, e.n, e.len * spb, out, 0, false, anschlag(e.b, trommel, e.n));
+      }
+      if (lead && (teil === 1 || teil === 3) && !lite) zweiteStimme(th, p, t0, spb, lg);
     }
+    if (echoL && !retro) { const d = Math.min(1.4, spb * 0.75); echoL.delayTime.setTargetAtTime(d, ac.currentTime, 0.05); echoR.delayTime.setTargetAtTime(d, ac.currentTime, 0.05); }
+    if (teil === 3 && !lite && !th.dauer && !th.tracks.some(x => x.inst === 'drum' && /Sh/.test(x.seq))) for (let b = 0; b < maxLen; b += 0.5) queueNote(t0 + (b + schwung(th, b)) * spb, 'drum', 'Sh', 0.1, lg, 0, false, b % 1 ? 0.9 : 0.5);
     // Schlagzeug-Fill im letzten Schlag und ein Becken, wenn der Loop von vorn beginnt – die Stücke wirken weniger wie eine Schleife
     if (th.fill && maxLen >= 8) {
       const fg = ac.createGain(); fg.gain.value = 0.7; fg.connect(lg);
@@ -502,6 +682,7 @@ const Sound = (() => {
       const e = t0 + (maxLen - 1) * spb;
       [['S', 0], ['S', 0.25], ['U', 0.5], ['M', 0.75]].forEach(([n, b]) => queueNote(e + b * spb, 'drum', n, 0.2, fg));
     }
+    if (!th.dauer) cartoonLage(th, cur, t0, spb, maxLen, lg, loopN);
     loopN++;
     if (partyOn && cur !== 'rock' && maxLen > 0) {   // Party-Modus: Disco-Beat über dem laufenden Stück
       const pg = ac.createGain(); pg.gain.value = 0.55; pg.connect(lg);
@@ -514,6 +695,7 @@ const Sound = (() => {
     loopEnd = t0 + maxLen * spb; loopT0 = t0;
     noteQ.sort((a, b) => a.t - b.t);
     if (hero) scheduleHero(t0, 0);
+    if (kampf) { kampfLagen = kampfLagen.slice(-1); kampfLage(t0, 0); }
     flushNotes(2.5);   // beim Start gleich etwas mehr vorbereiten, falls der neue Raum kurz den Hauptthread belegt
     loops.push({ g: lg, end: loopEnd + 1.5 });
     loops = loops.filter(l => { if (l.end < ac.currentTime) { try { l.g.disconnect(); } catch (e) { /* schon getrennt */ } return false; } return true; });
@@ -599,6 +781,8 @@ const Sound = (() => {
     // alter Loop blendet kurz aus; der neue startet fast sofort darüber
     if (ac) for (const l of loops) { l.g.gain.setTargetAtTime(0, ac.currentTime, 0.22); const g = l.g; later(() => { try { g.disconnect(); } catch (e) { /* ok */ } }, 1.0); }
     loops = []; cur = null; noteQ = [];
+    if (ac) for (const g of kampfLagen) { g.gain.setTargetAtTime(0.0001, ac.currentTime, 0.1); later(() => { try { g.disconnect(); } catch (e) { /* ok */ } }, 1); }
+    kampfLagen = [];
     if (ac) dropHero();
   }
   function play(name) {
@@ -624,7 +808,29 @@ const Sound = (() => {
 
   // ---------- Effekte ----------
   const SFX = {
-    click: t => osc('square', 880, t, 0.04, 0.04, sfxBus, { decay: true }),
+    // Action (js/kampf3d.js): jeder Schlag aus Anriss, Körper und Ausklang geschichtet
+    toastwurf: t => { nz(t, 0.16, 0.13, sfxBus, { type: 'bandpass', f: 700, f2: 2600, q: 1.6, attack: 0.02 }); osc('triangle', 420, t, 0.12, 0.05, sfxBus, { f2: 780, decay: true }); nz(t + 0.09, 0.12, 0.04, sfxBus, { type: 'bandpass', f: 1500, f2: 800, q: 3 }); },
+    knusper: t => { nz(t, 0.02, 0.3, sfxBus, { type: 'highpass', f: 2600, attack: 0.001 }); osc('sine', 190, t, 0.13, 0.2, sfxBus, { f2: 70, decay: true, attack: 0.002 }); for (let i = 0; i < 7; i++) nz(t + 0.015 + Math.random() * 0.11, 0.016, 0.12, sfxBus, { type: 'bandpass', f: 2200 + Math.random() * 3200, q: 2.5, attack: 0.001 }); },
+    rempel: t => { osc('sine', 130, t, 0.22, 0.28, sfxBus, { f2: 42, decay: true, attack: 0.002 }); nz(t, 0.07, 0.22, sfxBus, { type: 'lowpass', f: 1100 }); osc('square', 260, t + 0.02, 0.16, 0.03, sfxBus, { f2: 520, lp: 1500 }); },
+    boing: t => { osc('sine', 210, t, 0.42, 0.14, sfxBus, { f2: 620, decay: true, vib: 42, attack: 0.004 }); osc('triangle', 420, t, 0.3, 0.05, sfxBus, { f2: 1180, decay: true }); nz(t, 0.03, 0.12, sfxBus, { type: 'lowpass', f: 800 }); },
+    flitz: t => { nz(t, 0.26, 0.17, sfxBus, { type: 'bandpass', f: 500, f2: 3400, q: 1.2, attack: 0.03 }); nz(t + 0.12, 0.2, 0.08, sfxBus, { type: 'bandpass', f: 2800, f2: 700, q: 1.4 }); osc('sawtooth', 110, t, 0.22, 0.03, sfxBus, { f2: 300, lp: 900 }); },
+    schirm: t => { nz(t, 0.09, 0.18, sfxBus, { type: 'lowpass', f: 900, attack: 0.01 }); nz(t + 0.05, 0.4, 0.06, sfxBus, { type: 'bandpass', f: 500, f2: 900, q: 0.8, attack: 0.08 }); osc('sine', 330, t + 0.02, 0.22, 0.05, sfxBus, { f2: 495, decay: true }); },
+    fiesHuh: t => { vowel(t, 0.16, 420, 700, [[420, 1100], [700, 1500]], 0.16); osc('square', 1180, t + 0.13, 0.12, 0.03, sfxBus, { f2: 1560, lp: 3000, decay: true }); },
+    fiesAus: t => { vowel(t, 0.4, 260, 560, [[360, 900], [780, 1500]], 0.15); nz(t, 0.4, 0.03, sfxBus, { type: 'bandpass', f: 600, f2: 2400, q: 3, attack: 0.3 }); },
+    fiesBiss: t => { nz(t, 0.035, 0.26, sfxBus, { type: 'bandpass', f: 1700, q: 1.5, attack: 0.001 }); osc('sine', 240, t, 0.1, 0.14, sfxBus, { f2: 90, decay: true }); vowel(t + 0.02, 0.14, 330, 210, [[700, 1300], [400, 900]], 0.12); },
+    fiesNett: t => { osc('sine', 300, t, 0.2, 0.1, sfxBus, { f2: 900, decay: true }); ['G5', 'C6', 'E6', 'G6'].forEach((n, i) => { osc('triangle', freq(n), t + 0.12 + i * 0.07, 0.35, 0.07, sfxBus, { decay: true }); osc('sine', freq(n) * 2, t + 0.12 + i * 0.07, 0.25, 0.02, sfxBus, { decay: true }); }); for (let i = 0; i < 4; i++) vowel(t + 0.45 + i * 0.1, 0.08, 620 + (i % 2) * 60, 560, [[340, 2300], [320, 2200]], 0.07); },
+    spuck: t => { nz(t, 0.09, 0.2, sfxBus, { type: 'bandpass', f: 900, f2: 2200, q: 2, attack: 0.006 }); osc('sine', 520, t, 0.16, 0.1, sfxBus, { f2: 190, decay: true }); },
+    platsch: t => { nz(t, 0.18, 0.2, sfxBus, { type: 'lowpass', f: 1500, f2: 300 }); for (let i = 0; i < 4; i++) osc('sine', 300 + Math.random() * 300, t + 0.03 + i * 0.045, 0.06, 0.06, sfxBus, { f2: 700 + Math.random() * 400, decay: true }); },
+    retour: t => { osc('triangle', 660, t, 0.2, 0.12, sfxBus, { f2: 1320, decay: true, attack: 0.002 }); osc('sine', 1980, t, 0.3, 0.06, sfxBus, { decay: true }); nz(t, 0.05, 0.2, sfxBus, { type: 'highpass', f: 2200 }); },
+    stampf: t => { osc('sine', 95, t, 0.6, 0.42, sfxBus, { f2: 30, decay: true, attack: 0.003 }); nz(t, 0.14, 0.32, sfxBus, { type: 'lowpass', f: 700 }); nz(t + 0.05, 0.9, 0.1, sfxBus, { type: 'lowpass', f: 260, f2: 90 }); for (let i = 0; i < 6; i++) nz(t + 0.12 + Math.random() * 0.5, 0.03, 0.06, sfxBus, { type: 'bandpass', f: 1200 + Math.random() * 1500, q: 2 }); },
+    aua: t => { osc('sine', 170, t, 0.2, 0.26, sfxBus, { f2: 55, decay: true, attack: 0.002 }); nz(t, 0.06, 0.2, sfxBus, { type: 'bandpass', f: 1200, q: 1 }); osc('sawtooth', 392, t + 0.03, 0.28, 0.045, sfxBus, { f2: 196, lp: 1600, decay: true }); osc('sawtooth', 415, t + 0.03, 0.28, 0.035, sfxBus, { f2: 208, lp: 1600, decay: true }); },
+    umkippen: t => { [392, 370, 349, 262].forEach((f, i) => osc('sawtooth', f, t + i * 0.2, i === 3 ? 0.9 : 0.18, 0.06, sfxBus, { lp: 1100, vib: i === 3 ? 9 : 0, f2: i === 3 ? 240 : null })); osc('sine', 90, t + 0.75, 0.4, 0.25, sfxBus, { f2: 38, decay: true }); },   // Wah-wah-waaah
+    befreit: t => { ['C5', 'E5', 'G5', 'C6', 'E6'].forEach((n, i) => { osc('sawtooth', freq(n), t + i * 0.085, i === 4 ? 0.7 : 0.14, 0.04, sfxBus, { lp: 700, lp2: 3200, lpT: 0.07 }); osc('triangle', freq(n), t + i * 0.085, 0.5, 0.05, sfxBus, { decay: true }); }); ['C4', 'G4', 'E5'].forEach(n => osc('sawtooth', freq(n), t + 0.34, 0.9, 0.028, sfxBus, { lp: 1800, release: 0.4 })); nz(t + 0.34, 1.1, 0.06, sfxBus, { type: 'highpass', f: 6000 }); },
+    ...Object.fromEntries([0, 1, 2, 3, 4, 5].map(i => ['kombo' + i, t => { const f = 523 * Math.pow(2, [0, 2, 4, 7, 9, 12][i] / 12); osc('triangle', f, t, 0.16, 0.08, sfxBus, { decay: true, attack: 0.002 }); osc('sine', f * 3, t, 0.08, 0.02, sfxBus, { decay: true }); }])),
+    rausch: t => { osc('sawtooth', 131, t, 0.6, 0.06, sfxBus, { f2: 523, lp: 2600, vib: 8 }); ['C5', 'G5', 'C6', 'E6', 'G6'].forEach((n, i) => osc('square', freq(n), t + 0.25 + i * 0.05, 0.22, 0.035, sfxBus, { lp: 3600, decay: true })); nz(t + 0.2, 0.7, 0.08, sfxBus, { type: 'highpass', f: 5000, attack: 0.2 }); },
+    bruell: t => { vowel(t, 1.1, 150, 82, [[420, 900], [860, 1250]], 0.3); osc('sawtooth', 75, t, 1.1, 0.12, sfxBus, { f2: 48, lp: 420, vib: 14, attack: 0.06 }); nz(t, 1.0, 0.09, sfxBus, { type: 'bandpass', f: 700, f2: 350, q: 1, attack: 0.1 }); },
+    bossSieg: t => { ['C5', 'C5', 'C5', 'Eb5', 'F5', 'G5', 'F5', 'G5', 'C6'].forEach((n, i) => { const at = t + [0, 0.12, 0.24, 0.36, 0.54, 0.72, 0.9, 1.02, 1.2][i]; osc('sawtooth', freq(n), at, i === 8 ? 1.3 : 0.13, 0.06, sfxBus, { lp: 800, lp2: 3400, lpT: 0.06 }); osc('triangle', freq(n) / 2, at, i === 8 ? 1.3 : 0.13, 0.06, sfxBus); }); ['C4', 'E4', 'G4'].forEach(n => osc('sawtooth', freq(n), t + 1.2, 1.4, 0.03, sfxBus, { lp: 1600, release: 0.5 })); nz(t + 1.2, 1.6, 0.09, sfxBus, { type: 'highpass', f: 5200 }); },
+    click: t => { osc('sine', 1250, t, 0.05, 0.07, sfxBus, { f2: 820, decay: true, attack: 0.002 }); nz(t, 0.012, 0.05, sfxBus, { type: 'highpass', f: 3500 }); },
     tick: t => osc('triangle', 1400, t, 0.03, 0.04, sfxBus, { decay: true }),
     pick: t => { osc('square', 660, t, 0.07, 0.07, sfxBus, { decay: true }); osc('square', 990, t + 0.07, 0.12, 0.07, sfxBus, { decay: true }); },
     flush: t => {
@@ -683,7 +889,8 @@ const Sound = (() => {
     vsieg: t => { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => osc('square', f, t + i * 0.12, 0.14, 0.04, sfxBus)); osc('triangle', 262, t, 0.9, 0.12, sfxBus); },
     hopp2: t => { osc('sine', 392, t, 0.18, 0.05, sfxBus, { f2: 1175, attack: 0.01 }); nz(t, 0.06, 0.03, sfxBus, { type: 'highpass', f: 2200 }); },
     hopp3: t => { osc('sine', 440, t, 0.3, 0.055, sfxBus, { f2: 1568, attack: 0.01 }); osc('triangle', 1760, t + 0.18, 0.2, 0.025, sfxBus, { f2: 2637, decay: true }); nz(t, 0.25, 0.03, sfxBus, { type: 'bandpass', f: 1800, f2: 4000, q: 2 }); },   // Salto: mit Wusch
-    plumps: t => { osc('sine', 150, t, 0.14, 0.09, sfxBus, { f2: 60, decay: true }); nz(t, 0.08, 0.05, sfxBus, { type: 'lowpass', f: 700 }); },
+    plumps: t => { osc('sine', 165, t, 0.16, 0.13, sfxBus, { f2: 52, decay: true, attack: 0.003 }); nz(t, 0.05, 0.07, sfxBus, { type: 'lowpass', f: 900 }); nz(t + 0.03, 0.16, 0.025, sfxBus, { type: 'bandpass', f: 1800, f2: 700, q: 0.7 }); },   // Aufprall, dann Staub
+
     // ein goldener Toast in der Nähe: zwei feine Glitzertöne
     funkeln: t => { const f = 2600 + Math.random() * 900; osc('triangle', f, t, 0.09, 0.012, sfxBus, { decay: true }); osc('sine', f * 1.5, t + 0.06, 0.12, 0.008, sfxBus, { decay: true }); },
     // Goldener Toast eingesammelt: eigene kleine Fanfare (Arpeggio nach oben), Funkeln, ein satter Bauch-Ton
@@ -811,6 +1018,33 @@ const Sound = (() => {
     fart: t => { osc('sawtooth', 92, t, 0.85, 0.11, sfxBus, { f2: 58, lp: 520, q: 7, vib: 34, attack: 0.02 }); nz(t, 0.8, 0.06, sfxBus, { type: 'lowpass', f: 400 }); },
   };
   // gesungener Vokal: Sägezahn durch zwei wandernde Formant-Filter (Gähnen)
+  // ---------- Zeichentrick-Fassungen der Alltagsgeräusche: Lotusflöte, Holzblock, Sprungfeder, Wah-Trompete ----------
+  const pfeif = (t, a, b, d, v = 0.075) => { osc('sine', a, t, d, v, sfxBus, { f2: b, attack: 0.012, release: 0.04, vib: 9 }); osc('triangle', a * 2, t, d, v * 0.16, sfxBus, { f2: b * 2, attack: 0.012 }); nz(t, d, 0.012, sfxBus, { type: 'bandpass', f: a * 2, f2: b * 2, q: 4, attack: 0.02 }); };
+  const holz = (t, f = 1200, v = 0.16) => { osc('sine', f, t, 0.06, v, sfxBus, { f2: f * 0.86, decay: true, attack: 0.001 }); osc('sine', f * 2.7, t, 0.022, v * 0.35, sfxBus, { decay: true, attack: 0.001 }); nz(t, 0.012, v * 0.6, sfxBus, { type: 'bandpass', f: f * 1.3, q: 2 }); };
+  const feder = (t, f = 160, d = 0.55, v = 0.13) => { for (let i = 0; i < 5; i++) osc('triangle', f * (1 + i * 0.16), t + i * d * 0.15, d * 0.3, v * (1 - i * 0.16), sfxBus, { f2: f * (2.1 + i * 0.12), decay: true, attack: 0.003, vib: 26 }); };
+  const xyl = (t, n, v = 0.1) => { const f = freq(n); osc('sine', f, t, 0.3, v, sfxBus, { decay: true, attack: 0.001 }); osc('sine', f * 3.93, t, 0.07, v * 0.4, sfxBus, { decay: true, attack: 0.001 }); nz(t, 0.01, v * 0.5, sfxBus, { type: 'bandpass', f: 2600, q: 2 }); };
+  const wah = (t, f, d, v = 0.085, f2) => { osc('sawtooth', f, t, d, v, sfxBus, { f2, lp: 420, lp2: 2200, lpT: d * 0.45, q: 6, attack: 0.02, release: 0.06, vib: d > 0.4 ? 7 : 0 }); };
+  Object.assign(SFX, {
+    click: t => { holz(t, 1320, 0.12); osc('sine', 520, t + 0.012, 0.07, 0.07, sfxBus, { f2: 1080, decay: true }); },
+    tick: t => holz(t, 1700, 0.06), click2: t => holz(t, 1150, 0.12), hover: t => holz(t, 2100, 0.022),
+    pick: t => { osc('sine', 380, t, 0.09, 0.13, sfxBus, { f2: 1150, decay: true, attack: 0.002 }); xyl(t + 0.08, 'E5'); xyl(t + 0.16, 'B5', 0.12); },
+    menu: t => { pfeif(t, 520, 1180, 0.2, 0.05); holz(t + 0.2, 1300, 0.12); }, open: t => { pfeif(t, 440, 990, 0.2, 0.055); holz(t + 0.2, 900, 0.14); },
+    shelf: t => { ['G4', 'A4', 'B4', 'D5', 'E5'].forEach((n, i) => xyl(t + i * 0.028, n, 0.045)); nz(t, 0.16, 0.03, sfxBus, { type: 'bandpass', f: 900, f2: 2600, q: 1.5, attack: 0.05 }); },
+    hopp: t => { pfeif(t, 420, 980, 0.2, 0.06); osc('triangle', 170, t, 0.1, 0.08, sfxBus, { f2: 340, decay: true }); },
+    hopp2: t => { pfeif(t, 620, 1480, 0.22, 0.06); feder(t, 210, 0.3, 0.05); },
+    hopp3: t => { pfeif(t, 560, 1900, 0.3, 0.06); ['C6', 'E6', 'G6'].forEach((n, i) => xyl(t + 0.14 + i * 0.05, n, 0.06)); },
+    plumps: t => { osc('sine', 150, t, 0.2, 0.2, sfxBus, { f2: 58, decay: true, attack: 0.002 }); holz(t, 520, 0.08); nz(t, 0.05, 0.07, sfxBus, { type: 'lowpass', f: 900 }); },
+    boing: t => { feder(t, 170, 0.6, 0.17); osc('sine', 210, t, 0.4, 0.1, sfxBus, { f2: 640, decay: true, vib: 40, attack: 0.004 }); nz(t, 0.03, 0.12, sfxBus, { type: 'lowpass', f: 800 }); },
+    bad: t => { wah(t, 233, 0.2); wah(t + 0.23, 220, 0.2); wah(t + 0.46, 208, 0.62, 0.1, 190); },
+    miss: t => { wah(t, 220, 0.18, 0.07); wah(t + 0.2, 175, 0.4, 0.08, 165); },
+    whoosh: t => { nz(t, 0.9, 0.1, sfxBus, { type: 'bandpass', f: 400, f2: 2600, q: 2.5, attack: 0.3 }); pfeif(t + 0.05, 320, 1250, 0.7, 0.035); },
+    flitz: t => { nz(t, 0.24, 0.15, sfxBus, { type: 'bandpass', f: 500, f2: 3400, q: 1.2, attack: 0.03 }); for (let i = 0; i < 6; i++) holz(t + i * 0.024, 700 + i * 130, 0.05); pfeif(t + 0.12, 700, 1700, 0.16, 0.03); },   // Anlauf auf der Stelle, dann weg
+    toastwurf: t => { nz(t, 0.14, 0.12, sfxBus, { type: 'bandpass', f: 700, f2: 2600, q: 1.6, attack: 0.02 }); pfeif(t, 620, 1500, 0.15, 0.045); },
+    aua: t => { holz(t, 640, 0.2); osc('sine', 170, t, 0.2, 0.22, sfxBus, { f2: 55, decay: true, attack: 0.002 }); feder(t + 0.05, 240, 0.45, 0.08); },
+    umkippen: t => { pfeif(t, 1500, 240, 0.85, 0.08); osc('sine', 95, t + 0.88, 0.45, 0.32, sfxBus, { f2: 36, decay: true, attack: 0.002 }); nz(t + 0.88, 0.4, 0.13, sfxBus, { type: 'highpass', f: 2500 }); holz(t + 0.88, 480, 0.16); wah(t + 1.15, 156, 0.5, 0.08, 140); for (let i = 0; i < 3; i++) xyl(t + 1.3 + i * 0.13, ['E6', 'C6', 'E6'][i], 0.05); },   // Sturz, Rumms, Sternchen
+    schirm: t => { osc('sine', 260, t, 0.12, 0.16, sfxBus, { f2: 760, decay: true, attack: 0.002 }); nz(t, 0.09, 0.16, sfxBus, { type: 'lowpass', f: 900, attack: 0.01 }); pfeif(t + 0.08, 880, 620, 0.4, 0.03); },
+    rempel: t => { holz(t, 420, 0.22); osc('sine', 130, t, 0.22, 0.28, sfxBus, { f2: 42, decay: true, attack: 0.002 }); feder(t + 0.03, 190, 0.32, 0.07); },
+  });
   function vowel(t, dur, fa, fb, fmts, vol) {
     const src = ac.createOscillator(), g = ac.createGain(), vb = ac.createOscillator(), vg = ac.createGain();
     src.type = 'sawtooth'; src.frequency.setValueAtTime(fa, t); src.frequency.exponentialRampToValueAtTime(fb, t + dur);
@@ -846,10 +1080,13 @@ const Sound = (() => {
     if (pan != null && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(p); p.connect(sfxBus); } else g.connect(sfxBus);
     s.start(ac.currentTime + 0.01);
   }
+  const LAUT = { toastwurf: 1.9, knusper: 0.8, flitz: 1.7, schirm: 1.6, fiesAus: 2, fiesHuh: 1.2, spuck: 1.3, platsch: 1.5, kombo0: 1.4, kombo1: 1.4, kombo2: 1.4, kombo3: 1.4, kombo4: 1.4, kombo5: 1.4, hopp: 1.2, thunder: 0.7, stampf: 0.8, bruell: 0.8 };
+  // Melodische Effekte bleiben gestimmt, alles andere klingt jedes Mal ein bisschen anders
+  const TONAL = /^(fanfare|solve|kruemel|goldtoast|achieve|hearts|bake|chapter|crystal|sign|party|ton|dn|lala|hummel|draft|rainbow|grail|riff|airguitar|vsieg|vtot|befreit|fiesNett|kombo|rausch|bossSieg|coin|pick|shelf|bad|miss)/;
   function sfx(name, pan) {
     if (ac) {
       if (!retro && samples[name] instanceof AudioBuffer) playSample(name, pan);
-      else { const f = SFX[name]; if (f) panned(pan, () => f(ac.currentTime + 0.01)); }
+      else { const f = SFX[name]; if (f) { jit = TONAL.test(name) || retro ? 1 : 0.94 + Math.random() * 0.12; vel = LAUT[name] || 1; try { panned(pan, () => f(ac.currentTime + 0.01)); } finally { jit = vel = 1; } } }
     }
     listeners.forEach(fn => fn(name));
   }
@@ -882,8 +1119,10 @@ const Sound = (() => {
   // Schritte je nach Untergrund
   const STEP = { wood: { f: 900, q: 1.2, v: 0.1 }, tile: { f: 2400, q: 2, v: 0.07 }, grass: { f: 3800, q: 0.7, v: 0.045, type: 'highpass' }, marble: { f: 3000, q: 3, v: 0.06 }, carpet: { f: 380, q: 0.8, v: 0.06 } };
   // Schritt je nach Boden, Gewicht und Gangart: thud = schwere Stiefel, click = Absätze, scuff = Schlurfen, squish = Tentakel
+  let tapp = 0;
   function step(kind, pan, weight = 1, wet, style) {
     if (!ac) return;
+    if (!retro && !lite) { tapp++; const h = cur && THEMES[cur] ? harmonie(THEMES[cur]) : null, c = h && h.out[Math.floor((ac.currentTime - loopT0) / (60 / THEMES[cur].bpm)) % h.len]; let m = c && c.g != null ? c.g : 48; while (m > 59) m -= 12; while (m < 48) m += 12; panned(pan, () => osc('triangle', 440 * Math.pow(2, (m + (tapp % 2 ? 7 : 0) - 69) / 12), ac.currentTime + 0.005, 0.1, 0.028, sfxBus, { decay: true, attack: 0.002 })); }   // Schleichschritte zupfen im Akkord der Musik mit
     const s = STEP[kind] || STEP.wood, k = Math.max(0.6, Math.min(1.6, weight)), t = ac.currentTime + 0.005, hard = kind !== 'grass' && kind !== 'carpet';
     panned(pan, () => {
       if (style === 'thud') { osc('sine', 62, t, 0.13, 0.08 * k, sfxBus, { f2: 36, decay: true }); nz(t, 0.09, s.v * 0.8, sfxBus, { type: 'lowpass', f: 420 }); if (Math.random() < 0.3) osc('sawtooth', 160 + Math.random() * 60, t + 0.04, 0.09, 0.008, sfxBus, { lp: 700, q: 6, decay: true }); }
@@ -898,8 +1137,8 @@ const Sound = (() => {
 
   // Kurzes Erkennungsmotiv, wenn ein Gespräch mit einer Figur beginnt
   const STING = {
-    drfred: ['bell', 'C5:0.25 E5:0.25 G5:0.25 C6:0.5'], green: ['arp', 'E4:0.25 G4:0.25 B4:0.5'], gertrude: ['harp', 'G4:0.5 B4:0.5 D5:1'],
-    hancock: ['clar', 'D4:0.5 G4:0.5 B4:1'], wache: ['tuba', 'G2:0.5 D2:1'], lila: ['organ', 'C4+Eb4:0.5 B3+D4:1'],
+    drfred: ['bell', 'C5:0.25 E5:0.25 G5:0.25 C6:0.5'], green: ['xylo', 'E5:0.25 G5:0.25 B5:0.25 G5:0.25 E6:0.5'], gertrude: ['harp', 'G4:0.5 B4:0.5 D5:1'],
+    hancock: ['fagott', 'D4:0.5 G4:0.5 B4:1'], wache: ['tuba', 'G2:0.5 D2:1'], lila: ['wah', 'C4:0.5 B3:0.5 Bb3:0.5 A3:1'],
     // Erkennungsmotive der drei Helden beim Figurenwechsel
     bernard: ['epiano', 'C5:0.25 E5:0.25 G5:0.25 B5:0.25 C6:0.5'], hoagie: ['guitar', 'E3:0.25 E3:0.25 G3:0.25 A3:0.75'], laverne: ['bell', 'A4:0.25 C5:0.25 E5:0.25 G#5:0.75'],
   };
@@ -911,7 +1150,7 @@ const Sound = (() => {
     later(() => { try { lg.disconnect(); } catch (e) { /* ok */ } }, 4);
   }
   // kurzes Motiv der Epoche, wenn ein Raum zum ersten Mal betreten wird (Gegenwart E-Piano, 1776 Harfe, Zukunft Glocken)
-  const MOTIF = { present: ['epiano', 'C5:0.25 G5:0.25 E5:0.5'], past: ['harp', 'G4:0.25 B4:0.25 D5:0.5'], future: ['bell', 'A5:0.25 E6:0.25 C#6:0.5'] };
+  const MOTIF = { present: ['wah', 'C4:0.25 G4:0.25 F#4:0.25 G4:0.6'], past: ['harp', 'G4:0.25 B4:0.25 D5:0.25 G5:0.5'], future: ['theremin', 'A4:0.4 E5:0.4 C#5:0.9'] };
   function motif(era) {
     const m = MOTIF[era]; if (!ac || !m || !musicOn) return;
     const lg = ac.createGain(); lg.gain.value = 0.7; lg.connect(musicBus);
@@ -953,7 +1192,7 @@ const Sound = (() => {
 
   function setParty(on) { partyOn = !!on; }
   function setLite(on) { lite = on == null ? MOBILE : !!on; if (ac) setReverb(verbWanted[0], verbWanted[1]); }
-  return { init, initOffline, tick, play, sfx, motif, setParty, setLite, get lite() { return lite; }, get mobile() { return MOBILE; }, setHero, spectrum, info, onSfx, setMusic, setRetro, setReverb, duck, ambience, blip, step, sting, muffle, setIntensity, captureStream, get musicOn() { return musicOn; }, get current() { return cur; }, get songT0() { return songT0; }, note, chart: ROCK_CHART, get ctx() { return ac; }, get out() { return master; } };
+  return { init, initOffline, tick, play, sfx, motif, setParty, setLite, get lite() { return lite; }, get mobile() { return MOBILE; }, setHero, spectrum, info, onSfx, setMusic, setKampf, get kampf() { return kampf; }, THEMES, parse, setRetro, setReverb, duck, ambience, blip, step, sting, muffle, setIntensity, captureStream, get musicOn() { return musicOn; }, get current() { return cur; }, get songT0() { return songT0; }, note, chart: ROCK_CHART, get ctx() { return ac; }, get out() { return master; } };
 })();
 
 // ---------- Sprachausgabe über die Web Speech API ----------

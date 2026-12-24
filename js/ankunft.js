@@ -177,9 +177,9 @@ function drawSucher() {
   }
   cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(W / 2 - 14, y0 + h / 2); cx.lineTo(W / 2 + 14, y0 + h / 2); cx.moveTo(W / 2, y0 + h / 2 - 14); cx.lineTo(W / 2, y0 + h / 2 + 14); cx.stroke();
   if (Math.floor(G.t / 520) % 2 === 0) E(cx, x0 + 22, y0 + 22, 7, 7, '#ff2a2a', 0);
-  txt(cx, 'REC', x0 + 50, y0 + 28, '800 17px "Baloo 2", sans-serif', '#ffffff', 'left', 3, '#1b1020');
-  txt(cx, tc, x0 + w - 18, y0 + h - 14, '700 16px "Baloo 2", monospace', '#ffffff', 'right', 3, '#1b1020');
-  txt(cx, 'TENTAKEL-CAM 1', x0 + 18, y0 + h - 14, '800 14px "Baloo 2", sans-serif', '#ffe066', 'left', 3, '#1b1020');
+  txt(cx, 'REC', x0 + 50, y0 + 28, '800 17px "Galindo", sans-serif', '#ffffff', 'left', 3, '#1b1020');
+  txt(cx, tc, x0 + w - 18, y0 + h - 14, '700 16px "Galindo", monospace', '#ffffff', 'right', 3, '#1b1020');
+  txt(cx, 'TENTAKEL-CAM 1', x0 + 18, y0 + h - 14, '800 14px "Galindo", sans-serif', '#ffe066', 'left', 3, '#1b1020');
   R(cx, x0 + w - 62, y0 + 12, 40, 18, 'rgba(0,0,0,0)', 2, 3, '#ffffff'); R(cx, x0 + w - 22, y0 + 17, 4, 8, '#ffffff', 0);
   R(cx, x0 + w - 59, y0 + 15, 22 + Math.round(Math.sin(G.t * 0.001) * 3), 12, '#7dff7a', 0);
   cx.restore();
