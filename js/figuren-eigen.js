@@ -204,13 +204,16 @@ function bauJuno() {
   return B.root;
 }
 // ---------- Baronin von Knäck, Knäckebrot ----------
-function brotBild(w, h, saat = 7) {   // Knäckebrot: geröstete Ränder, Löcher mit Schatten und Licht, Körner
+const KLEIN = /xbox/i.test(navigator.userAgent || '') || !!(navigator.deviceMemory && navigator.deviceMemory <= 4), BROT_BILDER = new Map();   // wenig Grafikspeicher: halbe Bildgröße
+function brotBild(w, h, saat = 7) { if (!BROT_BILDER.has(saat)) { const t = brotMalen(w, h, saat); t.dispose = () => {}; BROT_BILDER.set(saat, t); } return BROT_BILDER.get(saat); }   // einmal malen, alle teilen es
+function brotMalen(w, h, saat) {   // Knäckebrot: geröstete Ränder, Löcher mit Schatten und Licht, Körner
   const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w); const x = c.getContext('2d'), H = c.height; let z = saat; const r = () => (z = (z * 16807) % 2147483647) / 2147483647;
   x.fillStyle = '#f0c07a'; x.fillRect(0, 0, 512, H); for (let i = 0; i < 130; i++) { x.fillStyle = ['rgba(255,226,166,0.35)', 'rgba(196,122,54,0.22)'][i % 2]; x.beginPath(); x.ellipse(r() * 512, r() * H, 20 + r() * 50, 12 + r() * 26, r() * 3, 0, 7); x.fill(); }
   for (const [a, b, u, v] of [[0, 0, 90, 0], [512, 0, 422, 0], [0, 0, 0, 90], [0, H, 0, H - 90]]) { const g = x.createLinearGradient(a, b, u, v); g.addColorStop(0, 'rgba(142,72,22,0.75)'); g.addColorStop(1, 'rgba(142,72,22,0)'); x.fillStyle = g; x.fillRect(0, 0, 512, H); }
   for (let j = 0; j < H / 74 - 1; j++) for (let i = 0; i < 6; i++) { const px = 62 + i * 78 + (j % 2 ? 14 : -14) + r() * 6, py = 58 + j * 74 + r() * 6; x.fillStyle = '#ffe2a6'; x.beginPath(); x.ellipse(px + 2, py + 6, 17, 12, 0, 0, 7); x.fill(); x.fillStyle = '#9a5a26'; x.beginPath(); x.ellipse(px, py, 16, 11, 0, 0, 7); x.fill(); x.fillStyle = '#6a3816'; x.beginPath(); x.ellipse(px, py - 2, 11, 6, 0, 0, 7); x.fill(); }
   for (let i = 0; i < 90; i++) { x.save(); x.translate(r() * 512, r() * H); x.rotate(r() * 3); x.fillStyle = ['#fff3cf', '#7a4a22', '#ffe0a0'][i % 3]; x.beginPath(); x.ellipse(0, 0, 9, 4, 0, 0, 7); x.fill(); x.restore(); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  let bild = c; if (KLEIN) { bild = document.createElement('canvas'); bild.width = 256; bild.height = Math.round(H / 2); bild.getContext('2d').drawImage(c, 0, 0, 256, bild.height); c.width = c.height = 0; }
+  const t = new THREE.CanvasTexture(bild); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = KLEIN ? 1 : 4; return t;
 }
 function brotForm(w, h, d, zacken = 7) {   // Scheibe mit gewelltem Rand, Vorderseite nach +x, Unterkante bei y = 0
   const sh = new THREE.Shape(), p = [], m = Math.round(zacken * h / w); const wel = i => (i % 2 ? 0.018 : -0.012) * Math.min(1, w * 1.4);

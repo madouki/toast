@@ -61,8 +61,9 @@ const KAMPF = (() => {
   const KNAECK_FARBEN = { fies: 0xe8a0a0, dick: 0xb87868, spuck: 0xb4d890, nett: 0xffe2c0 };
   function schattenKreis(r) { const { THREE } = A, s = new THREE.Mesh(new THREE.CircleGeometry(r, 20), ohne(new THREE.MeshBasicMaterial({ color: 0x140a20, transparent: true, opacity: 0.3, depthWrite: false }))); s.rotation.x = -Math.PI / 2; s.position.y = 0.012; s.renderOrder = 2; return s; }
   function alleMats(leib) { const m = new Map(); leib.traverse(o => { if (!o.isMesh) return; o.material = [].concat(o.material).map(x => { if (!m.has(x)) { const k = x.clone(); if (x.userData.outlineParameters) k.userData.outlineParameters = { ...x.userData.outlineParameters }; m.set(x, k); } return m.get(x); })[0]; }); return m; }
+  let bossEigen = null;   // ein Bauplan für alle Kämpfe, damit der Speicher nicht mit jedem Versuch wächst
   function knaeckBoss() {
-    const { THREE } = A, g = new THREE.Group(), innen = new THREE.Group(), leib = A.eigen('purple'), box = new THREE.Box3().setFromObject(leib), k = 2.75 / (box.max.y - box.min.y); leib.scale.setScalar(k); leib.position.y = -box.min.y * k;
+    const { THREE } = A, g = new THREE.Group(), innen = new THREE.Group(), leib = (bossEigen || (bossEigen = A.eigen('purple'))).clone(true), box = new THREE.Box3().setFromObject(leib), k = 2.75 / (box.max.y - box.min.y); leib.scale.setScalar(k); leib.position.y = -box.min.y * k;
     const mats = [...alleMats(leib).values()].filter(m => m.emissive).map(m => ['', m]), n = {}; leib.traverse(o => { if (o.name) n[o.name] = o; }); innen.add(leib); g.add(innen); const sch = schattenKreis(0.95); g.add(sch);
     g.userData = { innen, mats, brauen: [], pupillen: [], sch, keinKrumm: true, knaeck: n }; g.name = 'Figur_fiesling'; return g;
   }
