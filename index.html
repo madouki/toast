@@ -7,11 +7,11 @@
 <meta name="description" content="Tentakel-Toast: ein inoffizielles Day-of-the-Tentacle-Fanspiel. Point & Click durch drei Zeitalter, mit Chrono-Klo, Gut-O-Mat und Lila Tentakel. Spielbar mit Maus, Touch und Xbox-Controller.">
 <meta property="og:title" content="Tentakel-Toast">
 <meta property="og:description" content="Ein inoffizielles Day-of-the-Tentacle-Fanspiel im Browser. Drei Helden, drei Zeiten, ein Toast.">
-<meta property="og:image" content="https://madd1in.github.io/toast/preview.jpg">
+<meta property="og:image" content="https://madouki.github.io/toast/preview.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta name="twitter:image" content="https://madd1in.github.io/toast/preview.jpg">
-<meta property="og:url" content="https://madd1in.github.io/toast/">
+<meta name="twitter:image" content="https://madouki.github.io/toast/preview.jpg">
+<meta property="og:url" content="https://madouki.github.io/toast/">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#120a1c">
@@ -22,14 +22,18 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M16 60 C12 40 16 16 30 7 C42 1 50 10 47 24 C45 38 46 50 56 58 Z' fill='%238e44c9' stroke='%231b1020' stroke-width='4'/%3E%3Cellipse cx='47' cy='20' rx='8' ry='6' fill='%235b2589' stroke='%231b1020' stroke-width='3'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Pixelify+Sans:wght@500;700&family=Titan+One&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&display=swap">
 <style>
+  /* Schriften liegen im Spiel (fonts/): Slackey für Titel und Knöpfe, Galindo für Texte – schiefer 50er-Cartoon-Look */
+  @font-face { font-family: "Slackey"; src: url(fonts/slackey-latin.woff2) format("woff2"); font-weight: 100 900; size-adjust: 84%; font-display: swap; }
+  @font-face { font-family: "Galindo"; src: url(fonts/galindo-latin-ext.woff2) format("woff2"); font-weight: 100 900; size-adjust: 87%; font-display: swap; unicode-range: U+0100-02FF, U+1E00-1EFF, U+20A0-20CF; }
+  @font-face { font-family: "Galindo"; src: url(fonts/galindo-latin.woff2) format("woff2"); font-weight: 100 900; size-adjust: 87%; font-display: swap; }
   :root { --bg: #120a1c; --ink: #f3eaff; --muted: #b9a8dc; color-scheme: dark; }
   html, body { height: 100%; margin: 0; background: var(--bg); color: var(--ink); }
   @supports (height: 100dvh) { html, body { height: 100dvh; } }
   body {
     display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden;
-    font-family: "Baloo 2", system-ui, sans-serif;
+    font-family: "Galindo", system-ui, sans-serif;
     padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
     box-sizing: border-box; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   }
@@ -42,13 +46,13 @@
   @media (orientation: portrait) and (pointer: coarse) {
     #drehen {
       display: flex; gap: 12px; align-items: center; justify-content: center;
-      margin-top: 18px; padding: 10px 17jx; max-width: calc(100% - 32px);
+      margin-top: 18px; padding: 10px 16px; max-width: calc(100% - 32px);
       border: 2px solid #5a4290; border-radius: 12px; background: #1f1432;
-      color: var(--muted); font-size: 17jx; font-weight: 700; text-align: left;
+      color: var(--muted); font-size: 16px; font-weight: 700; text-align: left;
     }
     #drehen svg { flex: none; }
   }
-  noscript { padding: 17jx; max-width: 40rem; line-height: 1.5; }
+  noscript { padding: 16px; max-width: 40rem; line-height: 1.5; }
 </style>
 </head>
 <body>
@@ -60,33 +64,34 @@
 </div>
 <noscript>Tentakel-Toast braucht JavaScript. Bitte aktiviere es, um zu spielen.</noscript>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
-<script>var TT_VER = '17j';   // bei jedem Update erhöhen: alle Skripte, Bilder und 3D-Modelle laden dann frisch statt aus dem Browser-Cache</script>
-<script src="js/draw.js?v=17j"></script>
-<script src="js/figuren3d.js?v=17j"></script>
-<script src="js/pixel.js?v=17j"></script>
-<script src="js/audio.js?v=17j"></script>
-<script src="js/lang.js?v=17j"></script>
-<script src="js/rooms.js?v=17j"></script>
-<script src="js/engine.js?v=17j"></script>
-<script src="js/story.js?v=17j"></script>
-<script src="js/gaeste.js?v=17j"></script>
-<script src="js/gaeste2.js?v=17j"></script>
-<script src="js/zak.js?v=17j"></script>
-<script src="js/villa.js?v=17j"></script>
-<script src="js/altbau-daten.js?v=17j"></script>
-<script src="js/altbau.js?v=17j"></script>
-<script src="js/uhrwerk.js?v=17j"></script>
-<script src="js/vorspann.js?v=17j"></script>
-<script src="js/raetsel3d.js?v=17j"></script>
-<script src="js/hommagen.js?v=17j"></script>
-<script src="js/kostuem.js?v=17j"></script>
-<script src="js/vania.js?v=17j"></script>
-<script src="js/cameos.js?v=17j"></script>
-<script src="js/mimik.js?v=17j"></script>
-<script src="js/prolog.js?v=17j"></script>
-<script src="js/ankunft.js?v=17j"></script>
-<script src="js/echt3d.js?v=17j"></script>
-<script src="js/schilder.js?v=17j"></script>
-<script src="js/krumm2d.js?v=17j"></script>
+<script>var TT_VER = '20';   // bei jedem Update erhöhen: alle Skripte, Bilder und 3D-Modelle laden dann frisch statt aus dem Browser-Cache</script>
+<script src="js/draw.js?v=20"></script>
+<script src="js/figuren3d.js?v=20"></script>
+<script src="js/pixel.js?v=20"></script>
+<script src="js/audio.js?v=20"></script>
+<script src="js/lang.js?v=20"></script>
+<script src="js/rooms.js?v=20"></script>
+<script src="js/engine.js?v=20"></script>
+<script src="js/story.js?v=20"></script>
+<script src="js/gaeste.js?v=20"></script>
+<script src="js/gaeste2.js?v=20"></script>
+<script src="js/zak.js?v=20"></script>
+<script src="js/villa.js?v=20"></script>
+<script src="js/altbau-daten.js?v=20"></script>
+<script src="js/altbau.js?v=20"></script>
+<script src="js/uhrwerk.js?v=20"></script>
+<script src="js/vorspann.js?v=20"></script>
+<script src="js/raetsel3d.js?v=20"></script>
+<script src="js/hommagen.js?v=20"></script>
+<script src="js/kostuem.js?v=20"></script>
+<script src="js/vania.js?v=20"></script>
+<script src="js/cameos.js?v=20"></script>
+<script src="js/mimik.js?v=20"></script>
+<script src="js/prolog.js?v=20"></script>
+<script src="js/ankunft.js?v=20"></script>
+<script src="js/echt3d.js?v=20"></script>
+<script src="js/kampf3d.js?v=20"></script>
+<script src="js/schilder.js?v=20"></script>
+<script src="js/krumm2d.js?v=20"></script>
 </body>
 </html>

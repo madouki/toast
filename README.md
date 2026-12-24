@@ -2,7 +2,7 @@
 
 **Ein inoffizielles Day-of-the-Tentacle-Fanspiel – direkt im Browser.**
 
-▶ **Jetzt spielen:** https://madd1in.github.io/toast/
+▶ **Jetzt spielen:** https://madouki.github.io/toast/
 
 ![Titelbild](screenshots/titel.png)
 
@@ -25,6 +25,15 @@ Mit **F1**, **P**, dem Knopf „Pixel“ oder dem rechten Stick am Controller sc
 
 ## Features
 
+- **3D-Action wie in Psychonauts 2 (Echtzeit-3D):** Doppelsprung (Leertaste / A zweimal), Toast-Gleitschirm (im Sprung halten), Flitzen (Umschalt / LT) und Toast werfen (Q, Linksklick / RT) mit Zielhilfe. In zwölf Räumen hüpfen 34 **Fieslinge** herum, Lilas schlecht gelaunte Ableger: zweimal mit Gut-Toast treffen, rempeln oder auf den Kopf springen, und sie werden rosa und nett. Vier große Brocken stampfen Druckwellen, über die man springen muss. Fünf Toastscheiben Lebensenergie; wer umkippt, wacht am Eingang des Raums wieder auf, ohne Fortschritt zu verlieren. Wer nur klickt, wird in Ruhe gelassen, und unter Einstellungen lässt sich die Action ganz abschalten (js/kampf3d.js)
+- **Alles im DOTT-Stil:** neues Logo aus Toast-Buchstaben, neu gerenderte Villa und Figuren im Titelbild, windschiefe Tafeln mit Tusche-Kante und Tentakeln, Heldengesichter in Chrono-Klo-Brillen. Schriften Slackey (Apache 2.0) und Galindo (SIL OFL) liegen in `fonts/`
+- **Cartoon-Orchester:** Über jedem Stück ticken Holzblöcke wie eine Uhr, ein Fagott schleicht mit, Xylofon, Wah-Trompete, Lotusflöte und Theremin werfen Gags ein, passend zu Tonart und Takt. Auch Klicks, Sprünge und Stürze klingen nach Zeichentrick
+- **Bosskampf gegen Lila Tentakel:** Bevor Lila im Thronsaal den Toast nimmt, will er kämpfen: Hüpfer, Sturmlauf, Glibber und gerufene Ableger in drei Phasen. Wer ihn schwindlig macht, trifft härter
+- **Kampf mit Schwung:** Spucker-Fieslinge schießen Glibber, der sich per Flitzen oder Toast zurückschicken lässt; Treffer in Folge zählen als Kombo, ab sechs gibt es sieben Sekunden Toast-Rausch mit Dreifachwurf. Fieslinge tragen den Hut ihrer Zeit
+- **Grafik-Remaster:** echtes Licht auf allen Modellen (vorher leuchtete fast alles von selbst), farbige Lampen, spiegelnde Böden, gemalte Oberflächen mit Pinselstrichen, Tusche-Schraffur im Schatten und Glanz auf Metall
+- **Licht und Farbe je Raum:** eigene Lampenfarben, Randlicht und Farbstimmung in jedem Echtzeit-3D-Raum, in vereinfachter Form auch auf schwachen Grafikchips
+- **Musik, die mitkämpft:** Im Gefecht legt sich eine Kampf-Ebene über das Raumstück. Eigene Stücke für Keller, Messe, Raumhafen, Mars und den Endkampf, alles im Browser erzeugt (js/audio.js)
+- **3D-Grafik einstellbar:** automatisch, niedrig (schnell) oder hoch; schwache Grafikchips wie Intel UHD starten automatisch sparsamer
 - **7 Sprachen mit Sprachausgabe:** Deutsch (Original), Englisch, Französisch, Spanisch, Japanisch, Chinesisch und Koreanisch – umschaltbar im Titelbild oder unter Einstellungen („Sprache · Language“). Texte, Gesprächsoptionen, Menüs und sogar Schilder im Bild übersetzt der eingebaute Übersetzer von Chrome (ab Version 138 am PC) direkt auf dem Gerät; die Sprachausgabe liest mit einer Stimme der gewählten Sprache vor, Japanisch und Chinesisch brechen zeichenweise um. Übersetzungen werden im Browser gespeichert. In Browsern ohne eingebauten Übersetzer (Edge, Firefox, Safari) übersetzt das Spiel online nach – jede Zeile wird nur einmal geholt und genauso gespeichert; ohne Internet bleibt es beim Deutschen
 - **Minimale, moderne Bedienung (HD):** Die Szene füllt den ganzen Bildschirm, eine Kamera fährt mit und nimmt im Gespräch beide Figuren ins Bild. Linksklick = hingehen oder die passende Aktion, Rechtsklick = Aktionsmenü mit genau den Aktionen, die beim Ding etwas bewirken. Das Inventar blendet sich am unteren Rand ein (oder Taste I), der gewählte Gegenstand hängt am Zeiger, Gesprächsoptionen erscheinen als Overlay
 - Klassische Verb-Steuerung im Stil der SCUMM-Adventures (Gib, Nimm, Benutze, Öffne, Schau an, Drücke, Schließe, Rede mit, Ziehe) – im Pixel-Modus oder per Einstellung „Bedienung: Klassisch“
@@ -171,6 +180,7 @@ Mit **F1**, **P**, dem Knopf „Pixel“ oder dem rechten Stick am Controller sc
 | Klo-Post | K · „Klo-Post“ | „Klo-Post“ | Linker Stick |
 | 3D-Kamera (Echtzeit-3D) | Rechts ziehen · Mausrad zoomt · C zurück | Wischen drehen · Pinch zoomen · zwei Finger zurück | Rechter Stick drehen · RS-Klick zurück |
 | Direktsteuerung (alle Echtzeit-3D-Räume, Sprungpassagen in Dachboden, Treppenlücke und Uhrwerk) | WASD/Pfeile laufen · Leertaste springt · E benutzt das Nächste · Maus klickt zum Ziel | Steuerkreis laufen · SPRINGEN-Taste · Wischen dreht Kamera | Linker Stick laufen · A springt (über einem Hotspot: klickt) · rechter Stick dreht Kamera |
+| 3D-Action | Q / Klick Toast werfen · Umschalt flitzen · Leertaste zweimal Doppelsprung, halten gleiten | TOAST · FLITZ · SPRINGEN | RT · LT · A |
 | Pixel-Grafik | F1 · P | „Pixel“ | RS-Klick bei neutraler Kamera |
 | Vollbild | F | Symbol oben rechts | – |
 | Foto | O · F2 | – | – |
@@ -214,6 +224,7 @@ js/cameos.js    Karl Klammer, Clawd und der Kung-Fu-Roboter
 js/mimik.js     Cartoon-Mimik: Schreck, Wut, Freude, Staunen, Verlegenheit
 js/prolog.js    Prolog-Panorama „Wie alles begann“
 js/echt3d.js    Echtzeit-3D: Anbindung an Menü, Raumbild und Figuren
+js/kampf3d.js   3D-Action: Fieslinge, Toast-Wurf, Flitzen, Lebensenergie
 js/echt3d-szene.js  Echtzeit-3D: three.js-Szenen aller Blender-Räume (wird nur bei eingeschaltetem Modus geladen)
 js/uhrwerk.js   Geheimgang hinter der Standuhr: Uhrwerk-Raum, Lobby-Uhr als Tür, Kellerdurchgang, schwebender Kristall
 ```
