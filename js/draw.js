@@ -1227,16 +1227,16 @@ function loadImg(src, tries = 3) {
 }
 const imgOk = im => im.complete && im.naturalWidth > 0;
 const PORTRAIT_3D = Object.fromEntries(['bernard', 'hoagie', 'laverne'].map(id => [id, [0, 1].map(k => loadImg(`img/portrait_${id}_${k}.png`))]));
-let WILMA_KOPF = null;
+const EIGEN_KOPF = {};   // Porträts der eigenen Helden: Mund zu / Mund auf
 function drawPortrait(c, id, x, y, r, bg, t = 0, talking = false) {
   c.save(); c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.clip();
   if (hd(c)) { const g = c.createRadialGradient(x - r * 0.3, y - r * 0.4, 2, x, y, r * 1.2); g.addColorStop(0, mix(bg, '#ffffff', 0.35)); g.addColorStop(1, mix(bg, '#0a0414', 0.45)); c.fillStyle = g; }
   else c.fillStyle = bg;
   c.fillRect(x - r, y - r, r * 2, r * 2);
   // HD: Porträt aus Blender (Kopf in 3D, zweites Bild mit offenem Mund zum Sprechen)
-  if (id === 'bernard' && typeof G !== 'undefined' && G.settings.wilma && G.settings.echt3d) {   // Wilma auf Probe
-    const w = WILMA_KOPF || (WILMA_KOPF = [loadImg('img/wilma/kopf0.webp'), loadImg('img/wilma/kopf1.webp')]), im = w[talking && Math.floor(t / 130) % 2 ? 1 : 0];
-    if (imgOk(im)) { c.drawImage(im, x - r * 1.12, y - r * 1.2, r * 2.24, r * 2.24); c.restore(); return; }
+  if (typeof G !== 'undefined' && G.settings.eigene && G.settings.echt3d && PORTRAIT[id]) {
+    const e = { bernard: 'wilma', hoagie: 'pelle', laverne: 'juno' }[id], w = e && (EIGEN_KOPF[e] || (EIGEN_KOPF[e] = [0, 1].map(k => loadImg(`img/eigen/${e}_${k}.webp`)))), im = w && w[talking && Math.floor(t / 130) % 2 ? 1 : 0];
+    if (im && imgOk(im)) { c.drawImage(im, x - r * 1.1, y - r * 1.1, r * 2.2, r * 2.2); c.restore(); return; }
   }
   const p3 = hd(c) && PORTRAIT_3D[id], im = p3 && p3.every(imgOk) && p3[talking && Math.floor(t / 130) % 2 ? 1 : 0];
   if (im) { const sz = r * 2.55; c.drawImage(im, x - sz * 0.47, y - sz * 0.43, sz, sz); c.restore(); return; }

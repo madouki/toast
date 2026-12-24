@@ -1495,7 +1495,7 @@ function menuItems() {
   if (G.menu === 'help' || G.menu === 'ach' || G.menu === 'notes') return [back];
   if (G.menu === 'album' || G.menu === 'bios' || G.menu === 'gaeste') return [back];
   if (G.menu === 'eggs') return [{ id: 'extras', label: 'Zurück' }];
-  if (G.menu === 'extras') return [...(G.settings.echt3d ? [{ id: 'wilma', label: 'Figur: ' + (G.settings.wilma ? 'Wilma (Probe)' : 'Bernard') }] : []), { id: 'rock', label: 'Minispiel: Tentakel-Rock' }, { id: 'toaster', label: 'Minispiel: Gut-O-Mat' }, { id: 'album', label: `Fotoalbum (${albumList().length})` }, { id: 'bios', label: 'Figuren-Steckbriefe' }, ...(typeof GUESTS !== 'undefined' && gbKnown() ? [{ id: 'gaeste', label: `Gästebuch (${gbCount()}/${gbGesamt()})` }] : []), { id: 'eggs', label: `Fundstücke (${eggsFound()}/${Object.keys(EGGS).length})` }, { id: 'jukebox', label: 'Musikbox' }, { id: 'ach', label: `Erfolge (${achCount()}/${ACH.length})` }, back];
+  if (G.menu === 'extras') return [...(G.settings.echt3d ? [{ id: 'wilma', label: 'Helden: ' + (G.settings.eigene ? 'Wilma, Pelle, Juno' : 'Bernard, Hoagie, Laverne') }] : []), { id: 'rock', label: 'Minispiel: Tentakel-Rock' }, { id: 'toaster', label: 'Minispiel: Gut-O-Mat' }, { id: 'album', label: `Fotoalbum (${albumList().length})` }, { id: 'bios', label: 'Figuren-Steckbriefe' }, ...(typeof GUESTS !== 'undefined' && gbKnown() ? [{ id: 'gaeste', label: `Gästebuch (${gbCount()}/${gbGesamt()})` }] : []), { id: 'eggs', label: `Fundstücke (${eggsFound()}/${Object.keys(EGGS).length})` }, { id: 'jukebox', label: 'Musikbox' }, { id: 'ach', label: `Erfolge (${achCount()}/${ACH.length})` }, back];
   if (G.menu === 'jukebox') return [...JUKEBOX.map(([id, label]) => ({ id: 'jb_' + id, label: (Sound.current === id ? '♪  ' : '') + label })), back];
   if (G.menu === 'save') return [...slotItems('save'), { id: 'export', label: 'Als Datei exportieren' }, back];
   if (G.menu === 'load') {
@@ -1547,7 +1547,7 @@ function menuClick(x, y) {
   else if (b.id === 'tspeed') { const o = ['langsam', 'normal', 'schnell']; G.settings.textSpeed = o[(o.indexOf(G.settings.textSpeed || 'normal') + 1) % 3]; saveSettings(); }
   else if (b.id === 'retro') toggleRetro();
   else if (b.id === 'echt3d') toggleEcht3d();
-  else if (b.id === 'wilma') { G.settings.wilma = !G.settings.wilma; saveSettings(); Sound.sfx('click'); }
+  else if (b.id === 'wilma') { G.settings.eigene = !G.settings.eigene; saveSettings(); Sound.sfx('click'); }
   else if (b.id === 'q3d') { const s = ['auto', 'niedrig', 'hoch']; G.settings.q3d = s[(s.indexOf(G.settings.q3d || 'auto') + 1) % 3]; saveSettings(); Sound.sfx('click'); }
   else if (b.id === 'kampf') { G.settings.kampf = !KAMPF.an(); saveSettings(); Sound.sfx('click'); }
   else if (b.id === 'fs') { G.settings.fullscreen = !isFullscreen(); saveSettings(); toggleFullscreen(); }
@@ -1716,7 +1716,7 @@ function loadSave() { try { const raw = localStorage.getItem(SAVE_KEY); return r
 function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ok */ } }
 function saveSettings() { try { localStorage.setItem(SET_KEY, JSON.stringify(G.settings)); } catch (e) { /* ok */ } }
 function loadSettings() {
-  try { const s = JSON.parse(localStorage.getItem(SET_KEY) || 'null'); if (s) Object.assign(G.settings, s); } catch (e) { /* ok */ }
+  try { const s = JSON.parse(localStorage.getItem(SET_KEY) || 'null'); if (s) { Object.assign(G.settings, s); if (s.wilma && s.eigene == null) G.settings.eigene = true; delete G.settings.wilma; } } catch (e) { /* ok */ }
   try {
     if (localStorage.getItem(ECHT3D_DEFAULT_KEY) !== '1') {
       G.settings.echt3d = true;
@@ -1873,7 +1873,7 @@ function drawSpeech(scr) {
   if (sp.a) {
     col = sp.a.color;
     if (sp.a.room === room.id && sp.a.visible) {
-      const sc = roomScale(room, sp.a.climbY != null ? sp.a.climbY : sp.a.y) * (sp.a.scaleMul || 1); const hut = sp.a.kind === 'bernard' && G.settings.wilma && G.settings.echt3d ? sp.a.h * sc * 0.14 : 0; x = sp.a.x; y = sp.a.y - sp.a.h * sc - 12 - hut;   // Wilmas Turmfrisur bleibt frei
+      const sc = roomScale(room, sp.a.climbY != null ? sp.a.climbY : sp.a.y) * (sp.a.scaleMul || 1); const hut = G.settings.eigene && G.settings.echt3d ? sp.a.h * sc * ({ bernard: 0.12, hoagie: 0.16, laverne: 0.34 }[sp.a.kind] || 0) : 0; x = sp.a.x; y = sp.a.y - sp.a.h * sc - 12 - hut;   // Wilmas Turmfrisur bleibt frei
      
       const k3 = typeof echt3dKopf === 'function' && echt3dKopf(sp.a, room, sp.a.h * sc + 12 + hut);   // gedrehte 3D-Kamera: über dem Kopf, wo er gerade ist
       if (k3) [x, y] = k3;
@@ -1883,6 +1883,7 @@ function drawSpeech(scr) {
   const maxW = Math.max(...lines.map(l => krummBreite(cx, l)));
   x = Math.max(maxW / 2 + 12, Math.min(W - maxW / 2 - 12, x));
   y = Math.max(lines.length * lh + 4 + (G.inIntro && x + maxW / 2 > UI.tempo.x - 8 ? 92 : 0), y);   // im Vorspann nicht unter die Knöpfe oben rechts
+  if (typeof echt3dAktiv === 'function' && echt3dAktiv() && y - lines.length * lh < 176 && x - maxW / 2 < 186) x = Math.min(W - maxW / 2 - 12, 186 + maxW / 2);   // nicht unter die Anzeige oben links
   cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.lineJoin = 'round';
   const pk = Math.min(1, (G.t - sp.start) / 140), pop = pk < 1 ? 0.82 + 0.18 * (1 - Math.pow(1 - pk, 3)) + Math.sin(pk * Math.PI) * 0.06 : 1;
   cx.save(); cx.translate(x, y); if (!cx.isPix) cx.rotate(((schiefWert(sp.text) % 7) - 3) * 0.013); cx.scale(pop, pop); cx.translate(-x, -y);   // Sprechtext leicht schief
@@ -4119,7 +4120,8 @@ function fgSprite(room, i, kind, flip) {
   return c;
 }
 function drawParallaxFg() {
-  if (G.fade >= 1 || (typeof echt3dFrei === 'function' && echt3dFrei())) return;   // freie 3D-Kamera: Vordergrund-Ausschnitte folgen ihr nicht
+  if (G.fade >= 1 || (typeof echt3dFrei === 'function' && echt3dFrei()) || (typeof echt3dAktiv === 'function' && echt3dAktiv(viewRoomId()))) return;   // im 3D-Raum steht echtes Gras; die schwarzen Zacken passten nicht dazu
+    // freie 3D-Kamera: Vordergrund-Ausschnitte folgen ihr nicht
   const room = viewRoomId(), cen = (W - VW) / 2, off = cen + (G.view.x - cen) * FG_PAR;   // Vordergrund-Kamera
   const fg = (ROOM_FX[room] || {}).fg;
   if (fg) {   // Gras am unteren Rand, schneller als die Szene

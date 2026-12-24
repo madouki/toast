@@ -10,7 +10,7 @@
 // ============================================================
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-const { bauWilma, WILMA_RIG } = await import(`./figur-wilma.js?v=${typeof TT_VER !== 'undefined' ? TT_VER : 0}`);
+const { EIGEN } = await import(`./figuren-eigen.js?v=${typeof TT_VER !== 'undefined' ? TT_VER : 0}`);
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -33,7 +33,14 @@ const matCache = new Map();
 // der Rest behält einen Sockel davon und wird sonst von den Lampen des Raums beleuchtet (Licht, Schatten, Kantenlicht)
 const LEUCHTET = /Flamme|Feuer|Glut|Neon|Licht|LED|Birne$|Gluehbirne|Himmel|Nacht|Mond(?!loch)|Planet|Sonne|Glanz$|Lampe($|_|Glas)|RecLampe|Lampenkopf|Lampenschein|Lampenfeld|LampeLeiste|Fenster(?!rahmen|holz|Aus)|CityAccent|CityGlass|Nav(Gruen|Rot)|Landschaft|Fluessig|Zyan|Zellgruen|Zeitglas|K_Kern|K_Glas\d|K_Dia|ProjBlau|Anzeige|Juwel|Kristall|Auge|Pupille|Schirmstoff|Ausgang|Ruecklicht/;
 export const SOCKEL = { wert: 0.3 };
+// Konturen in der dunklen Eigenfarbe des Teils (Haut rotbraun, Grün tannengrün …) statt überall Schwarz
+function konturFarbe(m) {
+  if (!m.color || m.map) return [0.052, 0.018, 0.06];
+  const c = m.color, l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, k = 0.14 / (0.35 + l);
+  return [Math.min(0.2, INK[0] * 0.7 + c.r * k), Math.min(0.12, INK[1] * 0.7 + c.g * k * 0.72), Math.min(0.2, INK[2] * 0.7 + c.b * k)];
+}
 function toon(m, name, noLine) {
+  noLine = noLine || /Wange/.test(m.name || '');
   noLine = noLine || (name && (/Wedel|Zunge|Gabel|Meer|Wolke/.test(name) || /_Boden$/.test(name)));   // Bodenkante ohne Kontur (sonst sieht die Naht wie eine Stufe aus)
   const key = m.uuid + (noLine ? 'n' : '');
   if (matCache.has(key)) return matCache.get(key);
@@ -42,7 +49,7 @@ function toon(m, name, noLine) {
     : new THREE.MeshToonMaterial({ color: m.color, map: m.map, gradientMap: GRAD });
   if (selbst && !glow) { t.emissive.copy(m.map ? new THREE.Color(0xffffff) : m.color).multiplyScalar(SOCKEL.wert); t.emissiveMap = m.map; }
   t.side = m.side; t.name = m.name;
-  t.userData.outlineParameters = { thickness: 0.0032, color: INK, alpha: 1, visible: !noLine };
+  t.userData.outlineParameters = { thickness: m.map ? 0.0028 : 0.003, color: konturFarbe(m), alpha: 1, visible: !noLine };
   if (!glow && t.map && TEXTUR_WELLIG.test(t.name || '') && !TEXTUR_GERADE.test(t.name || '')) texturWelle(t);
   matCache.set(key, t);
   return t;
@@ -194,8 +201,8 @@ function neuStarten() {
 export async function init(base = 'img/3d/') {
   BASE = base;
   rendererBauen();
-  GRAD = new THREE.DataTexture(new Uint8Array([120, 190, 255]), 3, 1, THREE.RedFormat);
-  GRAD.minFilter = GRAD.magFilter = THREE.NearestFilter; GRAD.needsUpdate = true;
+  GRAD = new THREE.DataTexture(new Uint8Array([104, 128, 172, 208, 236, 250, 255, 255]), 8, 1, THREE.RedFormat);   // gemalter, weicher Übergang statt harter Stufen
+  GRAD.minFilter = GRAD.magFilter = THREE.LinearFilter; GRAD.needsUpdate = true;
   loader = new GLTFLoader();
   schilderP = fetch(BASE + 'schilder.json' + V).then(r => r.json()).catch(() => ({}));
   const ids = [...HELDEN, 'guybrush', 'jack'];
@@ -519,8 +526,8 @@ function addFig(id, root, rig) {
   for (const k of Object.keys(nodes)) delete nodes[k];
   root.traverse(o => { if (!o.userData.merged) nodes[nm(o)] = o; });
   const base = {}; for (const [k, o] of Object.entries(nodes)) base[k] = { q: o.quaternion.clone(), p: o.position.clone(), s: o.scale.clone() };
-  figurVerbiegen(id, holder);
-  holder.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) randLicht(m); });
+  if (!rig || !rig.lider) figurVerbiegen(id, holder);   // die eigenen Helden sind schon schief genug gebaut
+  holder.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) { randLicht(m); if (!SPARSAM && !HANDY) oelfarbe(m, true); } });
   figs[id] = { id, holder, root, top, nodes, base, rig, yaw: -0.56, walkPh: 0, last: null, blinkT: 2000 + Math.random() * 3000 };
 }
 // Durchsichtigkeit einer Figur: beim ersten Mal bekommt sie eigene Materialien (Figuren teilen sich manche), samt Randlicht-Shader
@@ -669,7 +676,7 @@ function figurVerbiegen(id, holder) {
 
 // ---------- Gelenke der Helden (wie figur_rig.py / figur_frames.py, stufenlos) ----------
 const RIGS = {
-  wilma: WILMA_RIG,
+  ...Object.fromEntries(Object.values(EIGEN).map(e => [e.id, e.rig])),   // Wilma, Pelle, Juno (js/figuren-eigen.js)
   bernard: { P: 'BR_', hz: 0.98, sole: 0.14, thigh: 0.43, shin: 0.41, stride: 0.26, knee: 0.75, abd: 0.06, mouth: 'RB_Mund', eyes: ['RB_PupilleL', 'RB_PupilleR'],
     rest: { tR: -0.12, tL: -0.12, kR: 0.24, kL: 0.24, lean: 0.11 },   // Nerd-Haltung wie im Original: Knie leicht eingeknickt, Oberkörper vorgebeugt
     gang: { eR: 0.35, eL: 0.35 }, zappel: 'glasses' },   // angewinkelte Arme beim Gehen; im Stand schiebt er ab und zu nervös die Brille hoch
@@ -680,7 +687,7 @@ const RIGS = {
 };
 function pose(rig, kw) {
   const ab = rig.abd;
-  return Object.assign({ aR: -0.12, aL: 0.12, eR: 0.12, eL: 0.12, xR: -ab, xL: ab, tR: 0, tL: 0, kR: 0, kL: 0, fR: 1, fL: 1, lean: 0, roll: 0 }, rig.rest || {}, kw);
+  return Object.assign({ aR: -0.12, aL: 0.12, eR: 0.12, eL: 0.12, xR: -ab, xL: ab, tR: 0, tL: 0, kR: 0, kL: 0, fR: 1, fL: 1, lean: 0, roll: 0, dreh: 0, kopfN: 0, kopfR: 0, kopfD: 0 }, rig.rest || {}, kw);
 }
 const POSES = {   // Blender-Werte aus figur_frames.py
   talk0: { aR: -1.0, eR: 0.95, aL: 0.7, eL: 0.9, lean: 0.08, roll: 0.06 },
@@ -717,6 +724,8 @@ const POSES = {   // Blender-Werte aus figur_frames.py
 // und schiebt die Brille hoch, Laverne streckt sich gähnend
 const IDLE_AB = 8000, IDLE_TAKT = 14000;
 const IDLE = {
+  pelle: { dauer: 3200, laut: 'step', pose: (rig, t) => pose(rig, { aR: -1.35, eR: 2.0 + 0.16 * Math.sin(t * 0.016), xR: 0.12, aL: 1.35, eL: 2.0 + 0.16 * Math.sin(t * 0.016 + 1), xL: -0.12, lean: -0.08, roll: 0.05 * Math.sin(t * 0.005), kopfN: -0.1 }) },   // zwirbelt mit beiden Händen den Schnurrbart
+  juno: { dauer: 3400, laut: 'step', pose: (rig, t) => { const w = t * 0.0075; return pose(rig, { xR: -0.75 + 0.35 * Math.sin(w), aR: -0.95 + 0.35 * Math.cos(w * 2), eR: 0.7, xL: 0.75 - 0.35 * Math.sin(w), aL: 0.95 - 0.35 * Math.cos(w * 2), eL: 0.7, roll: 0.09 * Math.sin(w), kopfR: 0.16 * Math.sin(w + 0.6), lean: -0.05 }); } },   // dirigiert ein unsichtbares Orchester
   wilma: { dauer: 3000, laut: 'click', pose: (rig, t) => pose(rig, { aR: -1.7, eR: 0.3 + 0.55 * Math.max(0, Math.sin(t * 0.011)), xR: 0.12 * Math.sin(t * 0.0037), lean: 0.1, kopfR: 0.12 * Math.sin(t * 0.004) }) },   // drückt unsichtbare Knöpfe
   hoagie: { dauer: 3400, laut: 'airguitar', pose: (rig, t) => pose(rig, { aL: 1.15, eL: 0.35, xL: 0.55, aR: -0.35, eR: 1.35 + 0.4 * Math.sin(t * 0.045), xR: -0.35, lean: -0.14, roll: 0.07 * Math.sin(t * 0.012),
     tR: -0.15, tL: -0.15, kR: 0.3 + 0.2 * Math.sin(t * 0.024), kL: 0.3 + 0.2 * Math.sin(t * 0.024) }) },
@@ -735,23 +744,50 @@ function setRot(fig, name, x, y, z) {   // Blender-Euler XYZ im Blender-Raum -> 
 const SCHWUNG = { stand: [210, 17], gang: [900, 48], luft: [420, 26], kopf: [130, 10] };   // [Federkraft, Dämpfung]
 function schwingen(f, ziel, dt, art) {
   let S = f.schwung;
-  if (!S || dt > 250) S = f.schwung = { p: Object.assign({}, ziel), v: {}, kn: 0, kr: 0, vn: 0, vr: 0 };
+  if (!S || dt > 250) S = f.schwung = { p: Object.assign({}, ziel), v: {}, kn: 0, kr: 0, kd: 0, vn: 0, vr: 0, vd: 0 };
   const [k, d] = SCHWUNG[art], n = Math.max(1, Math.ceil(dt / 8)), h = Math.min(dt, 100) / 1000 / n, P = S.p, V = S.v;
   for (let i = 0; i < n; i++) {
     for (const key in ziel) {
-      if (typeof ziel[key] !== 'number' || key === 'kopfN' || key === 'kopfR') { P[key] = ziel[key]; continue; }
+      if (typeof ziel[key] !== 'number' || key === 'kopfN' || key === 'kopfR' || key === 'kopfD') { P[key] = ziel[key]; continue; }
       if (typeof P[key] !== 'number') P[key] = ziel[key];
       V[key] = (V[key] || 0) + ((ziel[key] - P[key]) * k - (V[key] || 0) * d) * h; P[key] += V[key] * h;
     }
     const zn = (ziel.kopfN || 0) - (V.lean || 0) * 0.14, zr = (ziel.kopfR || 0) - (V.roll || 0) * 0.2, [kk, kd] = SCHWUNG.kopf;
     S.vn += ((zn - S.kn) * kk - S.vn * kd) * h; S.kn += S.vn * h;
     S.vr += ((zr - S.kr) * kk - S.vr * kd) * h; S.kr += S.vr * h;
+    S.vd += (((ziel.kopfD || 0) - S.kd) * kk - S.vd * kd) * h; S.kd += S.vd * h;
   }
   if (P.ground !== undefined && ziel.ground === undefined) delete P.ground;
   const g = Object.assign({}, P);   // Knie und Ellbogen knicken auch im Überschwung nie nach hinten durch
   for (const key of ['kR', 'kL', 'eR', 'eL']) g[key] = Math.max(0, g[key]);
-  g.kopfN = Math.max(-0.5, Math.min(0.5, S.kn)); g.kopfR = Math.max(-0.45, Math.min(0.45, S.kr));
+  g.kopfN = Math.max(-0.5, Math.min(0.5, S.kn)); g.kopfR = Math.max(-0.45, Math.min(0.45, S.kr)); g.kopfD = Math.max(-0.9, Math.min(0.9, S.kd));
   return g;
+}
+// Lose Teile (Haarturm, Lockenschweif, Schnurrbart, Beutel, Paket): hängen an Federn und reagieren auf jede Beschleunigung
+const _fl = new THREE.Vector3();
+function loseTeile(f, dt) {
+  const L = f.rig.feder; if (!L) return;
+  const h = Math.min(0.05, dt / 1000), H = f.holder, S = f.lose || (f.lose = { p: H.position.clone(), v: new THREE.Vector3(), yaw: f.yaw, t: L.map(() => [0, 0, 0, 0]) });
+  if (h <= 0) return;
+  _fl.copy(H.position).sub(S.p); S.p.copy(H.position);
+  if (_fl.length() > 1.2) { S.v.set(0, 0, 0); S.yaw = f.yaw; return; }   // versetzt, nicht bewegt
+  _fl.divideScalar(h); const ax = (_fl.x - S.v.x) / h, ay = (_fl.y - S.v.y) / h, az = (_fl.z - S.v.z) / h; S.v.lerp(_fl, 0.5);
+  let gy = f.yaw - S.yaw; gy = Math.atan2(Math.sin(gy), Math.cos(gy)) / h; S.yaw = f.yaw;
+  const c = Math.cos(f.yaw), n = Math.sin(f.yaw), kl = x => Math.max(-14, Math.min(14, x)), vor = kl(ax * c - az * n) * 0.5, seit = kl(ax * n + az * c) * 0.5 + Math.max(-6, Math.min(6, gy)) * 0.55, K = f.schwung || { vn: 0, vr: 0 };
+  L.forEach(([name, stark], i) => {
+    const o = f.nodes[name], b = f.base[name], z = S.t[i]; if (!o || !b) return;
+    const k = 150 / (0.6 + stark * 0.4), d = 9.5;
+    for (let q = 0; q < 2; q++) { const u = h / 2; z[1] += ((-(vor + K.vn * 1.6 + kl(ay) * 0.12) * stark * 1.5) - z[0] * k - z[1] * d) * u; z[0] += z[1] * u; z[3] += ((seit + K.vr * 1.6) * stark * 1.5 - z[2] * k - z[3] * d) * u; z[2] += z[3] * u; }
+    const gr = 0.2 + 0.09 * stark; z[0] = Math.max(-gr, Math.min(gr, z[0])); z[2] = Math.max(-gr, Math.min(gr, z[2]));
+    o.quaternion.copy(b.q).multiply(_q2.setFromEuler(_e.set(z[2], 0, -z[0], 'XYZ')));
+  });
+}
+// Blick: im Stand wandern Kopf und Augen umher, die Augen springen voraus, der Kopf folgt weich
+function umschauen(f, p, t, ruhig) {
+  const B = f.blick || (f.blick = { bis: 0, d: 0, n: 0 });
+  if (t > B.bis || t < B.bis - 9000) { B.bis = t + 1100 + Math.random() * 2600; const gerade = Math.random() < 0.4; B.d = gerade ? 0 : (Math.random() - 0.5) * 1.1; B.n = gerade ? 0 : (Math.random() - 0.6) * 0.22; }
+  if (ruhig) { p.kopfD += B.d * 0.62; p.kopfN += B.n; p.roll += 0.014 * Math.sin(t * 0.0011 + f.id.length); p.dreh += B.d * 0.12; }
+  f.augenD = ruhig ? B.d * 0.42 : 0; f.augenN = ruhig ? B.n * 0.7 : 0;
 }
 // Reden von Pose zu Pose: schnell hinein, kurz halten, nächste Geste – nie zweimal dieselbe hintereinander
 function redePose(f, t) {
@@ -767,8 +803,8 @@ function applyPose(fig, p) {
     setRot(fig, `${P}Hip${k}`, 0, t, 0); setRot(fig, `${P}Knie${k}`, 0, kn, 0); setRot(fig, `${P}Knoechel${k}`, 0, -(t + kn) * f, 0);
     setRot(fig, `${P}Schulter${k}`, p['x' + k], p['a' + k], 0); setRot(fig, `${P}Ellbogen${k}`, 0, -p['e' + k], 0);
   }
-  setRot(fig, `${P}Torso`, p.roll, p.lean, 0);
-  setRot(fig, `${P}Head`, p.kopfR || 0, p.kopfN || 0, 0);
+  setRot(fig, `${P}Torso`, p.roll, p.lean, p.dreh || 0);
+  setRot(fig, `${P}Head`, p.kopfR || 0, p.kopfN || 0, p.kopfD || 0);
   const drop = Math.min(...['R', 'L'].map(k => r.hz - r.sole - r.thigh * Math.cos(p['t' + k]) - r.shin * Math.cos(p['t' + k] + p['k' + k])));
   const body = fig.nodes[`${P}Body`]; if (body) body.position.set(0, p.ground === false ? 0 : -drop, 0);
 }
@@ -780,7 +816,8 @@ function walkPose(r, ph) {
 function walkPoseRoh(r, ph) {
   const s = Math.sin(ph), c = Math.cos(ph), st = r.stride, kn = r.knee;
   return pose(r, { tR: -st * s, tL: st * s, kR: Math.max(0, c) * kn, kL: Math.max(0, -c) * kn, fR: 1 - 0.4 * Math.max(0, c), fL: 1 - 0.4 * Math.max(0, -c),
-    aR: -0.12 + 0.4 * s, aL: 0.12 - 0.4 * s, eR: 0.12 + Math.max(0, -s) * 0.5, eL: 0.12 + Math.max(0, s) * 0.5, lean: 0.035 + (r.rest ? r.rest.lean || 0 : 0) });
+    aR: -0.12 + 0.4 * s, aL: 0.12 - 0.4 * s, eR: 0.12 + Math.max(0, -s) * 0.5, eL: 0.12 + Math.max(0, s) * 0.5, lean: 0.035 + 0.02 * Math.cos(ph * 2) + (r.rest ? r.rest.lean || 0 : 0),
+    roll: (r.huefte || 0.035) * c, dreh: 0.13 * s, kopfR: -(r.huefte || 0.035) * 0.8 * c, kopfD: -0.11 * s, kopfN: 0.035 * Math.cos(ph * 2 + 0.9) });   // Hüfte schwingt, Schultern drehen gegen die Beine, der Kopf bleibt auf Kurs
 }
 
 // ---------- Fischauge: Tonnenverzeichnung als letzter Bildschritt (freie Kamera, Kameraflüge) ----------
@@ -1027,11 +1064,11 @@ function figurLaden(kind) {
   laedt.add(kind);
   loader.loadAsync(BASE + kind + '.glb' + V).then(g => addFig(kind, g.scene, RIGS[kind] || null), e => console.error('Echtzeit-3D Figur', kind, e));
 }
-// Eigene Figur auf Probe (Extras → „Figur“): Wilma steht, läuft, springt und redet an Bernards Stelle
+// Eigene Helden (Extras → „Figuren“): Wilma, Pelle und Juno stehen, laufen, springen und reden an Stelle der drei
 function figKind(a) {
-  if (a.kind !== 'bernard' || typeof G === 'undefined' || !G.settings.wilma) return a.kind;
-  if (!figs.wilma && !laedt.has('wilma')) { laedt.add('wilma'); try { addFig('wilma', bauWilma(), RIGS.wilma); } catch (e) { console.error('Figur Wilma', e); } }
-  return figs.wilma ? 'wilma' : a.kind;
+  const e = EIGEN[a.kind]; if (!e || typeof G === 'undefined' || !G.settings.eigene) return a.kind;
+  if (!figs[e.id] && !laedt.has(e.id)) { laedt.add(e.id); try { addFig(e.id, e.bau(), e.rig); } catch (x) { console.error('Eigene Figur', e.id, x); } }
+  return figs[e.id] ? e.id : a.kind;
 }
 export function owns(a, roomId) {
   const f = figs[figKind(a)];
@@ -2582,6 +2619,13 @@ function staubTick(R) {
   }
 }
 const _ss = new THREE.Vector3();
+let _bodenTex = null;
+function kontaktSchatten(f) {   // weicher Fleck unter jeder Figur, damit niemand schwebt
+  if (f.fleck) return;
+  if (!_bodenTex) { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, 'rgba(18,8,30,0.85)'); g.addColorStop(0.45, 'rgba(18,8,30,0.5)'); g.addColorStop(1, 'rgba(18,8,30,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); _bodenTex = new THREE.CanvasTexture(c); }
+  const bb = new THREE.Box3().setFromObject(f.root), br = Math.min(0.95, Math.max(0.42, Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * 0.62)), m = new THREE.MeshBasicMaterial({ map: _bodenTex, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  m.userData.outlineParameters = { visible: false }; f.fleck = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m); f.fleck.rotation.x = -Math.PI / 2; f.fleck.position.y = 0.014; f.fleck.scale.set(br * 2, br * 2, 1); f.fleck.renderOrder = 2; f.fleck.castShadow = f.fleck.receiveShadow = false; f.holder.add(f.fleck);
+}
 function sprungSchatten(R, a, id) {   // runder Schatten auf dem, was unter der gesteuerten Figur liegt – zum Zielen beim Springen
   let S = R.sprungSchatten;
   if (!S) {
@@ -2596,6 +2640,57 @@ function sprungSchatten(R, a, id) {   // runder Schatten auf dem, was unter der 
   S.position.copy(_ss); const k = 1 / (1 + ueber * 0.45); S.scale.set(k, k, 1); S.material.opacity = 0.34 * Math.max(0.35, k); S.visible = true;
 }
 // ---------- Wetter im Echtzeit-3D: Regenstriche rund um die Kamera, Spritzer am Boden; an der Villa ein fernes Gewitter ----------
+// Wiesen: Grasbüschel und Blumen wachsen in den ersten Sekunden auf allem, was Wiese heißt und frei ist – und wiegen sich im Wind
+const WIESE = {
+  fgarten: { halm: [0x3fa82e, 0xc8ff6a], blume: [0xff7ae0, 0xffe14a, 0x8ae8ff], x: 13, z: [-17, 2] },
+  garten1776: { halm: [0x4c9a2c, 0xd6f26a], blume: [0xffffff, 0xffd23a, 0xff6a5a], x: 13, z: [-17, 2] },
+  auffahrt: { halm: [0x2c6a48, 0x86c46a], blume: [0xcfc6ff, 0x9a86ff], x: 14, z: [-18, 2] },
+};
+const HALMWIND = { value: 0 };
+function windMat(farbe) {
+  const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: GRAD, side: THREE.DoubleSide }); m.name = 'Wedel'; m.userData.outlineParameters = { visible: false };
+  m.onBeforeCompile = sh => { sh.uniforms.wind = HALMWIND; sh.vertexShader = 'uniform float wind;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    { vec3 io = instanceMatrix[3].xyz; float k = transformed.y * transformed.y * 2.2; transformed.x += k * (sin(wind * 1.7 + io.x * 0.8 + io.z * 0.5) * 0.5 + sin(wind * 3.9 + io.x * 2.1) * 0.18); transformed.z += k * cos(wind * 1.3 + io.z * 0.9) * 0.3; }`); };
+  m.customProgramCacheKey = () => 'wiese'; m.userData.oel = true; return m;
+}
+function faerben(g, fn) { const p = g.attributes.position, c = new Float32Array(p.count * 3), f = new THREE.Color(); for (let i = 0; i < p.count; i++) { fn(p.getY(i), f, i); c[i * 3] = f.r; c[i * 3 + 1] = f.g; c[i * 3 + 2] = f.b; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; }
+const _wr = new THREE.Raycaster(), _wv = new THREE.Vector3(), _wd = new THREE.Vector3(0, -1, 0);
+function wieseTick(R, id, s) {
+  const D = WIESE[id]; if (!D || SPARSAM || HANDY) return; HALMWIND.value = s;
+  let W = R.wiese;
+  if (!W && nurSchnell) return;
+  if (!W) {
+    const unten = new THREE.Color(D.halm[0]), oben = new THREE.Color(D.halm[1]), teile = [];
+    for (let i = 0; i < 7; i++) {   // ein Büschel: sieben gebogene Halme
+      const w = i * 0.9 + 0.3, h = 0.17 + 0.13 * ((i * 37) % 10) / 10, b = 0.024, nx = Math.cos(w), nz = Math.sin(w), pos = [], idx = [];
+      for (let q = 0; q <= 4; q++) { const u = q / 4, aus = 0.03 + 0.13 * u * u, br = b * (1 - u * 0.92); pos.push(nx * aus - nz * br, h * u, nz * aus + nx * br, nx * aus + nz * br, h * u, nz * aus - nx * br); if (q < 4) { const a = q * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, j) => j % 3 === 1 ? 1 : 0), 3)); g.setIndex(idx); teile.push(faerben(g, (y, f) => f.copy(unten).lerp(oben, Math.min(1, y / 0.3))));
+    }
+    const nM = 2600, nB = 150, gras = new THREE.InstancedMesh(mergeGeometries(teile), windMat(), nM); gras.count = 0; gras.frustumCulled = false; gras.receiveShadow = true; R.scene.add(gras);
+    const blumen = D.blume.map(fa => { const t = [], bl0 = new THREE.Color(fa), st = new THREE.CylinderGeometry(0.007, 0.01, 0.26, 5); st.translate(0, 0.13, 0); t.push(faerben(st, (y, f) => f.copy(unten).lerp(oben, 0.4)));
+      for (let i = 0; i < 6; i++) { const g = new THREE.SphereGeometry(1, 8, 6); g.scale(0.034, 0.012, 0.022); g.translate(0.042, 0, 0); g.rotateY(i * Math.PI / 3); g.rotateZ(0.12); g.translate(0, 0.27, 0); t.push(faerben(g, (y, f) => f.copy(bl0))); }
+      const k = new THREE.SphereGeometry(0.02, 8, 6); k.translate(0, 0.278, 0); t.push(faerben(k, (y, f) => f.set(0xffb52a))); const m = new THREE.InstancedMesh(mergeGeometries(t), windMat(), nB); m.count = 0; m.frustumCulled = false; R.scene.add(m); return m; });
+    // Draufsicht: einmal von oben gerendert, Wiese weiß, alles andere schwarz – so wächst nichts durch Wege, Pfützen und Möbel
+    const N = 512, mitte = R.home.position.clone(), breit = D.x * 2, tief = D.z[1] - D.z[0], cz = mitte.z + (D.z[0] + D.z[1]) / 2, ist = o => /Wiese|Gras|Rasen/.test([].concat(o.material).map(m => m.name).join());
+    const oben_ = new THREE.OrthographicCamera(-breit / 2, breit / 2, tief / 2, -tief / 2, 0.1, 9); oben_.position.set(mitte.x, 4.5, cz); oben_.up.set(0, 0, -1); oben_.lookAt(mitte.x, 0, cz); oben_.updateMatrixWorld();
+    const hell = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }), dunkel = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide }), alt = [], weg = [], boden = [];
+    R.scene.traverse(o => { if (o.isSprite || o.isPoints || o.isLine || o.isInstancedMesh || /^Figur_/.test(o.name || '')) { if (o.visible) { weg.push(o); o.visible = false; } } else if (o.isMesh) { alt.push([o, o.material]); const w = ist(o); if (w) boden.push(o); o.material = w ? hell : dunkel; } });
+    const rt = new THREE.WebGLRenderTarget(N, N), pix = new Uint8Array(N * N * 4), hg = R.scene.background, rt0 = renderer.getRenderTarget(), sa = renderer.shadowMap.autoUpdate; R.scene.background = null; renderer.shadowMap.autoUpdate = false;
+    renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 1); renderer.clear(); renderer.render(R.scene, oben_); renderer.readRenderTargetPixels(rt, 0, 0, N, N, pix); renderer.setRenderTarget(rt0); renderer.shadowMap.autoUpdate = sa; R.scene.background = hg; rt.dispose();
+    for (const [o, m] of alt) o.material = m; for (const o of weg) o.visible = true;
+    const frei = (u, v) => { for (const [a, b] of [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]]) { const x = Math.round(u * N) + a, y = Math.round((1 - v) * N) + b; if (x < 0 || y < 0 || x >= N || y >= N || pix[(y * N + x) * 4] < 128) return false; } return true; };
+    W = R.wiese = { gras, blumen, boden, frei, n: 0, max: 5200, mitte };
+  }
+  for (const m of [W.gras, ...W.blumen]) m.visible = !nurSchnell;   // schwache Grafikchips: ohne Gras
+  if (W.n >= W.max || nurSchnell) return;
+  for (let i = 0; i < 90 && W.n < W.max; i++) {
+    W.n++; const zx = W.n * 0.754877 % 1, zz = W.n * 0.569840 % 1; if (!W.frei(zx, zz)) continue;   // gleichmäßig gestreut statt gewürfelt
+    _wv.set(W.mitte.x + (zx - 0.5) * 2 * D.x, 6, W.mitte.z + D.z[0] + (D.z[1] - D.z[0]) * zz); _wr.set(_wv, _wd); _wr.far = 9;
+    const t = _wr.intersectObjects(W.boden, false)[0]; if (!t || t.point.y > 0.9) continue;
+    const blume = W.n % 9 === 0, m = blume ? W.blumen[(W.n / 9 | 0) % W.blumen.length] : W.gras; if (m.count >= m.instanceMatrix.count) continue;
+    const g = (blume ? 0.8 : 0.62) + 0.6 * ((W.n * 0.381966) % 1); _km.compose(t.point, _kq.setFromEuler(_ke.set(0, W.n * 2.4, 0)), _ksk.set(g, g, g)); m.setMatrixAt(m.count++, _km); m.instanceMatrix.needsUpdate = true;
+  }
+}
 function regenTick(R, an, dt) {
   let W = R.regen;
   if (!an) { if (W) W.linien.visible = false; return; }
@@ -2645,9 +2740,10 @@ export function kruemelSetzen(id, liste, weg) {
   const R = rooms[id]; if (!R || !R.ready || !liste.length) return false;
   if (R.kruemel) R.scene.remove(R.kruemel.mesh);
   if (!kruemelGeo) {
-    kruemelGeo = new THREE.IcosahedronGeometry(0.08, 0);
-    kruemelMat = new THREE.MeshToonMaterial({ color: 0xf2b448, emissive: 0x6a3a00, gradientMap: GRAD });
-    kruemelMat.userData.outlineParameters = { thickness: 0.006, color: INK, alpha: 1, visible: true };
+    kruemelGeo = toastForm(0.13, 0.035, 0.012, 2, 5);   // kleine Toastscheiben: helle Krume, dunkle Kruste
+    { const n = kruemelGeo.attributes.normal, c = new Float32Array(n.count * 3), hell = new THREE.Color(0xffdc8c), rand = new THREE.Color(0xc87424); for (let i = 0; i < n.count; i++) { const f = Math.abs(n.getZ(i)) > 0.9 ? hell : rand; c[i * 3] = f.r; c[i * 3 + 1] = f.g; c[i * 3 + 2] = f.b; } kruemelGeo.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
+    kruemelMat = new THREE.MeshToonMaterial({ vertexColors: true, emissive: 0x3a1c00, gradientMap: GRAD });
+    kruemelMat.userData.outlineParameters = { thickness: 0.0035, color: INK, alpha: 1, visible: true };
   }
   const mesh = new THREE.InstancedMesh(kruemelGeo, kruemelMat, liste.length); mesh.frustumCulled = false;
   const punkte = liste.map(([x, y, h]) => { const p = bl(x, y, h + 0.32); if (R.krumm && h > 0.001) p.add(krummVersatz(R.krumm, p.x, p.y, p.z, new THREE.Vector3())); return p; });
@@ -2741,17 +2837,21 @@ export function goldtoastSetzen(id, ort) {
 }
 export function goldtoastWeg(id) { const R = rooms[id]; if (R && R.goldtoast && !R.goldtoast.weg) R.goldtoast.weg = performance.now(); }
 let goldGlanz = null;
+function toastForm(w, tiefe, fase, segFase, seg) {   // Toastscheibe: unten gerade, oben der gewölbte Brotrand
+  const h = w * 0.95, sh = new THREE.Shape(), e = w * 0.12;
+  sh.moveTo(-w / 2 + e, -h / 2); sh.lineTo(w / 2 - e, -h / 2); sh.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + e); sh.lineTo(w / 2, h * 0.14);
+  sh.bezierCurveTo(w * 0.72, h * 0.3, w * 0.62, h * 0.6, w * 0.34, h * 0.57); sh.quadraticCurveTo(0, h * 0.66, -w * 0.34, h * 0.57); sh.bezierCurveTo(-w * 0.62, h * 0.6, -w * 0.72, h * 0.3, -w / 2, h * 0.14);
+  sh.lineTo(-w / 2, -h / 2 + e); sh.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + e, -h / 2);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: tiefe, bevelEnabled: true, bevelThickness: fase, bevelSize: fase, bevelSegments: segFase, curveSegments: seg }); g.center(); return g;
+}
 function goldtoastModell() {
-  const w = 0.42, h = 0.4, sh = new THREE.Shape();   // Toastscheibe: unten gerade, oben der gewölbte Brotrand
-  sh.moveTo(-w / 2, -h / 2); sh.lineTo(w / 2, -h / 2); sh.lineTo(w / 2, h * 0.16);
-  sh.bezierCurveTo(w / 2 + 0.08, h * 0.5, w * 0.26, h * 0.64, 0, h * 0.56);
-  sh.bezierCurveTo(-w * 0.26, h * 0.64, -w / 2 - 0.08, h * 0.5, -w / 2, h * 0.16);
-  sh.lineTo(-w / 2, -h / 2);
-  const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.07, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 3, curveSegments: 10 });
-  geo.center();
-  const gold = new THREE.MeshToonMaterial({ color: 0xffd23a, emissive: 0x7a5200, gradientMap: GRAD }), kruste = new THREE.MeshToonMaterial({ color: 0xe0901c, emissive: 0x4a2a00, gradientMap: GRAD });
+  const geo = toastForm(0.46, 0.08, 0.034, 5, 16);
+  const gold = new THREE.MeshToonMaterial({ color: 0xffc42e, emissive: 0x2e1c00, gradientMap: GRAD }), kruste = new THREE.MeshToonMaterial({ color: 0xd07a14, emissive: 0x241000, gradientMap: GRAD }); gold.name = 'GoldToast'; kruste.name = 'GoldKruste';
   for (const m of [gold, kruste]) m.userData.outlineParameters = { thickness: 0.005, color: INK, alpha: 1, visible: true };
+  if (!SPARSAM && !HANDY) { oelfarbe(gold, false); oelfarbe(kruste, false); }
   const toast = new THREE.Mesh(geo, [gold, kruste]);   // Vorder- und Rückseite gold, der Rand wie Kruste
+  const innen = new THREE.MeshToonMaterial({ color: 0xffe07a, emissive: 0x3a2600, gradientMap: GRAD }); innen.userData.outlineParameters = { visible: false };
+  for (const q of [-1, 1]) { const k = new THREE.Mesh(toastForm(0.34, 0.006, 0.006, 1, 12), innen); k.position.z = 0.075 * q; toast.add(k); }   // hellere Krume auf beiden Seiten
   if (!goldGlanz) {
     const c = document.createElement('canvas'); c.width = c.height = 64; const g2 = c.getContext('2d'), rg = g2.createRadialGradient(32, 32, 2, 32, 32, 32);
     rg.addColorStop(0, 'rgba(255,240,170,1)'); rg.addColorStop(0.35, 'rgba(255,200,80,0.55)'); rg.addColorStop(1, 'rgba(255,180,40,0)');
@@ -2759,7 +2859,7 @@ function goldtoastModell() {
   }
   const sm = new THREE.SpriteMaterial({ map: goldGlanz, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
   sm.userData.outlineParameters = { visible: false };
-  const glanz = new THREE.Sprite(sm); glanz.scale.set(1.5, 1.5, 1);
+  const glanz = new THREE.Sprite(sm); glanz.scale.set(1.35, 1.35, 1); sm.opacity = 0.5; glanz.renderOrder = -1;
   const licht = new THREE.PointLight(0xffc040, 2.2, 3.2, 2);
   const g = new THREE.Group(); g.name = 'Goldtoast'; g.add(glanz, toast, licht); g.userData.keinKrumm = true; g.userData.toast = toast;
   return g;
@@ -3220,7 +3320,7 @@ export function frame(t, actors, pxW, ctx) {
   if (R.kruemel) kruemelStellen(R, s);
   if (R.leben) R.leben.tick(s);
   WIND.value = s;
-  staubTick(R); regenTick(R, !!ctx.regen, dt); gewitterTick(R, t); pfuetzenTick(R, ctx.nass || 0, !!ctx.regen, camera, s);
+  staubTick(R); wieseTick(R, ctx.id, s); regenTick(R, !!ctx.regen, dt); gewitterTick(R, t); pfuetzenTick(R, ctx.nass || 0, !!ctx.regen, camera, s);
   schilderTick(R);
   if (R.req) requisitenBewegen(R.req, s, ctx);
   if (R.home) kartenStellen(R, ctx.karten);
@@ -3250,6 +3350,7 @@ export function frame(t, actors, pxW, ctx) {
     const f = figs[figKind(a)]; if (!f || !a.visible || !owns(a, ctx.id)) continue;
     seen.add(f.id);
     if (f.holder.parent !== R.scene) R.scene.add(f.holder);
+    kontaktSchatten(f); f.fleck.visible = !(Math.abs(a._vz3d || 0) > 0.15 || (a._z3d || 0) > 0.02 || f.holder.position.y > 0.4);
     if (a.id === curId() && a._checkpointRoom3d !== ctx.id) {
       a._checkpointRoom3d = ctx.id; a._z3d = 0; a._vz3d = 0; a._checkpoint3d = [a.x, a.y, 0]; a._frei3d = null;
     }
@@ -3405,7 +3506,9 @@ export function frame(t, actors, pxW, ctx) {
         }
       }
       if (!a.talking) f.rede = null;
+      umschauen(f, p0, t, !a.walking && !a.talking && !a.pose && !(mf && mf.m) && !a._vorT3d && !a._wurf3d && Math.abs(a._vz3d || 0) < 0.15);
       applyPose(f, schwingen(f, p0, dt, a._vorT3d || a._wurf3d || a._flitz3d || a._schub3d || Math.abs(a._vz3d || 0) > 0.15 ? 'luft' : a.walking ? 'gang' : 'stand'));
+      loseTeile(f, dt);
       const m = f.nodes[f.rig.mouth];
       if (m) {   // Mund: Silbentakt beim Reden; bei Staunen/Ekel fällt die Kinnlade richtig herunter
         const b = f.base[f.rig.mouth].s, ki = mf ? (mf.kinn || 0) : 0;
@@ -3414,8 +3517,15 @@ export function frame(t, actors, pxW, ctx) {
       }
       f.blinkT -= dt; const blink = f.blinkT < 0;
       if (f.blinkT < -130) f.blinkT = 2200 + Math.random() * 3500;
-      const pop = mf ? 1 + mf.pop * (f.id === 'wilma' ? 0.4 : 1.25) : 1;   // Glubschaugen
-      for (const e of f.rig.eyes) { const o = f.nodes[e]; if (o) { const b = f.base[e].s; o.scale.set(b.x * pop, (blink && pop === 1 ? 0.12 : 1) * b.y * pop, b.z * pop); } }
+      const pop = mf ? 1 + mf.pop * (f.rig.lider ? 0.4 : 1.25) : 1;   // Glubschaugen
+      for (const e of f.rig.eyes) { const o = f.nodes[e]; if (o) { const b = f.base[e].s; o.scale.set(b.x * pop, (blink && pop === 1 && !f.rig.lider ? 0.12 : 1) * b.y * pop, b.z * pop); } }
+      if (f.rig.lider) {   // echte Lider: weich zuklappen, bei Schreck weit aufreißen, bei Wut halb zukneifen
+        const m = mf && mf.m ? mf.m.kind : '', auf = pop > 1.02 ? 1.15 : m === 'wut' || m === 'ekel' ? -0.32 : m === 'freude' ? -0.12 : 0, zu = blink ? 1 : 0;
+        f.lidS = (f.lidS || 0) + (zu - (f.lidS || 0)) * Math.min(1, dt / 38); f.aufS = (f.aufS || 0) + (auf - (f.aufS || 0)) * Math.min(1, dt / 90);
+        for (const n of f.rig.lider) { const o = f.nodes[n], r0 = f.base[n]; if (o) { const offen = 2 * Math.atan2(r0.q.z, r0.q.w) + f.aufS * 0.75; o.rotation.set(0, 0, offen + (-1.42 - offen) * f.lidS); } }
+        f.blS = f.blS || [0, 0]; f.blS[0] += ((f.augenD || 0) - f.blS[0]) * Math.min(1, dt / 35); f.blS[1] += ((f.augenN || 0) - f.blS[1]) * Math.min(1, dt / 35);
+        for (const n of f.rig.baelle) { const o = f.nodes[n]; if (o) o.rotation.set(0, f.blS[0], -f.blS[1]); }
+      }
     } else {
       // Nebenfiguren ohne Gelenke: der ganze Körper spielt mit – wiegen und atmen im Stand, beim Reden wippen, stauchen und kippen
       const G_ = f.gast || (f.gast = { b: 0, n: 0, r: 0, ph: (a.x * 7.3) % 6.28 }), weich = Math.min(1, dt / 110), rd = a.talking ? 1 : 0;
