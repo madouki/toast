@@ -578,12 +578,34 @@ let LAMPE = 0.84;
 // Glanzbänder auf Gold und Metall, Wände werden zum Boden hin dunkler. Das Muster hängt am Teil, nicht am Bild ----------
 const OEL = { stark: { value: 1 }, schraffur: { value: 1 } };
 const OEL_METALL = /Gold|Messing|Metall|Chrom|Stahl|Kupfer|Silber|Eisen|Lack|Blech|Krone/i, OEL_NICHT = /Himmel|Landschaft|Zifferblatt|Zettel|Tafel|Plakat|Gemaelde|Dia\b|Wasser|Meer|Glas|Schild|Leinwand|Bildschirm|Auge|Pupille/i;
+// Was ein Teil ist, verrät der Materialname aus Blender: Holz bekommt Maserung und Astlöcher, Stoff ein Gewebe, Stein Sprenkel
+// und Risse, Laub helle Blatttupfer, Metall gebürstete Kratzer, alles andere einen weichen Lackglanz
+const STOFFART = [
+  ['holz', /holz|T(?:ae|ue)fel|Balken|Stamm|Rinde|Schiff(?!Licht|Creme)|Kiste|Stuhl|Brett|Leiste|Traeger|Fensterrahmen|_Laden|Sperr|Dixi(?!Rohr)/i],
+  ['stoff', /Sofa|Teppich|Vorhang|Filz|Banner|Segel|Polster|Kissen|Binde|Bezug|Fahne|Wimpel/i],
+  ['stein', /Stein|Fels|Mars|Berg|Kamin|_Turm|Mauer|_Wand|Putz|Sockel|Huegel|Platte|Schacht/i],
+  ['laub', /Laub|Blatt|Kraut|Busch|Gras|Stielgruen|Hecke/i],
+];
+const STOFF_GLSL = {
+  holz: `float hq = ow2.x * 11.0 + oelN(vec2(ow2.x * 2.1, ow2.y * 0.55)) * 5.5, ring = abs(fract(hq) - 0.5) * 2.0;
+        float faser = oelN(vec2(ow2.x * 60.0, ow2.y * 2.4)) - 0.5; vec2 az = floor(ow2 * vec2(1.7, 0.8)), af = fract(ow2 * vec2(1.7, 0.8)) - 0.5; float ast = oelH(az + 3.7); vec2 ad = (af - (vec2(oelH(az), oelH(az + 9.1)) - 0.5) * 0.5) * vec2(1.0, 1.7); float al = length(ad);
+        diffuseColor.rgb *= 1.0 + kn * ((smoothstep(0.1, 0.9, ring) - 0.6) * 0.44 + faser * 0.42);
+        if (ast > 0.72) { diffuseColor.rgb *= mix(1.0, 0.52, kn * (1.0 - smoothstep(0.035, 0.06, al))); diffuseColor.rgb *= 1.0 + kn * 0.22 * sin(al * 120.0) * (1.0 - smoothstep(0.05, 0.17, al)); }`,
+  stoff: `vec2 wb = ow2 * 85.0; float web = sin(wb.x) * sin(wb.y); diffuseColor.rgb *= 1.0 + kn * nahK * web * 0.26; diffuseColor.rgb *= 1.0 + kn * (oelN(ow2 * 5.0) - 0.5) * 0.4;`,
+  stein: `float sp = oelH(floor(ow2 * 34.0)); diffuseColor.rgb *= 1.0 + kn * nahK * (smoothstep(0.9, 0.96, sp) * 0.28 - smoothstep(0.08, 0.03, sp) * 0.26); float ri = abs(oelN(ow2 * 1.3 + oelN(ow2 * 3.7) * 0.9) - 0.5);
+        diffuseColor.rgb *= 1.0 - kn * 0.34 * (1.0 - smoothstep(0.004, 0.016, ri)) * smoothstep(0.42, 0.6, oelN(ow2 * 0.8 + 5.0)); diffuseColor.rgb *= 1.0 + kn * (oelN(ow2 * 2.6 + 8.0) - 0.5) * 0.46;`,
+  laub: `vec2 lz = ow2 * 7.5 + oelN(ow2 * 2.0) * 1.6, lg = floor(lz), lf = fract(lz) - 0.5; float lw = oelH(lg) * 6.28; lf = mat2(cos(lw), -sin(lw), sin(lw), cos(lw)) * lf; float bl_ = 1.0 - smoothstep(0.16, 0.2, abs(lf.x) + lf.y * lf.y * 1.5);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.42, 1.34, 0.82) + vec3(0.02, 0.035, 0.0), kn * bl_ * step(0.45, oelH(lg + 2.3)) * 0.75); diffuseColor.rgb *= 1.0 + kn * (oelN(ow2 * 2.2) - 0.5) * 0.45;`,
+  metall: `diffuseColor.rgb *= 1.0 + kn * nahK * (oelN(vec2(ow2.x * 3.0, ow2.y * 95.0)) - 0.5) * 0.20;`,
+  lack: `diffuseColor.rgb *= 1.0 + kn * (oelN(ow2 * 3.4) - 0.5) * 0.10;`,
+};
+const stoffArt = m => { const n = (m.name || '').replace(/Tue?r/, 'Holz'); if (OEL_METALL.test(n)) return 'metall'; const t = STOFFART.find(([, re]) => re.test(n)); return t ? t[0] : /Haut|Haar|Fell|Flamme|Feuer|Neon|Leucht|Licht|Wolke|Gischt|Stern/.test(n) ? '' : 'lack'; };
 function oelfarbe(m, figur) {
   if (!m || !m.isMeshToonMaterial || m.userData.oel || m.transparent || OEL_NICHT.test(m.name || '')) return;
   m.userData.oel = true;
   const eigen = k => Object.prototype.hasOwnProperty.call(m, k), alt = eigen('onBeforeCompile') ? m.onBeforeCompile : null, altKey = eigen('customProgramCacheKey') ? m.customProgramCacheKey : null;
   const haut = /Haut|Nase|Wange/.test(m.name || ''), glanz = /Haar|Schuh|Kappe|Brille|Knopf|Lippe|Koerper|Gold|Stahl/.test(m.name || '');
-  const metall = OEL_METALL.test(m.name || ''), kraft = (figur ? 0.55 : m.map ? 0.65 : 1.35).toFixed(2);
+  const metall = OEL_METALL.test(m.name || ''), kraft = (figur ? 0.55 : m.map ? 0.65 : 1.35).toFixed(2), art = figur || m.map ? '' : stoffArt(m);
   m.onBeforeCompile = (sh, ren) => {
     if (alt) alt.call(m, sh, ren);
     sh.uniforms.oelStark = OEL.stark; sh.uniforms.oelStrich = OEL.schraffur;
@@ -605,12 +627,17 @@ function oelfarbe(m, figur) {
         diffuseColor.rgb *= 1.0 + ok * (fleck * 0.5 + strich * 0.24 * fern);
         diffuseColor.rgb += ok * fleck * vec3(0.05, 0.004, -0.06) * (0.4 + diffuseColor.rgb);
         diffuseColor.rgb *= mix(1.0, ${figur ? '0.86 + 0.14 * smoothstep(0.0, 1.1, vOelY)' : '0.74 + 0.26 * smoothstep(-0.02, 0.85, vOelY)'}, oelStark * ${figur ? '1.0' : 'smoothstep(0.04, 0.12, vOelY)'});
+        ${art ? `{ vec2 ow2 = os; float kn = oelStark * (1.0 - smoothstep(12.0, 30.0, vViewPosition.z)), nahK = 1.0 - smoothstep(3.5, 9.0, vViewPosition.z); ${STOFF_GLSL[art]} }` : ''}
       }`).replace('#include <opaque_fragment>', `if (oelStark > 0.0) {
         ${metall ? `vec3 mr = reflect(-normalize(vViewPosition), normalize(normal));   // Glanzband wie gemaltes Metall
         outgoingLight *= 0.74 + 0.5 * smoothstep(-0.35, 0.55, mr.y); outgoingLight += (0.35 + diffuseColor.rgb) * smoothstep(0.62, 0.68, mr.y) * (1.0 - smoothstep(0.84, 0.88, mr.y)) * 0.42;` : ''}
         ${figur ? `{ vec3 fn = normalize(normal), fv = normalize(vViewPosition), fl = normalize(vec3(-0.45, 0.75, 0.6)); float hell = dot(fn, fl);   // Formlicht: Figuren wirken rund statt ausgeschnitten
           outgoingLight *= mix(${haut ? 'vec3(0.88, 0.70, 0.72)' : 'vec3(0.70, 0.66, 0.82)'}, vec3(1.0), smoothstep(-0.55, 0.65, hell));
           float gl = pow(max(dot(fn, normalize(fl + fv)), 0.0), ${glanz ? '46.0' : '16.0'}); outgoingLight += vec3(1.0, 0.95, 0.9) * ${glanz ? 'smoothstep(0.25, 0.55, gl) * 0.5' : 'gl * 0.07'}; }` : ''}
+        ${art ? `{ vec3 nn = normalize(normal), nv = normalize(vViewPosition), nw = inverseTransformDirection(nn, viewMatrix);   // Oberseiten warm und hell, Unterseiten kühl: Kästen bekommen Kanten
+          outgoingLight *= mix(vec3(0.80, 0.78, 0.92), vec3(1.10, 1.07, 0.98), smoothstep(-0.6, 0.9, nw.y)); outgoingLight *= 1.0 + 0.07 * nw.x;
+          float gz = pow(max(dot(nn, normalize(normalize(vec3(-0.4, 0.8, 0.55)) + nv)), 0.0), ${art === 'lack' ? '54.0' : art === 'metall' ? '80.0' : '18.0'}); outgoingLight += vec3(1.0, 0.96, 0.9) * ${art === 'lack' ? 'smoothstep(0.3, 0.6, gz) * 0.30' : art === 'metall' ? 'smoothstep(0.3, 0.6, gz) * 0.55' : art === 'holz' ? 'gz * 0.10' : 'gz * 0.03'};
+          outgoingLight += diffuseColor.rgb * pow(1.0 - max(dot(nn, nv), 0.0), 3.0) * ${art === 'stoff' ? '0.55' : '0.22'}; }` : ''}
         float oh = dot(outgoingLight, vec3(0.333)) / max(0.04, dot(diffuseColor.rgb, vec3(0.333)));
         vec2 ost = oelFlaeche(); float ol = (ost.x + ost.y) * ${figur ? '34.0' : '15.0'} + oelN(ost * 3.0) * 1.4, ob = fwidth(ol);
         float linie = smoothstep(0.30 + ob, 0.30 - ob, abs(fract(ol) - 0.5)) * (1.0 - smoothstep(0.22, 0.5, ob));   // Tusche-Schraffur, wo wenig Licht hinkommt
@@ -618,10 +645,26 @@ function oelfarbe(m, figur) {
       }
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => (altKey ? altKey.call(m) : alt ? alt.toString() : '') + '|oel' + (figur ? 'f' : '') + (metall ? 'm' : '') + (haut ? 'h' : '') + (glanz ? 'g' : '') + kraft;
+  m.customProgramCacheKey = () => (altKey ? altKey.call(m) : alt ? alt.toString() : '') + '|oel' + (figur ? 'f' : '') + (metall ? 'm' : '') + (haut ? 'h' : '') + (glanz ? 'g' : '') + art + kraft;
   m.needsUpdate = true;
 }
+// Kantenlicht: helle Pinselstriche auf den Kanten von Möbeln, Kisten, Balken und Maschinen – Kästen wirken gefast statt ausgeschnitten
+const KANTEN_MAT = new Map();
+function kantenLicht(R) {
+  const ziele = []; let summe = 0;
+  R.scene.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || o.userData.kanten || Array.isArray(o.material) || !o.material.isMeshToonMaterial || o.material.transparent || !o.geometry.attributes.position) return;
+    for (let p = o; p; p = p.parent) if (/^Figur_/.test(p.name || '')) return;
+    const n = o.material.name || '', art = stoffArt(o.material); if (!art || (art === 'lack' && o.material.color.r + o.material.color.g + o.material.color.b < 0.25) || art === 'laub' || art === 'stoff' || OEL_NICHT.test(n) || /Konfetti|Kuh|Boden|Berg|Huegel|Mars|Meer|Punkt|Tau|City/.test(n)) return; ziele.push([o, art]); });
+  for (const [o, art] of ziele) {
+    const zahl = (o.geometry.index || o.geometry.attributes.position).count; if (zahl > 60000 || summe > 700000) continue; summe += zahl; o.userData.kanten = true;
+    const g = new THREE.EdgesGeometry(o.geometry, 48); if (!g.attributes.position.count) { g.dispose(); continue; }
+    const c = o.material.map ? new THREE.Color(0xffe0b0) : o.material.color.clone().lerp(_farbe.setHex(0xfff0d0), art === 'metall' ? 0.62 : 0.42), key = c.getHex() + art; let m = KANTEN_MAT.get(key);
+    if (!m) { m = new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: o.material.map ? 0.28 : art === 'metall' ? 0.7 : 0.5, depthWrite: false }); m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  gl_Position = projectionMatrix * vec4(mvPosition.xyz * 0.9982, 1.0);'); }; KANTEN_MAT.set(key, m); }
+    const l = new THREE.LineSegments(g, m); l.name = 'Kantenlicht'; l.raycast = () => {}; l.renderOrder = 1; o.add(l);
+  }
+}
 function oelAuftragen(R) {
+  kantenLicht(R);
   R.scene.traverse(o => { if (!o.isMesh || o.isSkinnedMesh) return; let f = false; for (let p = o; p && !f; p = p.parent) f = /^Figur_/.test(p.name || ''); for (const m of [].concat(o.material)) oelfarbe(m, f); });
 }
 function stimmungBauen(R, id) {
