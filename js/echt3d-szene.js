@@ -3414,7 +3414,7 @@ export function frame(t, actors, pxW, ctx) {
       }
       f.blinkT -= dt; const blink = f.blinkT < 0;
       if (f.blinkT < -130) f.blinkT = 2200 + Math.random() * 3500;
-      const pop = mf ? 1 + mf.pop * 1.25 : 1;   // Glubschaugen
+      const pop = mf ? 1 + mf.pop * (f.id === 'wilma' ? 0.4 : 1.25) : 1;   // Glubschaugen
       for (const e of f.rig.eyes) { const o = f.nodes[e]; if (o) { const b = f.base[e].s; o.scale.set(b.x * pop, (blink && pop === 1 ? 0.12 : 1) * b.y * pop, b.z * pop); } }
     } else {
       // Nebenfiguren ohne Gelenke: der ganze Körper spielt mit – wiegen und atmen im Stand, beim Reden wippen, stauchen und kippen
