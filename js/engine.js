@@ -35,7 +35,7 @@ const G = {
   busy: 0, speech: null, dialog: null, menu: null, note: null, caption: null, viewRoom: null,
   fade: 0, fadeFrom: 0, fadeTarget: 0, fadeStart: 0, fadeDur: 1, fadeRes: null, fadeMode: 'iris', irisX: W / 2, irisY: SH / 2, warpLabel: '', warpCol: '#ffd23a',
   mouse: { x: W / 2, y: SH / 2 }, pointer: 'mouse', flash: {}, fast: false, skipAll: false,
-  settings: { music: true, voice: false, babble: true, fullscreen: true, retro: false, echt3d: true, lang: 'de' }, titleBtns: [], menuBtns: [], saved: null,
+  settings: { music: true, voice: false, babble: true, fullscreen: true, retro: false, echt3d: true, eigene: true, lang: 'de' }, titleBtns: [], menuBtns: [], saved: null,
   reveal: 0, fly: [], shake: { until: 0, mag: 0 }, ach: {}, achToast: null, nextBlip: 0, fsTried: false,
   parts: [], ripples: [], quality: 1, fpsAvg: 16.7, fpsGate: 0,
   motes: [], moteKind: null, storm: null, neon: null, bark: null, barkNext: 0, idleSince: 0, lastClick: null,
@@ -1717,7 +1717,7 @@ function loadSave() { try { const raw = localStorage.getItem(SAVE_KEY); return r
 function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ok */ } }
 function saveSettings() { try { localStorage.setItem(SET_KEY, JSON.stringify(G.settings)); } catch (e) { /* ok */ } }
 function loadSettings() {
-  try { const s = JSON.parse(localStorage.getItem(SET_KEY) || 'null'); if (s) { Object.assign(G.settings, s); if (s.wilma && s.eigene == null) G.settings.eigene = true; delete G.settings.wilma; } } catch (e) { /* ok */ }
+  try { const s = JSON.parse(localStorage.getItem(SET_KEY) || 'null'); if (s) { Object.assign(G.settings, s); if (s.eigene == null) G.settings.eigene = !!s.wilma;   /* wer schon gespielt hat, behält seine Helden */ delete G.settings.wilma; } } catch (e) { /* ok */ }
   try {
     if (localStorage.getItem(ECHT3D_DEFAULT_KEY) !== '1') {
       G.settings.echt3d = true;
