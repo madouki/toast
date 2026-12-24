@@ -35,7 +35,7 @@ const KAMPF = (() => {
   const FARBEN = { fies: [0xb01848, 0x5a0828, 0xffb0a0], dick: [0x7a1420, 0x3a0610, 0xffa060], spuck: [0x4f8a1c, 0x24480a, 0xe8ff9a], boss: [0x8a35c8, 0x4a1478, 0xf0c8ff], nett: [0xff8ac8, 0xd84890, 0xffe4f4] };
   function faerben(g, art) {
     const [k, l, n] = FARBEN[art];
-    for (const [rolle, m] of g.userData.mats) m.color.setHex(rolle === 'Lippe' ? l : rolle === 'Napf' ? n : rolle === 'Mund' ? 0x1a0418 : k);
+    if (g.userData.knaeck || g.userData.knaeckchen) { for (const [rolle, m] of g.userData.mats) if (rolle && KNAECK_FARBEN[art]) m.color.setHex(KNAECK_FARBEN[art]); } else for (const [rolle, m] of g.userData.mats) m.color.setHex(rolle === 'Lippe' ? l : rolle === 'Napf' ? n : rolle === 'Mund' ? 0x1a0418 : k);
     for (const b of g.userData.brauen) b.visible = art !== 'nett';
     for (const p of g.userData.pupillen) p.scale.setScalar(art === 'nett' ? 1.5 : 1);
   }
@@ -56,8 +56,47 @@ const KAMPF = (() => {
     }
     return g;
   }
+  // Mit den eigenen Helden kämpft die Baronin von Knäck selbst, ihre Fieslinge sind Knäckchen
+  const eigenAn = () => !!(G.settings.eigene && G.settings.echt3d && A && A.eigen);
+  const KNAECK_FARBEN = { fies: 0xe8a0a0, dick: 0xb87868, spuck: 0xb4d890, nett: 0xffe2c0 };
+  function schattenKreis(r) { const { THREE } = A, s = new THREE.Mesh(new THREE.CircleGeometry(r, 20), ohne(new THREE.MeshBasicMaterial({ color: 0x140a20, transparent: true, opacity: 0.3, depthWrite: false }))); s.rotation.x = -Math.PI / 2; s.position.y = 0.012; s.renderOrder = 2; return s; }
+  function alleMats(leib) { const m = new Map(); leib.traverse(o => { if (!o.isMesh) return; o.material = [].concat(o.material).map(x => { if (!m.has(x)) { const k = x.clone(); if (x.userData.outlineParameters) k.userData.outlineParameters = { ...x.userData.outlineParameters }; m.set(x, k); } return m.get(x); })[0]; }); return m; }
+  function knaeckBoss() {
+    const { THREE } = A, g = new THREE.Group(), innen = new THREE.Group(), leib = A.eigen('purple'), box = new THREE.Box3().setFromObject(leib), k = 2.75 / (box.max.y - box.min.y); leib.scale.setScalar(k); leib.position.y = -box.min.y * k;
+    const mats = [...alleMats(leib).values()].filter(m => m.emissive).map(m => ['', m]), n = {}; leib.traverse(o => { if (o.name) n[o.name] = o; }); innen.add(leib); g.add(innen); const sch = schattenKreis(0.95); g.add(sch);
+    g.userData = { innen, mats, brauen: [], pupillen: [], sch, keinKrumm: true, knaeck: n }; g.name = 'Figur_fiesling'; return g;
+  }
+  function knaeckTick(e, u) {   // Arme, Beine, Umhang und Lider der Riesin
+    const n = u.knaeck, t = uhr * 0.001, zu = e.zu, setz = (k, x, y, z) => { if (n[k]) n[k].rotation.set(x, y, z); }; const s = (a, b) => u.pose ? (u.pose[a] = (u.pose[a] || 0) + (b - (u.pose[a] || 0)) * 0.18) : 0; u.pose = u.pose || {};
+    let aR = 0.5, aL = 0.15, eR = 0.9, eL = 0.5, xR = 0.35, xL = 0.35, lid = 0.25; const w = Math.sin(t * 5);
+    if (zu === 'anlauf' || zu === 'rufen' || zu === 'auftritt') { aR = 2.6 + 0.15 * w; eR = 0.35; xR = 0.35; aL = 0.4; eL = 1.3; }
+    else if (zu === 'sturm') { aR = 1.45; eR = 0.05; xR = 0.05; aL = -0.7; eL = 0.3; }
+    else if (zu === 'pusten') { aR = 0.6; aL = 1.7; eL = 1.1; xL = 0.1; }
+    else if (zu === 'huepf') { aR = 1.9 + 0.5 * w; aL = 1.9 - 0.5 * w; xR = xL = 0.9; }
+    else if (zu === 'baff') { aR = 0.1 + 0.1 * w; aL = 0.1 - 0.1 * w; eR = eL = 0.2; xR = xL = 0.25; lid = 0.75; }
+    else if (zu === 'besiegt') { aR = 2.5 + 0.25 * w; aL = 2.5 - 0.25 * w; xR = xL = 0.5; eR = eL = 0.2; lid = 0; }
+    setz('KR_SchulterR', -s('xR', xR), 0, s('aR', aR)); setz('KR_SchulterL', s('xL', xL), 0, s('aL', aL)); setz('KR_EllbogenR', 0, 0, s('eR', eR)); setz('KR_EllbogenL', 0, 0, s('eL', eL));
+    const l = s('lid', lid); for (const k of ['RK_LidL', 'RK_LidR']) if (n[k]) { if (n[k].userData.r0 == null) n[k].userData.r0 = n[k].rotation.z; n[k].rotation.z = n[k].userData.r0 - l * 0.7; }
+    const lauf = zu === 'sturm' ? Math.sin(t * 26) * 0.9 : e.z > 0 ? 0.6 : 0; for (const [k, v] of [['KR_HipR', 1], ['KR_HipL', -1]]) if (n[k]) n[k].rotation.z = lauf * (zu === 'sturm' ? v : 1);
+    if (n.KR_Umhang) n.KR_Umhang.rotation.z = -0.05 - (zu === 'sturm' ? 0.55 : 0) - Math.max(-0.2, Math.min(0.5, -e.vz * 0.05)) + 0.04 * Math.sin(t * 3); if (n.KR_Head) n.KR_Head.rotation.x = zu === 'baff' ? 0.22 * w : 0.03 * w;
+  }
+  let knVorlage = null;
+  function knaeckchen(typ, aera) {
+    const { THREE } = A, dick = typ === 'dick', g = new THREE.Group(), innen = new THREE.Group(); if (!knVorlage) knVorlage = A.eigen('knaeckchen'); const leib = knVorlage.clone(true), s = dick ? 1.7 : typ === 'spuck' ? 1.1 : 0.95;
+    leib.scale.set(s, s, s * (dick ? 1.25 : typ === 'spuck' ? 0.8 : 1)); innen.add(leib);
+    const mats = []; for (const m of alleMats(leib).values()) if (m.emissive) mats.push([m.map ? 'Koerper' : '', m]);
+    const weiss = toon(0xfff6e0, 0x3a3420), schwarz = ohne(new THREE.MeshBasicMaterial({ color: 0x1a0a18 })), braue = toon(0x5a2a18), brauen = [], pupillen = [], kopf = new THREE.Group(); kopf.position.set(0.08 * s, 0.73 * s, 0);
+    for (const v of [-1, 1]) {
+      const r = v < 0 ? 0.1 : 0.115, au = new THREE.Mesh(new THREE.SphereGeometry(r * s, 14, 12), weiss); au.scale.x = 0.7; au.position.z = v * 0.105 * s; kopf.add(au);
+      const pu = new THREE.Mesh(new THREE.SphereGeometry(0.045 * s, 10, 8), schwarz); pu.position.set(0.055 * s, -0.01 * s, v * 0.085 * s); kopf.add(pu); pupillen.push(pu);
+      const br = new THREE.Mesh(new THREE.CapsuleGeometry(0.022 * s, 0.15 * s, 4, 8), braue); br.position.set(0.075 * s, 0.1 * s, v * 0.1 * s); br.rotation.x = Math.PI / 2 - v * 0.5; kopf.add(br); brauen.push(br);
+    }
+    innen.add(kopf); const hu = hut(typ, aera, s); hu.position.set(0, 0.99 * s, -0.08 * s); hu.rotation.set(0.12, 0, 0.1); innen.add(hu); g.add(innen); const sch = schattenKreis(dick ? 0.6 : 0.32); g.add(sch);
+    g.userData = { innen, mats, brauen, pupillen, sch, keinKrumm: true, knaeckchen: 1 }; g.name = 'Figur_fiesling'; return g;
+  }
   function gegnerModell(typ, aera) {
     const dick = typ === 'dick' || typ === 'boss';
+    if (eigenAn()) return typ === 'boss' ? knaeckBoss() : knaeckchen(typ, aera);
     const { THREE } = A, g = new THREE.Group(), innen = new THREE.Group(), leib = vorlage.clone(true), mats = [];
     const eigen = new Map();
     leib.traverse(o => {
@@ -282,6 +321,7 @@ const KAMPF = (() => {
       if (durch || e.durch) { e.durch = durch; e.g.traverse(o => { if (o.isMesh && o !== e.g.userData.sch) for (const m of [].concat(o.material)) { if (m.transparent !== durch) { m.transparent = durch; m.needsUpdate = true; } m.opacity = durch ? e.klar : 1; if (m.userData.outlineParameters) m.userData.outlineParameters.alpha = durch ? e.klar : 1; } }); }
     }
     // ---------- Bild ----------
+    if (e.g.userData.knaeck) knaeckTick(e, e.g.userData);
     const u = e.g.userData, pl = e.platsch ? Math.min(1, (uhr - e.platsch) / 300) : 1; let sy = 1, kipp = 0, wackel = 0;
     if (pl < 1) sy *= 1 - 0.32 * Math.exp(-pl * 4) * Math.cos(pl * 12);
     if (e.z > 0) sy *= 1 + Math.max(-0.12, Math.min(0.22, e.vz * 0.05));
@@ -361,6 +401,11 @@ const KAMPF = (() => {
     switch (e.zu) {
       case 'auftritt': if (boden && !e.da) { e.da = 1; Sound.sfx('stampf'); shake(500, 9); splittern(K, e.x, e.y, 0.1, 20, 2); } if (uhr > e.t && boden) e.zu = 'waehlen'; return zu;
       case 'waehlen': {
+        const fest = Math.hypot(e.x - (e.altX ?? 1e9), e.y - (e.altY ?? 1e9)) < 0.25; e.altX = e.x; e.altY = e.y; e.steckt = fest ? (e.steckt || 0) + 1 : 0;
+        if (e.steckt >= 2 && d > 1.6) {   // hängt an einem Möbel fest: mit einem großen Satz zurück auf die Bühne
+          let zx = q[0], zy = q[1]; for (let v = 0; v < 40; v++) { const w = Math.random() * 6.283, r = 1.7 + v * 0.05, nx = q[0] + Math.cos(w) * r, ny = q[1] + Math.sin(w) * r; if (frei(R, id, nx, ny)) { zx = nx; zy = ny; break; } }
+          e.steckt = 0; e.zu = 'satz'; e.vz = 9; e.sx = (zx - e.x) / 1.1; e.sy = (zy - e.y) / 1.1; Sound.sfx('boing'); return zu;
+        }
         const plan = [['huepf', 'sturm'], ['spuck', 'huepf', 'sturm'], ['spuck', 'sturm', 'huepf', 'spuck']][phase - 1], was = plan[e.plan++ % plan.length];
         if (phase > boss.gerufen + 1) { boss.gerufen++; e.zu = 'rufen'; e.t = uhr + 900; Sound.sfx('bruell'); return zu; }
         if (was === 'huepf') { e.zu = 'huepf'; e.rest = phase; e.naechst = uhr + 500; Sound.sfx('evillaugh'); }
@@ -368,6 +413,7 @@ const KAMPF = (() => {
         else { e.zu = 'pusten'; e.t = uhr + 600; e.rest = phase; Sound.sfx('fiesAus'); }
         return zu;
       }
+      case 'satz': if (boden && e.vz <= 0) { ring(R, K, e.x, e.y); Sound.sfx('stampf'); shake(300, 7); e.zu = 'baff'; e.t = uhr + 1500; return null; } e.x += e.sx * sek; e.y += e.sy * sek; return zu;
       case 'rufen':
         if (uhr > e.t) { for (let i = 0; i < 2; i++) { let x = e.x, y = e.y; for (let v = 0; v < 30; v++) { const w = Math.random() * 6.28, nx = e.x + Math.cos(w) * 2.2, ny = e.y + Math.sin(w) * 2.2; if (frei(R, id, nx, ny)) { x = nx; y = ny; break; } } const m = dazu(R, K, id, i && phase === 3 ? 'spuck' : 'fies', x, y, -1, false); m.zu = 'huh'; m.t = uhr + 500; m.vz = 4; } wort(R, K, 'HER ZU MIR!', e.x, e.y, 3, '#e3a6ff', 1.4); e.zu = 'waehlen'; }
         return zu;
@@ -497,13 +543,20 @@ const KAMPF = (() => {
   const blinkt = () => { const d = jetzt() - S.schaden; return d < SCHONZEIT && d > 120 && Math.floor(d / 90) % 2 === 1; };
 
   // ---------- Anzeige ----------
-  function scheibe(x, y, s, voll) {
+  function scheibe(x, y, s, voll) {   // Leben: Toastscheiben mit Kruste, Krume und Glanz; verlorene sind nur noch ein Abdruck
     cx.save(); cx.translate(x, y); cx.scale(s, s); cx.rotate(-0.06);
-    S_(voll ? '#c8792a' : 'rgba(30,16,44,0.75)', voll ? '#3a1c06' : '#6a5490', 13); if (voll) S_('#f8d98e', null, 9.5); cx.restore();
+    if (!voll) { S_('rgba(20,8,40,0.7)', 'rgba(170,130,230,0.55)', 12.5); cx.restore(); return; }
+    cx.lineJoin = 'round'; S_('#190726', '#190726', 13, 5); S_(grad(cx, 0, -14, 0, 14, [[0, '#f0a040'], [1, '#a85518']]), null, 13); S_(grad(cx, 0, -10, 0, 10, [[0, '#fff0b8'], [1, '#f2c260']]), null, 9.4);
+    cx.beginPath(); cx.roundRect(-4.5, -4, 8, 7.5, 2); cx.fillStyle = '#ffe23a'; cx.fill(); cx.beginPath(); cx.roundRect(-3.4, -3, 3.6, 2, 1); cx.fillStyle = 'rgba(255,255,255,0.9)'; cx.fill(); cx.restore();   // Butter
   }
-  function S_(fuell, rand, r) {
+  function S_(fuell, rand, r, breit = 2) {
     cx.beginPath(); cx.moveTo(-r, r); cx.lineTo(-r, -r * 0.2); cx.bezierCurveTo(-r * 1.35, -r * 0.9, -r * 0.6, -r * 1.15, 0, -r * 1.02); cx.bezierCurveTo(r * 0.6, -r * 1.15, r * 1.35, -r * 0.9, r, -r * 0.2); cx.lineTo(r, r); cx.closePath();
-    cx.fillStyle = fuell; cx.fill(); if (rand) { cx.strokeStyle = rand; cx.lineWidth = 2; cx.stroke(); }
+    cx.fillStyle = fuell; cx.fill(); if (rand) { cx.strokeStyle = rand; cx.lineWidth = breit; cx.stroke(); }
+  }
+  function fiesKopf(x, y, r, i) {   // grimmiges Gesicht je Fiesling, der im Raum noch schlecht gelaunt ist
+    cx.save(); cx.translate(x, y + Math.sin(jetzt() * 0.006 + i * 1.4) * 1.2); cx.rotate(Math.sin(jetzt() * 0.004 + i) * 0.08); cx.scale(r / 10, r / 10);
+    E(cx, 0, 0, 10.5, 10, grad(cx, 0, -10, 0, 10, [[0, '#ff6a8a'], [1, '#a81848']]), 2.6, 0, '#190726');
+    for (const d of [-1, 1]) { E(cx, d * 3.7, 0, 2.9, 3.1, '#fff6d8', 0); E(cx, d * 3, 0.6, 1.4, 1.5, '#190726', 0); L(cx, [d * 7.2, -5.4, d * 1.3, -2.4], 2.4, '#190726'); } L(cx, [-3.6, 6.4, 0, 4.9, 3.6, 6.4], 1.8, '#190726'); cx.restore();
   }
   function zeichnen() {
     if (!an() || !echt3dParkourAktiv() || cx.isPix || G.photoMode || G.inIntro || !G.state) return;
@@ -512,13 +565,14 @@ const KAMPF = (() => {
       const e = boss.e, bw = 420, x = W / 2 - bw / 2, y = H - 40, k = Math.max(0, e.hp / e.max); boss.zeigt = boss.zeigt == null ? 1 : boss.zeigt + (k - boss.zeigt) * 0.06;
       Tafel(cx, x - 7, y - 6, bw + 14, 26, 13, 'glas', false, e.zu === 'baff' ? '#ffe066' : '#e09aff'); cx.save(); cx.beginPath(); cx.roundRect(x, y, bw, 14, 7); cx.clip(); cx.fillStyle = 'rgba(8,2,18,0.8)'; cx.fillRect(x, y, bw, 14); cx.fillStyle = '#ffe4ff'; cx.fillRect(x, y, bw * boss.zeigt, 14); cx.fillStyle = grad(cx, 0, y, 0, y + 14, e.zu === 'baff' ? [[0, '#fff2a0'], [1, '#ff9d1c']] : [[0, '#e08aff'], [0.5, '#a83cf0'], [1, '#6a1cb8']]); cx.fillRect(x, y, bw * k, 14); cx.fillStyle = 'rgba(255,255,255,0.3)'; cx.fillRect(x, y + 1.5, bw * k, 3.5); cx.restore();
       cx.fillStyle = 'rgba(18,8,28,0.7)'; cx.fillRect(x + bw / 3 - 1, y, 3, 14); cx.fillRect(x + bw * 2 / 3 - 1, y, 3, 14);
+      cx.save(); cx.translate(x - 8, y + 5); cx.rotate(-0.12); cx.lineJoin = 'round'; cx.beginPath(); cx.moveTo(-17, 12); cx.lineTo(-20, -10); cx.lineTo(-9, 0); cx.lineTo(0, -15); cx.lineTo(9, 0); cx.lineTo(20, -10); cx.lineTo(17, 12); cx.closePath(); cx.lineWidth = 6; cx.strokeStyle = '#190726'; cx.stroke(); cx.fillStyle = grad(cx, 0, -14, 0, 12, [[0, '#fff27a'], [1, '#ff9d1c']]); cx.fill(); for (const [u, v, f] of [[-20, -11, '#e02850'], [0, -16, '#4cd06a'], [20, -11, '#e02850']]) E(cx, u, v, 3.6, 3.6, f, 2, 0, '#190726'); cx.restore();   // Krone am Lebensbalken
       txt(cx, e.zu === 'baff' ? 'LILA IST SCHWINDLIG – DRAUF!' : 'LILA TENTAKEL', W / 2, y - 12, '800 18px "Galindo", sans-serif', e.zu === 'baff' ? '#ffe14a' : '#f0c8ff', 'center', 5, '#1b1020');
     }
     if (S.kombo > 1 && n - S.komboT < 2600) { const p = 1 + 0.35 * Math.max(0, 1 - (n - S.komboT) / 180), heiss = n < S.rausch; cx.save(); cx.translate(W - 86, 150); cx.scale(p, p); cx.rotate(-0.08); txt(cx, S.kombo + '×', 0, 0, '900 40px "Slackey", "Galindo", sans-serif', heiss ? '#ff5a9a' : '#ffd23a', 'center', 7, '#1b1020'); txt(cx, heiss ? 'TOAST-RAUSCH' : 'KOMBO', 0, 22, '800 14px "Galindo", sans-serif', '#fff0b5', 'center', 4, '#1b1020'); cx.restore(); }
     if (!karte()) return;
     const w = n - S.hpT < 350 ? Math.sin((n - S.hpT) * 0.06) * 4 * (1 - (n - S.hpT) / 350) : 0, y = echt3dHudY() + 36;
-    for (let i = 0; i < HP_MAX; i++) scheibe(29 + i * 28 + w, y - 1, 0.8 + (S.hp === 1 && i === 0 ? Math.sin(n * 0.012) * 0.12 : 0), i < S.hp);
-    if (o) txt(cx, 'Fieslinge: ' + o, 85, y + 29, '800 14px "Galindo", sans-serif', '#ff9ab8', 'center', 4, '#1b1020');
+    for (let i = 0; i < HP_MAX; i++) scheibe(44 + i * 26 + w, y + 1, 0.8 + (S.hp === 1 && i === 0 ? Math.sin(n * 0.012) * 0.12 : 0), i < S.hp);
+    if (o) { const z = Math.min(o, 5); for (let i = 0; i < z; i++) fiesKopf(44 + i * 26, y + 27, 9.5, i); if (o > 5) txt(cx, '+' + (o - 5), 178, y + 32, '400 13px "Slackey", sans-serif', '#ff9ab8', 'center', 4, '#190726'); }
   }
   const karte = () => {   // so viel höher wird die HUD-Karte für Leben und Fieslinge
     const id = viewRoomId(); if (!an() || !BESETZUNG[id]) return 0; const o = offen(id);

@@ -98,7 +98,7 @@ function drawProlog(c, t) {
   if (P.armsT && t > P.armsT) {   // Arme! Kurz aufblitzen, dann ein Stück größer und triumphierend
     const a = Math.min(1, (t - P.armsT) / 300), pulse = 1 + Math.max(0, 1 - (t - P.armsT) / 700) * 0.25 * Math.sin((t - P.armsT) * 0.04);
     if (!c.isPix) glowAt(c, lx, ly - th * 0.6, th * 1.1, '#ff7ad9', 0.6 * (1 - Math.min(1, (t - P.armsT) / 1200)) + 0.12);
-    drawTentSprite(c, TENT_IMG.lila, lx, ly, th * 1.18 * pulse * a + th * (1 - a), true);
+    { const eb = eigenBild('lila'); drawTentSprite(c, eb || TENT_IMG.lila, lx, ly, th * 1.18 * pulse * a + th * (1 - a), !eb); }
   } else drawTentSprite(c, TENT_IMG.green, lx, ly, th, true, 'hue-rotate(165deg) saturate(1.15)', drink * 0.55);
   c.restore();
   // Kino-Balken zeichnet jetzt js/vorspann.js (drawKino) für den ganzen Vorspann

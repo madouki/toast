@@ -10,7 +10,7 @@
 // ============================================================
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-const { EIGEN } = await import(`./figuren-eigen.js?v=${typeof TT_VER !== 'undefined' ? TT_VER : 0}`);
+const { EIGEN, bauKnaeckchen } = await import(`./figuren-eigen.js?v=${typeof TT_VER !== 'undefined' ? TT_VER : 0}`);
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -560,8 +560,8 @@ const STIMMUNG = {
   lobby: { spiegel: 0.34, hemi: 0.74, rand: 0xffc98a, waerme: [1.05, 1.0, 0.95], schatten: [0.02, 0.004, 0.045], saett: 1.18, kontrast: 0.24, licht: [[0.14, 1.8, 0.2, 0xffa040, 12, 6.5], [0.72, 2.6, 0.08, 0x5c78ff, 12, 7], [0.92, 1.4, 0.5, 0xff4a30, 6, 5]] },
   konferenz: { spiegel: 0.12, hemi: 0.66, rand: 0xffa0d8, waerme: [1.03, 0.99, 1.02], schatten: [0.03, 0.0, 0.05], saett: 1.24, kontrast: 0.24, licht: [[0.1, 2.2, 0.3, 0x20d0ff, 13, 7.5], [0.9, 2.2, 0.3, 0xff3f9a, 13, 7.5], [0.5, 2.6, 0.7, 0xffd060, 9, 7]] },
   keller: { spiegel: 0.34, hemi: 0.5, rand: 0x6dffb0, waerme: [1.0, 1.02, 1.03], schatten: [0.0, 0.014, 0.045], saett: 1.35, kontrast: 0.3, licht: [[0.16, 0.9, 0.3, 0x2cff7a, 16, 7], [0.88, 1.5, 0.2, 0xff7420, 18, 7.5], [0.5, 2.7, 0.75, 0x5a7cff, 10, 8]] },
-  stockwerk: { spiegel: 0.2, hemi: 0.6, rand: 0xa0b4ff, waerme: [0.98, 0.99, 1.06], schatten: [0.01, 0.004, 0.06], saett: 1.2, kontrast: 0.26, licht: [[0.12, 2.3, 0.2, 0x5a78ff, 15, 8], [0.62, 1.9, 0.1, 0xff9a3c, 12, 6], [0.92, 2.0, 0.6, 0xb060ff, 9, 7]] },
-  dachboden: { hemi: 0.52, rand: 0x9cd0ff, waerme: [1.02, 1.0, 1.0], schatten: [0.004, 0.01, 0.05], saett: 1.28, kontrast: 0.28, licht: [[0.3, 2.8, 0.25, 0x74a8ff, 18, 8], [0.82, 1.2, 0.3, 0xffa038, 15, 6.5], [0.08, 1.0, 0.7, 0x38c8a0, 7, 6]] },
+  stockwerk: { spiegel: 0.26, hemi: 0.88, rand: 0xa0b4ff, waerme: [0.98, 0.99, 1.06], schatten: [0.01, 0.004, 0.06], saett: 1.26, kontrast: 0.28, licht: [[0.12, 2.3, 0.2, 0x5a90ff, 22, 9], [0.62, 1.9, 0.12, 0xffa040, 24, 7.5], [0.92, 2.0, 0.6, 0xd060ff, 16, 8]] },
+  dachboden: { hemi: 0.84, rand: 0x9cd0ff, waerme: [1.02, 1.0, 1.0], schatten: [0.004, 0.01, 0.05], saett: 1.28, kontrast: 0.28, licht: [[0.3, 2.8, 0.25, 0x74a8ff, 28, 9], [0.82, 1.2, 0.3, 0xffa038, 26, 8], [0.08, 1.0, 0.7, 0x38e8b0, 14, 7]] },
   uhrwerk: { hemi: 0.58, rand: 0xffb45a, waerme: [1.05, 1.0, 0.94], schatten: [0.0, 0.01, 0.05], saett: 1.22, kontrast: 0.28, licht: [[0.5, -0.6, 0.4, 0xff6a18, 22, 8], [0.08, 2.4, 0.2, 0x4f8cff, 15, 8], [0.92, 2.2, 0.25, 0xffc860, 10, 6]] },
   gasthaus: { spiegel: 0.16, hemi: 0.66, rand: 0xffa850, waerme: [1.08, 1.0, 0.9], schatten: [0.03, 0.004, 0.03], saett: 1.16, kontrast: 0.24, licht: [[0.08, 0.9, 0.2, 0xff6a14, 18, 7.5], [0.86, 2.0, 0.1, 0xbfe8ff, 9, 7], [0.5, 2.5, 0.75, 0xffb060, 8, 7]] },
   vorraum: { spiegel: 0.6, hemi: 0.72, rand: 0xffd27a, waerme: [1.02, 0.98, 1.05], schatten: [0.03, 0.0, 0.06], saett: 1.15, kontrast: 0.24, licht: [[0.12, 2.2, 0.15, 0xff50d0, 12, 7], [0.88, 2.2, 0.15, 0x40a0ff, 12, 7], [0.5, 2.8, 0.1, 0xffc040, 12, 6]] },
@@ -725,6 +725,7 @@ const POSES = {   // Blender-Werte aus figur_frames.py
 const IDLE_AB = 8000, IDLE_TAKT = 14000;
 const IDLE = {
   pelle: { dauer: 3200, laut: 'step', pose: (rig, t) => pose(rig, { aR: -1.35, eR: 2.0 + 0.16 * Math.sin(t * 0.016), xR: 0.12, aL: 1.35, eL: 2.0 + 0.16 * Math.sin(t * 0.016 + 1), xL: -0.12, lean: -0.08, roll: 0.05 * Math.sin(t * 0.005), kopfN: -0.1 }) },   // zwirbelt mit beiden Händen den Schnurrbart
+  knaeck: { dauer: 3200, laut: 'step', pose: (rig, t) => { const w = t * 0.004; return pose(rig, { aR: -1.25 + 0.3 * Math.sin(w * 2.2), eR: 0.75 + 0.35 * Math.sin(w * 2.2 + 0.8), xR: 0.35, aL: 0.25, eL: 1.1, xL: -0.55, lean: -0.08 + 0.04 * Math.sin(w), roll: 0.05 * Math.sin(w * 0.7) }); } },   // dirigiert mit dem Buttermesser
   juno: { dauer: 3400, laut: 'step', pose: (rig, t) => { const w = t * 0.0075; return pose(rig, { xR: -0.75 + 0.35 * Math.sin(w), aR: -0.95 + 0.35 * Math.cos(w * 2), eR: 0.7, xL: 0.75 - 0.35 * Math.sin(w), aL: 0.95 - 0.35 * Math.cos(w * 2), eL: 0.7, roll: 0.09 * Math.sin(w), kopfR: 0.16 * Math.sin(w + 0.6), lean: -0.05 }); } },   // dirigiert ein unsichtbares Orchester
   wilma: { dauer: 3000, laut: 'click', pose: (rig, t) => pose(rig, { aR: -1.7, eR: 0.3 + 0.55 * Math.max(0, Math.sin(t * 0.011)), xR: 0.12 * Math.sin(t * 0.0037), lean: 0.1, kopfR: 0.12 * Math.sin(t * 0.004) }) },   // drückt unsichtbare Knöpfe
   hoagie: { dauer: 3400, laut: 'airguitar', pose: (rig, t) => pose(rig, { aL: 1.15, eL: 0.35, xL: 0.55, aR: -0.35, eR: 1.35 + 0.4 * Math.sin(t * 0.045), xR: -0.35, lean: -0.14, roll: 0.07 * Math.sin(t * 0.012),
@@ -3294,6 +3295,8 @@ const KAMPF_API = {
   THREE, INK, bl, kamera: R => R.sichtKamera, get GRAD() { return GRAD; }, raum: id => (rooms[id] && rooms[id].ready ? rooms[id] : null), welt: weltVonSpiel, spiel: spielVonWelt, loch: imSprungloch,
   sperrt: (R, x, y, z) => !!R.kisten && kisteSperrt(R, x, y, z),
   kiste: (R, x, y, z) => !!R.kisten && R.kisten.some(({ k, o }) => k[4] > z && x > k[0] && x < k[1] && y > k[2] && y < k[3] && (!o || sichtbar(o))),   // trifft ein Punkt ein Möbel?
+  // Figur aus js/figuren-eigen.js als loses Modell (Bosskampf, Knäckchen), schon im Toon-Look
+  eigen: was => { const r = was === 'knaeckchen' ? bauKnaeckchen() : EIGEN[was].bau(); prep(r, { cast: true, receive: true }); const h = new THREE.Group(); h.add(r); return h; },
   modell: kind => loader.loadAsync(BASE + kind + '.glb' + V).then(g => {
     const root = g.scene; prep(root, { cast: true, receive: true }); const top = root.children.length === 1 ? root.children[0] : root; top.rotation.set(0, 0, 0); top.position.set(0, 0, 0); mergeUnder(top);
     const h = new THREE.Group(); h.add(root); return h;
@@ -3361,7 +3364,7 @@ export function frame(t, actors, pxW, ctx) {
     const mf = typeof mimikForm === 'function' ? mimikForm(a, t) : null;
     f.holder.position.copy(p);
     if (mf && (mf.lift || mf.jx)) { const upm = unitsPerMeter(R.home, p); if (mf.lift) f.holder.position.y += mf.lift / upm; if (mf.jx) f.holder.position.x += mf.jx / upm; }   // Sprung und Zittern in Spiel-Pixeln
-    const sitz = NPC_SITZ[ctx.id] && NPC_SITZ[ctx.id][a.kind]; if (sitz && a.id !== curId()) f.holder.position.y += sitz;   // thront erhöht statt im Thron zu stecken
+    const sitz = NPC_SITZ[ctx.id] && NPC_SITZ[ctx.id][a.kind]; if (sitz && a.id !== curId()) f.holder.position.y += f.id === 'knaeck' ? sitz - 0.8 : sitz;   // thront erhöht statt im Thron zu stecken
     const ich = !!f.rig && a.id === curId(), now = performance.now();
     if (ich) {
       sprungAbheben(a, now);
@@ -3443,7 +3446,7 @@ export function frame(t, actors, pxW, ctx) {
       }
       else f.zischT = null;
     }
-    f.holder.scale.set(sx, sy, sx);
+    { const gr = f.id === 'knaeck' ? 1.28 : 1; f.holder.scale.set(sx * gr, sy * gr, sx * gr); }
     // Blickrichtung: beim Gehen zum Ziel, sonst leicht zur Kamera gedreht wie die Sprites
     let want = a.dir < 0 ? -Math.PI + 0.56 : -0.56;
     if (a.walking && a.target) {
@@ -3458,6 +3461,7 @@ export function frame(t, actors, pxW, ctx) {
     const jubel = a._jubelT3d && now - a._jubelT3d < 1300;   // goldener Toast: zur Kamera drehen und jubeln
     if (jubel) want = Math.atan2(-(camera.position.z - p.z), camera.position.x - p.x);
     if (ich && a._wurf3d && now - a._wurf3d.t0 < 320) want = a._wurf3d.yaw;   // zum Ziel drehen
+    const thront = f.id === 'knaeck' && ctx.id === 'thron' && !a.walking; if (thront) want = -1.35;   // die Scheibe zeigt sich von vorn
     let dy = want - f.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     f.yaw += dy * Math.min(1, dt / (ich && a._wurf3d && now - a._wurf3d.t0 < 320 ? 40 : 120));
     if (ich && typeof KAMPF !== 'undefined') KAMPF.bild(R, ctx.id, a, f, dt, KAMPF_API);
@@ -3519,6 +3523,7 @@ export function frame(t, actors, pxW, ctx) {
       if (f.blinkT < -130) f.blinkT = 2200 + Math.random() * 3500;
       const pop = mf ? 1 + mf.pop * (f.rig.lider ? 0.4 : 1.25) : 1;   // Glubschaugen
       for (const e of f.rig.eyes) { const o = f.nodes[e]; if (o) { const b = f.base[e].s; o.scale.set(b.x * pop, (blink && pop === 1 && !f.rig.lider ? 0.12 : 1) * b.y * pop, b.z * pop); } }
+      if (f.id === 'knaeck' && ctx.id === 'thron' && !a.walking) for (const k of ['L', 'R']) { const s = k === 'L' ? 1 : -1, h = f.nodes['KR_Hip' + k], n = f.nodes['KR_Knie' + k]; if (h) h.rotation.set(0, 0, 1.45 + 0.05 * Math.sin(t * 0.003 + s)); if (n) n.rotation.set(0, 0, -1.2 + 0.28 * Math.sin(t * 0.0031 + s * 1.5)); }   // sitzt auf dem Thron und baumelt mit den Beinen
       if (f.rig.lider) {   // echte Lider: weich zuklappen, bei Schreck weit aufreißen, bei Wut halb zukneifen
         const m = mf && mf.m ? mf.m.kind : '', auf = pop > 1.02 ? 1.15 : m === 'wut' || m === 'ekel' ? -0.32 : m === 'freude' ? -0.12 : 0, zu = blink ? 1 : 0;
         f.lidS = (f.lidS || 0) + (zu - (f.lidS || 0)) * Math.min(1, dt / 38); f.aufS = (f.aufS || 0) + (auf - (f.aufS || 0)) * Math.min(1, dt / 90);
@@ -3556,7 +3561,7 @@ export function frame(t, actors, pxW, ctx) {
       }
     }
     if (v && f.id === ichKind && typeof KAMPF !== 'undefined' && KAMPF.blinkt()) v = false;
-    if (v && f.id === 'purple' && typeof KAMPF !== 'undefined' && KAMPF.bossAktiv()) v = false;   // Lila kämpft gerade als Riese   // getroffen: kurz blinken
+    if (v && (f.id === 'purple' || f.id === 'knaeck') && typeof KAMPF !== 'undefined' && KAMPF.bossAktiv()) v = false;   // Lila kämpft gerade als Riese   // getroffen: kurz blinken
     f.holder.visible = v;
     f.alphaS = (f.alphaS == null ? 1 : f.alphaS) + (ziel - (f.alphaS == null ? 1 : f.alphaS)) * Math.min(1, dt / 160);
     if (v) figurAlpha(f, f.alphaS > 0.985 ? 1 : f.alphaS);

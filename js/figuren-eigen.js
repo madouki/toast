@@ -203,5 +203,62 @@ function bauJuno() {
   { const g = knoten('J_Gabel', H0, -0.06, 0.2, -0.12); g.rotation.set(-0.7, 0, 0.3); const st = mat('GabelStahl', 0xcfdde8); teil(g, new THREE.CylinderGeometry(0.0095, 0.0095, 0.16, 10), st, 0, 0.06, 0); teil(g, schlauch([[0, 0.33, -0.042], [0, 0.19, -0.042], [0, 0.145, 0], [0, 0.19, 0.042], [0, 0.33, 0.042]], 0.0105, 26, 10), st); }
   return B.root;
 }
+// ---------- Baronin von Knäck, Knäckebrot ----------
+function brotBild(w, h, saat = 7) {   // Knäckebrot: geröstete Ränder, Löcher mit Schatten und Licht, Körner
+  const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w); const x = c.getContext('2d'), H = c.height; let z = saat; const r = () => (z = (z * 16807) % 2147483647) / 2147483647;
+  x.fillStyle = '#f0c07a'; x.fillRect(0, 0, 512, H); for (let i = 0; i < 130; i++) { x.fillStyle = ['rgba(255,226,166,0.35)', 'rgba(196,122,54,0.22)'][i % 2]; x.beginPath(); x.ellipse(r() * 512, r() * H, 20 + r() * 50, 12 + r() * 26, r() * 3, 0, 7); x.fill(); }
+  for (const [a, b, u, v] of [[0, 0, 90, 0], [512, 0, 422, 0], [0, 0, 0, 90], [0, H, 0, H - 90]]) { const g = x.createLinearGradient(a, b, u, v); g.addColorStop(0, 'rgba(142,72,22,0.75)'); g.addColorStop(1, 'rgba(142,72,22,0)'); x.fillStyle = g; x.fillRect(0, 0, 512, H); }
+  for (let j = 0; j < H / 74 - 1; j++) for (let i = 0; i < 6; i++) { const px = 62 + i * 78 + (j % 2 ? 14 : -14) + r() * 6, py = 58 + j * 74 + r() * 6; x.fillStyle = '#ffe2a6'; x.beginPath(); x.ellipse(px + 2, py + 6, 17, 12, 0, 0, 7); x.fill(); x.fillStyle = '#9a5a26'; x.beginPath(); x.ellipse(px, py, 16, 11, 0, 0, 7); x.fill(); x.fillStyle = '#6a3816'; x.beginPath(); x.ellipse(px, py - 2, 11, 6, 0, 0, 7); x.fill(); }
+  for (let i = 0; i < 90; i++) { x.save(); x.translate(r() * 512, r() * H); x.rotate(r() * 3); x.fillStyle = ['#fff3cf', '#7a4a22', '#ffe0a0'][i % 3]; x.beginPath(); x.ellipse(0, 0, 9, 4, 0, 0, 7); x.fill(); x.restore(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+function brotForm(w, h, d, zacken = 7) {   // Scheibe mit gewelltem Rand, Vorderseite nach +x, Unterkante bei y = 0
+  const sh = new THREE.Shape(), p = [], m = Math.round(zacken * h / w); const wel = i => (i % 2 ? 0.018 : -0.012) * Math.min(1, w * 1.4);
+  for (let i = 0; i < zacken * 2; i++) p.push([-w / 2 + w * i / zacken / 2, wel(i)]); for (let i = 0; i < m * 2; i++) p.push([w / 2 - wel(i), h * i / m / 2]); for (let i = 0; i < zacken * 2; i++) p.push([w / 2 - w * i / zacken / 2, h - wel(i)]); for (let i = 0; i < m * 2; i++) p.push([-w / 2 + wel(i), h - h * i / m / 2]);
+  const k = new THREE.CatmullRomCurve3(p.map(([x, y]) => V3(x, y, 0)), true).getPoints(p.length * 3); k.forEach((v, i) => i ? sh.lineTo(v.x, v.y) : sh.moveTo(v.x, v.y));
+  const g = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: true, bevelThickness: 0.02 * Math.min(1, w * 1.3), bevelSize: 0.018 * Math.min(1, w * 1.3), bevelSegments: 3, curveSegments: 4 }); g.translate(0, 0, -d / 2);
+  const q = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < q.count; i++) uv.setXY(i, Math.min(0.995, Math.max(0.005, q.getX(i) / w + 0.5)), Math.min(0.995, Math.max(0.005, q.getY(i) / h))); g.rotateY(Math.PI / 2); return g;
+}
+const KNAECK_RIG = { P: 'KR_', hz: 0.56, sole: 0.09, thigh: 0.24, shin: 0.23, stride: 0.5, knee: 0.9, abd: 0.3, mouth: 'RK_Mund', eyes: ['RK_AugeL', 'RK_AugeR'], lider: ['RK_LidL', 'RK_LidR'], baelle: ['RK_BallL', 'RK_BallR'],
+  feder: [['KR_Umhang', 0.9], ['KR_Jabot', 1.4], ['KR_Kette', 2.4]], gang: { eR: 0.5, eL: 0.3 }, huefte: 0.12 };
+function bauKnaeck() {
+  const B = kasten('K_', 'KWurzel'), { mat, knoten, teil } = B, P = 'KR_', W = 0.84, H = 1.34;
+  const brot = mat('Brot', 0xffffff, brotBild(W, H)), strumpf = mat('Strumpf', 0x3b2656), butter = mat('Butter', 0xffd93b), gruen = mat('Schuh', 0x2f9a63), weiss = mat('Handschuh', 0xfff6e4), rot = mat('Samt', 0xcb2a40), braun = mat('Braue', 0x5a2a18);
+  const rig = knoten('KRig', B.root), body = knoten(P + 'Body', rig);
+  beine(B, body, P, 0.56, 0.24, 0.23, 0.13, (h, kn, f, s) => { teil(h, new THREE.CapsuleGeometry(0.032, 0.22, 5, 12), strumpf, 0, -0.1, 0); teil(kn, new THREE.CapsuleGeometry(0.029, 0.2, 5, 12), strumpf, 0, -0.1, 0);
+    teil(f, schlauch([[-0.05, 0.0, 0], [0.02, -0.03, 0], [0.13, -0.05, 0], [0.24, -0.035, 0], [0.285, 0.03, 0], [0.25, 0.075, 0]], u => 0.058 * (1.15 - u * 0.85), 26, 12), gruen); teil(f, kugel, gruen, -0.005, 0.005, 0, 0.066, 0.056, 0.052); teil(f, klein, butter, 0.238, 0.088, 0, 0.026, 0.026, 0.026); teil(f, new THREE.CylinderGeometry(0.02, 0.014, 0.07, 10), mat('Absatz', 0x175a43), -0.035, -0.055, 0); });
+  const T = knoten(P + 'Torso', body, 0, 0.56, 0); teil(T, brotForm(W, H, 0.1), brot, 0, -0.06, 0);
+  for (const [k, s] of [['L', -1], ['R', 1]]) {
+    const sch = knoten(P + 'Schulter' + k, T, 0.02, 0.6, 0.475 * s), el = knoten(P + 'Ellbogen' + k, sch, 0, -0.25, 0); teil(sch, new THREE.CapsuleGeometry(0.03, 0.23, 5, 12), strumpf, 0, -0.11, 0); teil(el, new THREE.CapsuleGeometry(0.027, 0.17, 5, 12), strumpf, 0, -0.08, 0); teil(el, saum(0.04, 0.016), weiss, 0, -0.175, 0).rotation.x = Math.PI / 2; hand(B, el, weiss, -0.18, s, 1.05);
+    if (k === 'R') { const m = knoten('K_Messer', el, 0.035, -0.235, 0); m.rotation.z = -1.35; teil(m, new THREE.CapsuleGeometry(0.02, 0.2, 5, 12), mat('Griff', 0x8a5530), 0, -0.02, 0); const kl = new THREE.Shape(); kl.moveTo(-0.032, 0); kl.lineTo(0.03, 0); kl.quadraticCurveTo(0.062, 0.3, 0.04, 0.42); kl.quadraticCurveTo(0.0, 0.5, -0.03, 0.42); kl.lineTo(-0.032, 0); const kg = new THREE.ExtrudeGeometry(kl, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.005, bevelSize: 0.005, bevelSegments: 2, curveSegments: 10 }); kg.translate(0, 0, -0.006); teil(m, kg, mat('KlingeStahl', 0xd4e2ea), 0, 0.12, 0); teil(m, kugel, butter, 0.01, 0.55, 0, 0.066, 0.075, 0.05); teil(m, kugel, butter, 0.03, 0.48, 0, 0.03, 0.05, 0.034); }
+  }
+  // Gesicht
+  for (const s of [-1, 1]) { teil(T, kugel, mat('Wange', 0xe8694f), 0.062, 0.7, 0.24 * s, 0.018, 0.045, 0.066); auge(B, T, 'RK_', s, 0.068, 0.86, 0.15 * s, s < 0 ? 1.35 : 1.5, '#8f3fb0', 0xb4644a, 3, 0.24);
+    teil(T, schlauch(s < 0 ? [[0.12, 0.965, -0.02], [0.125, 1.0, -0.12], [0.1, 1.045, -0.28]] : [[0.12, 0.99, 0.03], [0.135, 1.05, 0.16], [0.1, 1.06, 0.31]], u => 0.026 * Math.sin(Math.PI * (0.14 + 0.72 * u)), 16, 10), braun); }
+  const mo = teil(T, saum(0.142, 0.017), butter, 0.115, 0.86, 0.158); mo.rotation.y = Math.PI / 2; 
+  { const k = knoten(P + 'Kette', T, 0.11, 0.8, 0.29); for (let i = 0; i < 9; i++) teil(k, klein, butter, 0.004 * i, -0.036 * i, 0.02 * Math.sin(i * 0.5) + 0.006 * i, 0.011, 0.011, 0.011); }
+  teil(T, schlauch([[0.06, 0.86, 0.004], [0.11, 0.79, 0.0], [0.13, 0.735, 0]], u => 0.026 + 0.022 * u, 12, 12), mat('Nase', 0xdf9a55)); teil(T, kugel, mat('Nase'), 0.128, 0.725, 0, 0.046, 0.042, 0.05);
+  const mund = knoten('RK_Mund', T, 0.062, 0.585, 0.01); teil(mund, kugel, mat('Mund', 0x5a0f24), 0, 0, 0, 0.026, 0.017, 0.12); teil(mund, schlauch([[0.0, 0.006, -0.155], [0.022, 0.022, -0.05], [0.024, 0.012, 0], [0.022, 0.024, 0.05], [0.0, 0.05, 0.165]], u => 0.019 * Math.sin(Math.PI * (0.1 + 0.8 * u)), 22, 10), mat('Lippe', 0x9c2444)); teil(mund, schlauch([[0.0, 0.0, -0.145], [0.024, -0.022, 0], [0.0, 0.044, 0.158]], u => 0.021 * Math.sin(Math.PI * (0.1 + 0.8 * u)), 20, 10), mat('Lippe'));
+  // Spitzenjabot und Schleife
+  const J = knoten(P + 'Jabot', T, 0.075, 0.43, 0); for (const [y, b, d] of [[-0.05, 0.125, 0.05], [-0.115, 0.11, 0.04], [-0.175, 0.09, 0.03]]) { const p = []; for (let i = 0; i <= 12; i++) p.push([d * 0.35 + 0.012 * (i % 2), y + 0.012 * (i % 2), -b + 2 * b * i / 12]); teil(J, schlauch(p, u => 0.034 * (0.7 + 0.3 * Math.sin(Math.PI * u)), 40, 10), weiss); }
+  for (const s of [-1, 1]) { const o = teil(J, dreh([[0.012, 0], [0.04, 0.035], [0.074, 0.12], [0.05, 0.142], [0.001, 0.125]], 18), rot, 0.035, 0.0, 0, 0.62, 1, 1); o.rotation.x = Math.PI / 2 * s; } teil(J, kugel, butter, 0.066, 0, 0, 0.03, 0.036, 0.034);
+  // Butterkrone: sitzt am Kopfgelenk und wackelt mit
+  const K = knoten(P + 'Head', T, 0, 1.29, 0); K.rotation.x = 0; {
+    const g = new THREE.CylinderGeometry(1, 0.88, 1, 60, 4, true), q = g.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i) + 0.5, z = q.getZ(i), w = Math.atan2(z, x), zack = 0.1 + 0.13 * Math.pow(Math.abs(Math.cos(w * 2.5)), 1.6); q.setXYZ(i, x * 0.115, y * zack, z * 0.215); } g.computeVertexNormals(); const m = mat('KroneButter', 0xffd23a); m.side = THREE.DoubleSide; teil(K, g, m, 0, 0, 0); teil(K, kugel, butter, 0, 0.02, 0, 0.115, 0.04, 0.215);
+    for (let i = 0; i < 5; i++) { const w = i * Math.PI * 2 / 5; teil(K, klein, i % 2 ? rot : gruen, Math.cos(w) * 0.12, 0.25, Math.sin(w) * 0.222, 0.027, 0.027, 0.027); } for (const [z, l] of [[-0.1, 0.1], [0.05, 0.07], [0.15, 0.12]]) teil(K, schlauch([[0.09, 0.02, z], [0.108, -l * 0.5, z], [0.104, -l, z]], u => 0.018 + 0.012 * u, 12, 10), butter); teil(K, kugel, rot, 0.122, 0.06, 0, 0.014, 0.022, 0.027); }
+  // Umhang: karierte Serviette, in Falten um den Rücken gelegt
+  const U = knoten(P + 'Umhang', T, -0.05, 0.98, 0), nu = 46, nv = 16, pos = [], uv = [], idx = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = i / nu * 2 - 1, v = j / nv, w = u * 1.42, welle = Math.sin(u * 15) * 0.045 * v, r = 0.1 + 0.36 * v + welle, b = 0.44 + 0.27 * v; pos.push(-Math.cos(w) * r - 0.03, -v * (1.28 + 0.05 * Math.sin(u * 15 + 1)), Math.sin(w) * b); uv.push(i / nu * 3, v * 3); if (i < nu && j < nv) { const a = j * (nu + 1) + i; idx.push(a, a + 1, a + nu + 1, a + 1, a + nu + 2, a + nu + 1); } }
+  { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#c9283e'; x.fillRect(0, 0, 128, 128); x.fillStyle = 'rgba(255,240,224,0.92)'; x.fillRect(12, 0, 13, 128); x.fillRect(0, 12, 128, 13); x.fillStyle = 'rgba(120,16,44,0.55)'; x.fillRect(70, 0, 26, 128); x.fillRect(0, 70, 128, 26); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; const m = mat('Karo', 0xffffff, t); m.side = THREE.DoubleSide; teil(U, g, m); }
+  teil(T, schlauch([[0.02, 1.0, -0.45], [-0.09, 1.05, -0.3], [-0.12, 1.06, 0], [-0.09, 1.05, 0.3], [0.02, 1.0, 0.45]], 0.045, 30, 10), weiss);
+  return B.root;
+}
+// Knäckchen: die kleinen Fieslinge der Baronin (js/kampf3d.js färbt sie nach Laune um)
+export function bauKnaeckchen() {
+  const B = kasten('F_', 'FWurzel'), { mat, teil } = B, m = mat('Koerper', 0xffffff, brotBild(0.5, 0.86, 23));
+  teil(B.root, brotForm(0.5, 0.86, 0.13, 5), m, 0, 0.12, 0);
+  for (const s of [-1, 1]) { teil(B.root, new THREE.CapsuleGeometry(0.03, 0.08, 4, 10), mat('Lippe', 0x5a2a18), 0, 0.075, 0.11 * s); teil(B.root, kugel, mat('Lippe'), 0.045, 0.03, 0.11 * s, 0.085, 0.035, 0.05); }
+  teil(B.root, kugel, mat('Mund', 0x5a0f24), 0.08, 0.5, 0, 0.03, 0.045, 0.12); for (let i = 0; i < 4; i++) { const z = teil(B.root, new THREE.ConeGeometry(0.022, 0.05, 6), mat('Napf', 0xfff4e0), 0.103, 0.525, -0.066 + i * 0.044); z.rotation.x = Math.PI; }
+  return B.root;
+}
 // welche eigene Figur an wessen Stelle spielt
-export const EIGEN = { bernard: { id: 'wilma', rig: WILMA_RIG, bau: bauWilma }, hoagie: { id: 'pelle', rig: PELLE_RIG, bau: bauPelle }, laverne: { id: 'juno', rig: JUNO_RIG, bau: bauJuno } };
+export const EIGEN = { bernard: { id: 'wilma', rig: WILMA_RIG, bau: bauWilma }, hoagie: { id: 'pelle', rig: PELLE_RIG, bau: bauPelle }, laverne: { id: 'juno', rig: JUNO_RIG, bau: bauJuno }, purple: { id: 'knaeck', rig: KNAECK_RIG, bau: bauKnaeck } };

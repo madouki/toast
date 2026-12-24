@@ -248,6 +248,7 @@ function Tafel(c, x, y, w, h, rad, art = 'tafel', hot = false, rand, tinte) {
   } else {   // Farbe sitzt „daneben“: heller Rand oben links, dunkler unten
     schiefPfad(c, x + 2.2, y + 2.6, w, h, k, s); c.strokeStyle = rand || (hot ? '#fff2a0' : art === 'gold' ? '#fffbe0' : 'rgba(255,240,255,0.55)'); c.lineWidth = rand ? 4.4 : 3.4; c.stroke();
     c.beginPath(); c.moveTo(x - 4, y + h + 4); c.quadraticCurveTo(x + w * 0.5, y + h * 0.62, x + w + 4, y + h * 0.78); c.lineTo(x + w + 4, y + h + 6); c.closePath(); c.fillStyle = 'rgba(20,0,50,0.16)'; c.fill();
+    if (art !== 'glas' && h > 24) { const o = c.createLinearGradient(0, y, 0, y + h * 0.5); o.addColorStop(0, 'rgba(255,255,255,0.42)'); o.addColorStop(1, 'rgba(255,255,255,0.05)'); c.fillStyle = o; c.beginPath(); c.ellipse(x + w * 0.46, y + h * 0.1, w * 0.47, h * 0.34, -0.03, 0, 7); c.fill(); }   // Lack-Glanz
   }
   c.restore();
 }
@@ -284,7 +285,8 @@ function krummBreite(c, s) {
 }
 // Verzerrte Schrift: jeder Buchstabe für sich geschert, gestreckt, gekippt und aus der Zeile gehüpft – immer gleich
 // für denselben Text (kein Flackern); wabbel > 0 lässt die Buchstaben zusätzlich schwabbeln (Sprechtext beim Reden)
-function krummText(c, s, align, px, col, stroke, strokeCol, schatten, wabbel) {
+// fein (Untertitel): { hell, tief, block, ab } – zweifarbig glänzende Buchstaben mit farbiger Blockkante; ab = Zeit seit Zeilenbeginn, die Buchstaben ploppen nacheinander auf
+function krummText(c, s, align, px, col, stroke, strokeCol, schatten, wabbel, fein) {
   const lauf = px * 0.035;   // etwas mehr Luft zwischen den Buchstaben, Wortlücken breiter – gekippte Buchstaben rücken sonst zusammen
   const chars = [...s], ws = chars.map(ch => ch === ' ' ? glyphW(c, ch) * 1.7 + lauf : glyphW(c, ch) + lauf), ges = ws.reduce((a, b) => a + b, 0) - lauf, h = schiefWert(s);
   const st = Math.max(0.45, Math.min(1, px / 22)), t = wabbel ? (typeof G !== 'undefined' ? G.t : performance.now()) * 0.001 : 0;   // kleine Schrift weniger (lesbar)
@@ -297,6 +299,16 @@ function krummText(c, s, align, px, col, stroke, strokeCol, schatten, wabbel) {
     x0 += ws[i]; p.x -= lauf / 2; return p;
   });
   const zeichne = fn => { for (let i = 0; i < chars.length; i++) { const p = pos[i]; c.save(); c.translate(p.x, p.y); c.rotate(p.r); c.transform(p.sx, 0, -p.k, p.sy, 0, 0); fn(chars[i]); c.restore(); } };
+  if (fein) {
+    if (fein.ab != null) pos.forEach((p, i) => { const k = Math.max(0, Math.min(1, (fein.ab - i * fein.takt) / 170)), z = k >= 1 ? 1 : k * (1 + 0.55 * Math.sin(k * Math.PI)); p.sx *= z || 0.001; p.sy *= z || 0.001; p.y += (1 - k) * px * 0.35; });
+    c.lineJoin = 'round';
+    c.strokeStyle = 'rgba(12,3,26,0.34)'; c.lineWidth = stroke * 2.7; zeichne(ch => c.strokeText(ch, 1, 2));   // weicher dunkler Hof: lesbar vor jedem Hintergrund
+    c.strokeStyle = strokeCol; c.lineWidth = stroke * 1.35; zeichne(ch => { c.strokeText(ch, 0, 0); c.strokeText(ch, px * 0.05, px * 0.15); });
+    c.fillStyle = fein.block; zeichne(ch => { c.fillText(ch, px * 0.05, px * 0.13); });
+    c.strokeStyle = strokeCol; c.lineWidth = stroke * 0.55; zeichne(ch => c.strokeText(ch, 0, 0));
+    const g = c.createLinearGradient(0, -px * 0.78, 0, px * 0.12); g.addColorStop(0, fein.hell); g.addColorStop(0.46, mix(fein.hell, col, 0.45)); g.addColorStop(0.52, col); g.addColorStop(1, fein.tief);
+    c.fillStyle = g; zeichne(ch => c.fillText(ch, 0, 0)); return;
+  }
   if (schatten) { c.fillStyle = schatten; zeichne(ch => c.fillText(ch, 2, 3)); }
   if (stroke) { c.lineWidth = stroke; c.strokeStyle = strokeCol; c.lineJoin = 'round'; zeichne(ch => c.strokeText(ch, 0, 0)); }
   c.fillStyle = col; zeichne(ch => c.fillText(ch, 0, 0));
@@ -316,7 +328,24 @@ function krummBild(c, img, w, h, t, k = 1) {
     c.restore();
   }
 }
+// Mit den eigenen Helden heißen die Figuren auch in allen Texten so (Extras → „Helden“)
+const EIGEN_WORTE = [
+  [/Lila Tentakel\. Herrscher der Welt, Besitzer zweier Arme, Erfinder der schlechten Laune\./, 'Baronin von Knäck. Herrscherin der Welt, Besitzerin eines Buttermessers, Erfinderin der schlechten Laune.'],
+  [/Dann kriegt er zu den Armen auch noch Beine!/, 'Dann krümelt sie uns alle zu!'], [/Lieber nicht\. Er hat Arme\./, 'Lieber nicht. Sie hat ein Buttermesser.'],
+  [/triff ihn, wenn ihm schwindlig/, 'triff sie, wenn ihr schwindlig'], [/Lila hat ihn selbst ausgerollt\. Für sich selbst\./, 'Die Baronin hat ihn selbst ausgerollt. Für sich selbst.'],
+  [/"Seine Lilaheit, Herrscher der Welt"\. Er hat/, '"Ihre Knusprigkeit, Herrscherin der Welt". Sie hat'], [/Palast Seiner Lilaheit\. Natürlich lila\./, 'Palast Ihrer Knusprigkeit. Es krümelt.'],
+  [/Doppelt getoastet wird er zu nett/, 'Doppelt getoastet wird sie zu nett'], [/Lila-Cola – lilaer geht’s nicht/, 'Knäck-Cola – knuspriger geht’s nicht'], [/vor deinem Herrscher!/, 'vor deiner Herrscherin!'],
+  [/LILA IST SCHWINDLIG/g, 'DER BARONIN IST SCHWINDLIG'], [/LILA TENTAKEL/g, 'BARONIN VON KNÄCK'], [/Lila Tentakel/g, 'Baronin Knäck'], [/Lilaheit/g, 'Knusprigkeit'], [/\bLilas\b/g, 'Knäcks'], [/\bLila\b(?! Himmel)/g, 'Knäck'],
+  [/\bBernards?\b/g, w => w.endsWith('s') ? 'Wilmas' : 'Wilma'], [/\bHoagies?\b/g, w => w.endsWith('s') ? 'Pelles' : 'Pelle'], [/\bLavernes?\b/g, w => w.endsWith('s') ? 'Junos' : 'Juno'],
+  [/BERNARD/g, 'WILMA'], [/HOAGIE/g, 'PELLE'], [/LAVERNE/g, 'JUNO'],
+], EIGEN_MERK = new Map();
+function eigenName(s) {
+  if (typeof s !== 'string' || typeof G === 'undefined' || !G.settings || !G.settings.eigene || !G.settings.echt3d) return s;
+  let r = EIGEN_MERK.get(s); if (r === undefined) { r = s; if (/lila|bernard|hoagie|laverne|getoastet wird er|Dann kriegt er|Er hat Arme|Herrscher/i.test(s)) for (const [a, b] of EIGEN_WORTE) r = r.replace(a, b); if (EIGEN_MERK.size > 3000) EIGEN_MERK.clear(); EIGEN_MERK.set(s, r); }
+  return r;
+}
 function txt(c, s, x, y, font, col, align = 'center', stroke = 0, strokeCol = OUT) {
+  s = eigenName(s);
   if (typeof Lang !== 'undefined' && Lang.cur !== 'de') s = Lang.t(s);
   s = String(s);
   c.font = font; c.textAlign = align; c.textBaseline = 'alphabetic';

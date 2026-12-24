@@ -754,7 +754,7 @@ function drawBark(scr) {
   cx.save(); cx.globalAlpha = Math.max(0, Math.min(1, (b.until - G.t) / 300, (G.t - b.start) / 200)) * 0.92;
   cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.lineJoin = 'round';
   readBox(x, y, maxW, lines.length, lh, bsz);
-  lines.forEach((l, i) => { const ly = y - (lines.length - 1 - i) * lh; cx.lineWidth = 4; cx.strokeStyle = '#0b0610'; cx.strokeText(l, x, ly); cx.fillStyle = a.color; cx.fillText(l, x, ly); });
+  lines.forEach((l, i) => { const ly = y - (lines.length - 1 - i) * lh; if (cx.isPix) { cx.lineWidth = 4; cx.strokeStyle = '#0b0610'; cx.strokeText(l, x, ly); cx.fillStyle = a.color; cx.fillText(l, x, ly); return; } cx.save(); cx.translate(x, ly); krummText(cx, l, 'center', bsz, a.color, 4, '#190726', null, 0.3, { hell: mix(a.color, '#ffffff', 0.78), tief: mix(a.color, '#5a1a8a', 0.3), block: mix(a.color, '#2a0650', 0.62) }); cx.restore(); });
   cx.restore();
 }
 
@@ -914,6 +914,7 @@ function say(id, text) {
 }
 function textLen(s) { return Lang.charWrap || Lang.cur === 'ko' ? s.length * 2.2 : s.length; }
 function sayNow(id, text) {
+  text = eigenName(text);
   return new Promise(res => {
     const a = id ? ACT[id] : null;
     const base = Math.max(1500, 800 + textLen(text) * 58) * ({ langsam: 1.45, schnell: 0.7 }[G.settings.textSpeed] || 1);
@@ -1867,13 +1868,13 @@ function wrap(text, maxW) {
 function drawSpeech(scr) {
   const sp = G.speech; if (!sp) return;
   const room = ROOMS[viewRoomId()];
-  const fsz = uf(21); cx.font = `800 ${fsz}px "Galindo", system-ui, sans-serif`;
+  const fsz = uf(23); cx.font = `800 ${fsz}px "Galindo", system-ui, sans-serif`;
   const lines = wrap(sp.text, 430 * Math.min(UIS, 1.25)), lh = Math.round(fsz * (cx.isPix ? 1.1 : 1.3));
   let x = W / 2, y = 36 + lines.length * lh, col = '#ffffff';
   if (sp.a) {
     col = sp.a.color;
     if (sp.a.room === room.id && sp.a.visible) {
-      const sc = roomScale(room, sp.a.climbY != null ? sp.a.climbY : sp.a.y) * (sp.a.scaleMul || 1); const hut = G.settings.eigene && G.settings.echt3d ? sp.a.h * sc * ({ bernard: 0.12, hoagie: 0.16, laverne: 0.34 }[sp.a.kind] || 0) : 0; x = sp.a.x; y = sp.a.y - sp.a.h * sc - 12 - hut;   // Wilmas Turmfrisur bleibt frei
+      const sc = roomScale(room, sp.a.climbY != null ? sp.a.climbY : sp.a.y) * (sp.a.scaleMul || 1); const hut = G.settings.eigene && G.settings.echt3d ? sp.a.h * sc * ({ bernard: 0.12, hoagie: 0.16, laverne: 0.34, purple: 0.75 }[sp.a.kind] || 0) : 0; x = sp.a.x; y = sp.a.y - sp.a.h * sc - 12 - hut;   // Wilmas Turmfrisur bleibt frei
      
       const k3 = typeof echt3dKopf === 'function' && echt3dKopf(sp.a, room, sp.a.h * sc + 12 + hut);   // gedrehte 3D-Kamera: über dem Kopf, wo er gerade ist
       if (k3) [x, y] = k3;
@@ -1882,7 +1883,8 @@ function drawSpeech(scr) {
   }
   const maxW = Math.max(...lines.map(l => krummBreite(cx, l)));
   x = Math.max(maxW / 2 + 12, Math.min(W - maxW / 2 - 12, x));
-  y = Math.max(lines.length * lh + 4 + (G.inIntro && x + maxW / 2 > UI.tempo.x - 8 ? 92 : 0), y);   // im Vorspann nicht unter die Knöpfe oben rechts
+  const fein = !cx.isPix, name = fein && sp.a && sp.a.name ? eigenName(T(sp.a.name)) : '', oben = fein && !G.inIntro && modernUI() ? 46 + (G.note && G.t < G.note.until ? 6 : 0) : 0;   // unter Knöpfen und Hinweiszeile, darüber das Namensschild
+  y = Math.max(lines.length * lh + 4 + oben + (name ? 16 : 0) + (G.inIntro && x + maxW / 2 > UI.tempo.x - 8 ? 92 : 0), y);   // im Vorspann nicht unter die Knöpfe oben rechts
   if (typeof echt3dAktiv === 'function' && echt3dAktiv() && y - lines.length * lh < 176 && x - maxW / 2 < 186) x = Math.min(W - maxW / 2 - 12, 186 + maxW / 2);   // nicht unter die Anzeige oben links
   cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.lineJoin = 'round';
   const pk = Math.min(1, (G.t - sp.start) / 140), pop = pk < 1 ? 0.82 + 0.18 * (1 - Math.pow(1 - pk, 3)) + Math.sin(pk * Math.PI) * 0.06 : 1;
@@ -1894,11 +1896,19 @@ function drawSpeech(scr) {
     if (cx.isPix) { cx.lineWidth = 5; cx.strokeStyle = '#0b0610'; cx.strokeText(l, 0, 0); cx.fillStyle = col; cx.fillText(l, 0, 0); }
     else {
       cx.transform(1, 0, (((schiefWert(l) >> 5) % 7) - 3) * 0.04, 1, 0, 0);
-      krummText(cx, l, 'center', fsz, col, 5, '#0b0610', 'rgba(8,2,16,0.45)', sp.a && sp.a.talking ? 1 : 0.35);
+      const vor = lines.slice(0, i).join(' ').length, takt = Math.min(15, 620 / Math.max(1, sp.text.length));
+      krummText(cx, l, 'center', fsz, col, 5, '#190726', null, sp.a && sp.a.talking ? 1 : 0.35, { hell: mix(col, '#ffffff', 0.86), tief: mix(col, '#7a1a9a', 0.14), block: mix(col, '#2a0650', 0.62), ab: G.t - sp.start - vor * takt, takt });
       cx.textAlign = 'center';
     }
     cx.restore();
   });
+  if (name) {   // Namensschild: kleiner schiefer Aufkleber in der Farbe der Figur
+    const nz = Math.round(fsz * 0.62); cx.font = `400 ${nz}px "Slackey", sans-serif`; const nw = krummBreite(cx, name) + nz * 1.5, nh = nz * 1.6, nx = x - maxW / 2 - 6, ny = y - lines.length * lh - nh * 0.86, s = schiefWert(name);
+    cx.save(); cx.translate(nx + nw / 2, ny + nh / 2); cx.rotate(-0.05 + ((s % 5) - 2) * 0.012); cx.scale(Math.min(1, pk * 1.3), 1); cx.translate(-nw / 2, -nh / 2); cx.lineJoin = 'round';
+    schiefPfad(cx, 2, 3.5, nw, nh, 3.2, s); cx.fillStyle = 'rgba(12,3,24,0.6)'; cx.fill();
+    schiefPfad(cx, 0, 0, nw, nh, 3.2, s); cx.strokeStyle = '#190726'; cx.lineWidth = 5; cx.stroke(); cx.fillStyle = grad(cx, 0, 0, 0, nh, [[0, mix(col, '#ffffff', 0.35)], [1, mix(col, '#6a2aa8', 0.22)]]); cx.fill();
+    cx.translate(nw / 2, nh * 0.72); krummText(cx, name, 'center', nz, '#2a0c40', 0, null, null, 0); cx.restore();
+  }
   cx.restore();
 }
 function drawVignette() {
@@ -2093,8 +2103,11 @@ function drawToasts() {
     const rechts = modernUI() && G.screen === 'game' && HUD.btns.length ? HUD.btns[0].x - 12 : W - 10, frei = rechts - 10;
     const zeilen = wrap(G.note.text, frei - 30), w = Math.min(frei, Math.max(...zeilen.map(z => krummBreite(cx, z))) + 34);
     const nh = nz * (0.8 + 1.2 * zeilen.length), mx = Math.max(10 + w / 2, Math.min(W / 2, rechts - w / 2));
+    if (!cx.isPix) { G.note.t0 = G.note.t0 || G.t; const e = Math.min(1, (G.t - G.note.t0) / 260), aus = Math.min(1, (G.note.until - G.t) / 220); cx.save(); cx.translate(0, -(1 - (1 - Math.pow(1 - e, 3)) * aus) * (nh + 24) + Math.sin(e * Math.PI) * 5); }   // rutscht von oben herein und wieder hinaus
     Tafel(cx, mx - w / 2, 10, w, nh, Math.min(nh / 2, nz), 'glas', false, '#7dff7a');
+    if (!cx.isPix) { cx.save(); cx.translate(mx - w / 2 + 1, 10 + nh / 2); cx.rotate(Math.sin(G.t * 0.004) * 0.12); atomStern(cx, 1.5, 2.5, 15, '#190726', 0.4); atomStern(cx, 0, 0, 14.5, '#190726', 0.4); atomStern(cx, 0, 0, 11, '#ffe45a', 0.4); E(cx, 0, 0, 3, 3, '#fffbe0', 0); cx.restore(); }
     zeilen.forEach((z, i) => txt(cx, z, mx, 10 + nz * 1.36 + i * nz * 1.2, nf, '#d8ffd2'));
+    if (!cx.isPix) cx.restore();
   }
   if (G.achToast && G.t < G.achToast.until) {
     const k = Math.min(1, (G.achToast.until - G.t) / 300, (G.t - (G.achToast.until - 4200)) / 300), x = W - 344 + (1 - k) * 60, y = 48;
@@ -2617,10 +2630,14 @@ const TENT_AT = {
   bernard: [0.48, 151, 0.6, 1], hoagie: [0.531, 122, 0.6, 1], laverne: [0.641, 137, 0.6, 1],
   drfred: [0.579, 143, 0.66, 1], gertrude: [0.49, 120, 0.62, 1], hancock: [0.567, 121, 0.62, 1], wache: [0.522, 228, 0.9, 1],
 };
+// Die eigenen Figuren fürs Titelbild und den Abspann (gemalt, Füße an der Unterkante)
+const EIGEN_TITEL = { bernard: ['wilma', 0.44, 176, 0.6], hoagie: ['pelle', 0.42, 150, 0.6], laverne: ['juno', 0.5, 178, 0.6], lila: ['knaeck', 0.45, 226, 1.2], nett: ['knaeck', 0.45, 226, 1.2] }, EIGEN_BILD = {};
+const eigeneAn = () => !!(G.settings.eigene && G.settings.echt3d);
+function eigenBild(id) { const e = EIGEN_TITEL[id]; if (!e || !eigeneAn()) return null; const im = EIGEN_BILD[e[0]] || (EIGEN_BILD[e[0]] = Object.assign(new Image(), { src: `img/eigen/titel_${e[0]}.webp?v=${typeof TT_VER !== 'undefined' ? TT_VER : 0}` })); return imgOk(im) ? im : null; }
 function titleTent3d(id, x, y, seed, sc, dir) {
-  const im = TENT_IMG[id];
+  const eb = eigenBild(id), im = eb || TENT_IMG[id];
   if (cx.isPix || G.settings.party || !imgOk(im)) return false;
-  const [fx, hh, sc0, d0] = TENT_AT[id], h = sc ? hh * sc / sc0 : hh, w = h * im.naturalWidth / im.naturalHeight, t = G.t, sq = Math.sin(t * 0.004 + seed * 1.3);
+  const [fx, hh, sc0, d0] = eb ? [...EIGEN_TITEL[id].slice(1), dir || 1] : TENT_AT[id], h = sc ? hh * sc / sc0 : hh, w = h * im.naturalWidth / im.naturalHeight, t = G.t, sq = Math.sin(t * 0.004 + seed * 1.3);
   const flip = dir && dir !== d0 ? -1 : 1;
   cx.fillStyle = 'rgba(0,0,0,0.3)'; cx.beginPath(); cx.ellipse(x, y + 2, Math.min(w * 0.42, h * 0.24), 8, 0, 0, Math.PI * 2); cx.fill();
   cx.save(); cx.translate(x, y + 8 + Math.sin(t * 0.003 + seed) * 2); cx.scale((1 - sq * 0.012) * flip, 1 + sq * 0.022); cx.rotate(Math.sin(t * 0.0019 + seed) * 0.025);
@@ -2696,10 +2713,11 @@ function drawTitle() {
   S(cx, 'rgba(210,190,255,0.12)', 0, () => { cx.moveTo(500, 558); cx.quadraticCurveTo(740, 592, 964, 546); cx.lineTo(964, 552); cx.quadraticCurveTo(740, 598, 500, 564); cx.closePath(); });
   // die drei Helden im Mondlicht, gegenüber Lila Tentakel; Grüner Tentakel links
   if (!titleTent3d('green', 46, 604, 2)) titleActor('green', 46, 604, 1.05, -1, 2);
-  if (!titleTent3d('bernard', 292, 590, 1)) titleActor('bernard', 292, 590, 0.6, 1, 1);
-  if (!titleTent3d('hoagie', 352, 592, 3)) titleActor('hoagie', 352, 592, 0.6, 1, 3);
-  if (!titleTent3d('laverne', 410, 588, 5)) titleActor('laverne', 410, 588, 0.6, 1, 5);
-  if (!titleTent3d('lila', 504, 604, 0, null, -1)) titleActor('lila', 512, 604, 1.2, -1, 0);
+  const eg = eigeneAn() && !cx.isPix && !G.settings.party, tx = eg ? [150, 238, 330, 474] : [292, 352, 410, 504];   // die eigenen vier sind breiter und brauchen Platz
+  if (!titleTent3d('bernard', tx[0], 590, 1)) titleActor('bernard', tx[0], 590, 0.6, 1, 1);
+  if (!titleTent3d('hoagie', tx[1], 592, 3)) titleActor('hoagie', tx[1], 592, 0.6, 1, 3);
+  if (!titleTent3d('laverne', tx[2], 588, 5)) titleActor('laverne', tx[2], 588, 0.6, 1, 5);
+  if (!titleTent3d('lila', tx[3], 604, 0, null, -1)) titleActor('lila', 512, 604, 1.2, -1, 0);
   // Gras und Glühwürmchen
   for (let i = 0; i < (cx.isPix ? 14 : 40); i++) {
     const gx = (i * 167 + 30) % W, gy = 566 + ((i * 71) % 34), sw = Math.sin(t * 0.002 + i) * 2;
@@ -3491,6 +3509,7 @@ function hitHUD(x, y) {
   return null;
 }
 function hudIcon(b, hot) {
+  if (!cx.isPix) return hudSymbol(b, hot);
   Tafel(cx, b.x, b.y, b.w, b.h, 12, 'knopf', hot, undefined, hot ? 'gold' : { klo: 'lila', reveal: 'tuerkis', pixel: 'pink', hint: 'orange', menu: 'gruen' }[b.id]);
   const x = b.x + b.w / 2, y = b.y + b.h / 2, col = cx.isPix && hot ? '#ffe066' : '#fffdf0';
   if (!cx.isPix) { cx.shadowColor = TUSCHE; cx.shadowOffsetX = 1.6 * (cv.width / W); cx.shadowOffsetY = 2 * (cv.width / W); cx.shadowBlur = 0; }
@@ -3500,6 +3519,27 @@ function hudIcon(b, hot) {
   else if (b.id === 'pixel') { for (const [dx, dy, on] of [[-8, -8, 1], [0, -8, 0], [-8, 0, 0], [0, 0, 1]]) R(cx, x + dx, y + dy, 7, 7, on ? col : null, 1.6, 1, col); if (G.settings.retro) E(cx, x + 10, y - 9, 2.5, 2.5, '#7dff7a', 0); }
   else if (b.id === 'klo') { R(cx, x - 8, y - 10, 9, 9, null, 2, 2, col); S(cx, null, 2.2, () => { cx.moveTo(x - 10, y + 1); cx.lineTo(x + 10, y + 1); cx.quadraticCurveTo(x + 8, y + 9, x, y + 10); cx.quadraticCurveTo(x - 8, y + 9, x - 10, y + 1); }, col); }
   cx.shadowColor = 'transparent'; cx.shadowOffsetX = cx.shadowOffsetY = 0;
+}
+const HUD_WIPP = {};
+function hudSymbol(b, hot) {   // gemalte Symbole auf Lackknöpfen; beim Darüberfahren hüpft der Knopf
+  const k = HUD_WIPP[b.id] = (HUD_WIPP[b.id] || 0) + ((hot ? 1 : 0) - (HUD_WIPP[b.id] || 0)) * 0.22, s = b.h / 32, tu = '#190726', w = '#fffdf0';
+  cx.save(); cx.translate(b.x + b.w / 2, b.y + b.h / 2); cx.scale(1 + k * 0.13, 1 + k * 0.13); cx.rotate(k * Math.sin(G.t * 0.012) * 0.07);
+  Tafel(cx, -b.w / 2, -b.h / 2, b.w, b.h, 12, 'knopf', hot, undefined, hot ? 'gold' : { klo: 'lila', reveal: 'tuerkis', pixel: 'pink', hint: 'orange', menu: 'gruen' }[b.id]);
+  cx.scale(s, s); cx.lineJoin = cx.lineCap = 'round';
+  if (b.id === 'menu') { for (const [d, l, r] of [[-7, 9, 0.05], [0, 10, -0.04], [7, 8.5, 0.03]]) for (const [f, lw] of [[tu, 7.4], [w, 3.6]]) { cx.save(); cx.translate(0, d); cx.rotate(r); L(cx, [-l, 0, l, 0], lw, f); cx.restore(); } }
+  else if (b.id === 'hint') {   // Glühbirne
+    const an = 0.6 + 0.4 * Math.sin(G.t * 0.004); cx.save(); cx.rotate(0.12);
+    S(cx, grad(cx, 0, -12, 0, 6, [[0, '#fffbd8'], [1, '#ffd23a']]), 2.4, () => { cx.moveTo(-4, 6); cx.bezierCurveTo(-4, 2, -8.5, 0, -8.5, -4.5); cx.bezierCurveTo(-8.5, -14, 8.5, -14, 8.5, -4.5); cx.bezierCurveTo(8.5, 0, 4, 2, 4, 6); cx.closePath(); }, tu);
+    cx.beginPath(); cx.roundRect(-4, 6, 8, 5.5, 2); cx.fillStyle = '#b8a8d8'; cx.fill(); cx.lineWidth = 2.2; cx.strokeStyle = tu; cx.stroke(); L(cx, [-3, -2, -1, -5, 1, -2, 3, -5], 1.5, `rgba(200,80,0,${an})`); cx.restore(); }
+  else if (b.id === 'reveal') {   // Auge, folgt der Maus und blinzelt
+    const zu = (G.t % 4200) < 130 ? 0.12 : 1, dx = Math.max(-1, Math.min(1, (G.mouse.x - b.x) / 300)) * 3.4, dy = Math.max(-1, Math.min(1, (G.mouse.y - b.y) / 300)) * 2;
+    cx.save(); cx.scale(1, zu); const f = () => { cx.moveTo(-13, 1); cx.quadraticCurveTo(-1, -13, 13, -1); cx.quadraticCurveTo(2, 12, -13, 1); cx.closePath(); }; S(cx, w, 2.6, f, tu); cx.beginPath(); f(); cx.clip(); E(cx, dx, dy, 5.4, 5.4, '#8a4ae0', 1.6, 0, tu); E(cx, dx, dy, 2.6, 2.6, tu, 0); E(cx, dx - 1.6, dy - 1.8, 1.4, 1.4, '#ffffff', 0); cx.restore(); }
+  else if (b.id === 'pixel') { cx.rotate(-0.06); const F = ['#7dff7a', '#ffe45a', '#4cd0ff', '#fffdf0']; cx.fillStyle = tu; cx.fillRect(-11, -11, 22, 22); F.forEach((f, i) => { cx.fillStyle = f; cx.fillRect(i % 2 ? 0.8 : -8.8, i > 1 ? 0.8 : -8.8, 8, 8); cx.fillStyle = 'rgba(255,255,255,0.5)'; cx.fillRect(i % 2 ? 0.8 : -8.8, i > 1 ? 0.8 : -8.8, 8, 2.4); }); if (G.settings.retro) E(cx, 12, -11, 3.4, 3.4, '#7dff7a', 1.8, 0, tu); }
+  else if (b.id === 'klo') {   // Chrono-Klo mit Zeitstrudel
+    cx.save(); cx.rotate(-0.05); cx.beginPath(); cx.roundRect(-10, -13, 9, 13, 2.5); cx.fillStyle = w; cx.fill(); cx.lineWidth = 2.4; cx.strokeStyle = tu; cx.stroke();
+    S(cx, grad(cx, 0, 0, 0, 13, [[0, '#ffffff'], [1, '#c8b8ea']]), 2.4, () => { cx.moveTo(-10, 0); cx.lineTo(12, 0); cx.quadraticCurveTo(11, 8, 4, 10); cx.lineTo(5, 13); cx.lineTo(-6, 13); cx.lineTo(-5, 9); cx.quadraticCurveTo(-10, 7, -10, 0); cx.closePath(); }, tu); E(cx, 1.5, 0, 10, 3, '#4cd0ff', 2, 0, tu);
+    for (let i = 0; i < 3; i++) { const q = (G.t * 0.0005 + i / 3) % 1; cx.globalAlpha = 1 - q; atomStern(cx, 5 + Math.sin(q * 7 + i * 2) * 4, -2 - q * 11, 3.4, '#fff27a', q * 3); } cx.restore(); }
+  cx.restore();
 }
 function klobrille(x, y, r, cur, hot, t, id) {
   const [a, b] = cur ? ['#fff0a0', '#ffb020'] : hot ? ['#ffffff', '#d8c4ff'] : ['#f4ecff', '#a48ccc'];
@@ -3524,11 +3564,14 @@ function drawHUD() {
   // Tasche unten links mit Anzahl
   const bg = HUD.bag, bh = inRect(mx, my, bg) || G.invPin, n = inv().length;
   if (!cx.isPix) glow(bg.x + bg.w / 2, bg.y + bg.h / 2, 46, '#000000', 0);
+  const tk = HUD_WIPP.tasche = (HUD_WIPP.tasche || 0) + ((bh ? 1 : 0) - (HUD_WIPP.tasche || 0)) * 0.22;
+  cx.save(); if (!cx.isPix) { cx.translate(bg.x + bg.w / 2, bg.y + bg.h); cx.scale(1 + tk * 0.1, 1 + tk * 0.1 + Math.sin(tk * Math.PI) * 0.12); cx.translate(-bg.x - bg.w / 2, -bg.y - bg.h); }
   Tafel(cx, bg.x, bg.y, bg.w, bg.h, 16, 'knopf', bh, undefined, bh ? 'gold' : 'tuerkis');
   const bx = bg.x + bg.w / 2, by = bg.y + bg.h / 2 + 3;
   R(cx, bx - 14, by - 9, 28, 20, '#a8743a', 2, 6, '#3a2010'); S(cx, '#c08848', 2, () => { cx.moveTo(bx - 14, by - 7); cx.quadraticCurveTo(bx, by + 6, bx + 14, by - 7); cx.lineTo(bx + 14, by - 9); cx.quadraticCurveTo(bx, by - 15, bx - 14, by - 9); cx.closePath(); }, '#3a2010');
   S(cx, null, 2.4, () => { cx.moveTo(bx - 8, by - 10); cx.quadraticCurveTo(bx, by - 22, bx + 8, by - 10); }, '#3a2010'); E(cx, bx, by - 1, 2.6, 2.6, '#ffd23a', 1.2, 0, '#3a2010');
   if (n) { E(cx, bg.x + bg.w - 6, bg.y + 6, 9, 9, '#ff5fa8', 2, 0, '#1b1020'); txt(cx, String(n), bg.x + bg.w - 6, bg.y + 10.5, '800 12px "Galindo", sans-serif', '#ffffff'); }
+  cx.restore();
   // Gesichter unten rechts: Figur wechseln, Gegenstand hierher = Klo-Post
   for (const p of HUD.ports) {
     const isCur = p.id === curId(), fla = G.flash[p.id] && G.t - G.flash[p.id] < 2000, hot = !dim && Math.hypot(mx - p.x, my - p.y) <= p.r + 5;

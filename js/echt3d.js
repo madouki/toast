@@ -569,13 +569,22 @@ function drawGoldtoastZaehler() {
   const n = goldtoastZahl(), alle = GOLDTOAST_RAEUME.length, hier = GOLDTOAST_RAEUME.includes(viewRoomId()) && !goldtoastHat(viewRoomId());
   const frisch = G.goldtoastT && G.t - G.goldtoastT < 2500, k = frisch ? 1 + Math.sin((G.t - G.goldtoastT) * 0.02) * 0.12 * (1 - (G.t - G.goldtoastT) / 2500) : 1;
   const x = 30, y = echt3dHudY(), kampf = typeof KAMPF !== 'undefined' && KAMPF.karte ? KAMPF.karte() : 0;
-  Tafel(cx, 11, y - 21, 152, 42 + kampf, 16, 'glas', false, undefined, 'lila');   // eine Karte für Goldtoast, Krümel und Leben
-  if (!cx.isPix && kampf) { const u = y + 21 + kampf, wk = Math.sin(G.t * 0.002) * 3; tentakelArm(cx, [[-26, u + 26], [2, u + 8], [70, u + 5], [128, u + 9], [166 + wk, u - 6], [172 + wk, u - 26], [158 + wk, u - 28], [157 + wk, u - 17]], 9, 2.4, '#6fd43c', '#2c8a26', '#e4ffb0', -1); }
-  cx.save(); cx.translate(x + 2, y); cx.scale(k, k); cx.rotate(-0.08); toastBild(cx); cx.restore();
-  txt(cx, `${n}/${alle}`, x + 22, y + 6, '400 16px "Slackey", sans-serif', hier ? '#ffe066' : '#f0e6ff', 'left', 4, '#1b1020');
-  const kz = kruemelZahl(), kk = G.kruemelT && G.t - G.kruemelT < 400 ? 1.25 - (G.t - G.kruemelT) / 1600 : 1;   // Krümel daneben
-  cx.save(); cx.translate(x + 82, y); cx.scale(kk, kk); cx.rotate(0.5); cx.beginPath(); cx.roundRect(-7, -7, 14, 14, 4); cx.fillStyle = grad(cx, 0, -7, 0, 7, [[0, '#ffe08a'], [1, '#e8902a']]); cx.fill(); cx.strokeStyle = '#5a2a00'; cx.lineWidth = 2; cx.stroke(); cx.restore();
-  txt(cx, String(kz), x + 96, y + 6, '400 16px "Slackey", sans-serif', '#ffdf9a', 'left', 4, '#1b1020');
+  const tu = '#190726';
+  if (kampf) Tafel(cx, 24, y + 8, 146, 16 + kampf, 14, 'glas', false, undefined, 'nacht');   // Leben und Fieslinge hängen darunter
+  Tafel(cx, 30, y - 20, 146, 38, 16, 'glas', false, undefined, 'lila');
+  if (kampf) { const u = y + 24 + kampf, wk = Math.sin(G.t * 0.002) * 3; tentakelArm(cx, [[-26, u + 24], [2, u + 7], [70, u + 4], [130, u + 8], [172 + wk, u - 6], [179 + wk, u - 26], [165 + wk, u - 28], [164 + wk, u - 17]], 8.5, 2.2, '#6fd43c', '#2c8a26', '#e4ffb0', -1); }
+  // Medaillon: der goldene Toast sprengt den Rahmen, ringsum ein Feld je gefundenem Toast
+  cx.save(); cx.translate(x + 4, y); cx.scale(k, k);
+  E(cx, 1.5, 3.5, 27, 27, 'rgba(12,3,24,0.5)', 0); E(cx, 0, 0, 26.5, 26.5, tu, 0); E(cx, 0, 0, 17.5, 17.5, grad(cx, 0, -17, 0, 17, [[0, '#8a3ad8'], [1, '#3a1470']]), 0);
+  cx.lineCap = 'butt'; for (let i = 0; i < alle; i++) { const a = -Math.PI / 2 + i / alle * Math.PI * 2, da = Math.PI * 2 / alle; cx.beginPath(); cx.arc(0, 0, 21, a + 0.045, a + da - 0.045); cx.lineWidth = 5; cx.strokeStyle = i < n ? (i % 2 ? '#ffc22e' : '#ffe45a') : 'rgba(190,150,255,0.24)'; cx.stroke(); }
+  if (hier) { cx.save(); cx.globalAlpha = 0.5 + 0.3 * Math.sin(G.t * 0.005); cx.rotate(G.t * 0.0006); for (let i = 0; i < 8; i++) { cx.rotate(Math.PI / 4); cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(-3.4, -17); cx.lineTo(3.4, -17); cx.closePath(); cx.fillStyle = '#ffe98a'; cx.fill(); } cx.restore(); }   // hier wartet noch einer
+  cx.rotate(-0.1 + Math.sin(G.t * 0.0022) * 0.05); cx.scale(1.12, 1.12); toastBild(cx); cx.restore();
+  txt(cx, `${n}/${alle}`, x + 38, y + 6, '400 17px "Slackey", sans-serif', hier ? '#ffe45a' : '#fff6ff', 'left', 5, tu);
+  const kz = kruemelZahl(), kk = G.kruemelT && G.t - G.kruemelT < 400 ? 1.35 - (G.t - G.kruemelT) / 1150 : 1;   // Krümel daneben
+  cx.save(); cx.translate(x + 99, y - 1); cx.scale(kk, kk); cx.rotate(0.35 + (kk - 1) * 2); cx.lineJoin = 'round';
+  cx.beginPath(); cx.moveTo(-8, -4); cx.lineTo(-2, -8.5); cx.lineTo(6.5, -6); cx.lineTo(8.5, 2); cx.lineTo(3, 8); cx.lineTo(-6.5, 6); cx.closePath(); cx.lineWidth = 5; cx.strokeStyle = tu; cx.stroke(); cx.fillStyle = grad(cx, 0, -8, 0, 8, [[0, '#ffeaa8'], [1, '#e8902a']]); cx.fill();
+  cx.beginPath(); cx.moveTo(-5.5, -3.4); cx.lineTo(-1.4, -6.2); cx.lineTo(3.6, -4.8); cx.lineWidth = 1.8; cx.strokeStyle = 'rgba(255,255,255,0.75)'; cx.stroke(); E(cx, 1, 1.5, 1.4, 1.1, '#b8641a', 0); E(cx, -3, 2.6, 1, 0.9, '#b8641a', 0); cx.restore();
+  txt(cx, String(kz), x + 113, y + 6, '400 17px "Slackey", sans-serif', '#ffe0a0', 'left', 5, tu);
 }
 function drawEcht3dParkour() {
   drawEcht3dFokus();
