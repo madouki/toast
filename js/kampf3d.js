@@ -514,6 +514,8 @@ const KAMPF = (() => {
     if (!R.kampf) { if (!vorlage) { modellLaden(); return; } if (G.inIntro) return; bestuecken(R, id, q); R.kampf.stand = G.state; }
     if (a._gelenkt && a._eingabe3d) S.lenk = jetzt();
     const K = R.kampf, sek = still || jetzt() < S.stopp ? 0 : Math.min(0.05, dt / 1000), scharf = !still && (jetzt() - S.lenk < 6000 || !!boss);
+    const eg = eigenAn(); if (K.eigen == null) K.eigen = !!(K.liste[0] && (K.liste[0].g.userData.knaeckchen || K.liste[0].g.userData.knaeck));
+    if (K.eigen !== eg && K.liste.length) { K.eigen = eg; for (const e of K.liste) if (e.typ !== 'boss') { R.scene.remove(e.g); e.g = gegnerModell(e.typ, (ROOMS[id] || {}).era); faerben(e.g, e.zu === 'nett' ? 'nett' : e.typ); R.scene.add(e.g); } }   // Helden im Menü gewechselt: die Fieslinge ziehen mit um
     for (const e of K.liste) gegnerTick(R, K, e, id, a, q, sek, scharf);
     wuerfeTick(R, K, id, sek); baelleTick(R, K, id, a, q, sek);
     K.woerter = K.woerter.filter(w => {
