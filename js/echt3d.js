@@ -563,11 +563,12 @@ function kruemelGefunden(id, weg) {   // aus js/echt3d-szene.js
   if (liste && bitZahl(weg) >= liste.length) { note('Alle Krümel in diesem Raum!'); Sound.sfx('coin'); }
   clearTimeout(kruemelSpeichern); kruemelSpeichern = setTimeout(() => save(), 1500);
 }
-const echt3dHudY = () => G.sign ? 128 : 96;   // Zähler rutschen unter das Ortsschild
+const echt3dHudY = () => (G.sign ? 128 : 96) + (HK.an && !HK.breit ? (G.sign ? 44 : G.note && G.t < G.note.until ? 40 : -14) : 0);   // Zähler rutschen unter das Ortsschild
 function drawGoldtoastZaehler() {
   if (!echt3dParkourAktiv() || cx.isPix || G.photoMode || !G.state || G.inIntro) return;
   const n = goldtoastZahl(), alle = GOLDTOAST_RAEUME.length, hier = GOLDTOAST_RAEUME.includes(viewRoomId()) && !goldtoastHat(viewRoomId());
   const frisch = G.goldtoastT && G.t - G.goldtoastT < 2500, k = frisch ? 1 + Math.sin((G.t - G.goldtoastT) * 0.02) * 0.12 * (1 - (G.t - G.goldtoastT) / 2500) : 1;
+  cx.save(); cx.translate(HK.x0, 0);
   const x = 30, y = echt3dHudY(), kampf = typeof KAMPF !== 'undefined' && KAMPF.karte ? KAMPF.karte() : 0;
   const tu = '#190726';
   if (kampf) Tafel(cx, 24, y + 8, 146, 16 + kampf, 14, 'glas', false, undefined, 'nacht');   // Leben und Fieslinge hängen darunter
@@ -585,11 +586,13 @@ function drawGoldtoastZaehler() {
   cx.beginPath(); cx.moveTo(-8, -4); cx.lineTo(-2, -8.5); cx.lineTo(6.5, -6); cx.lineTo(8.5, 2); cx.lineTo(3, 8); cx.lineTo(-6.5, 6); cx.closePath(); cx.lineWidth = 5; cx.strokeStyle = tu; cx.stroke(); cx.fillStyle = grad(cx, 0, -8, 0, 8, [[0, '#ffeaa8'], [1, '#e8902a']]); cx.fill();
   cx.beginPath(); cx.moveTo(-5.5, -3.4); cx.lineTo(-1.4, -6.2); cx.lineTo(3.6, -4.8); cx.lineWidth = 1.8; cx.strokeStyle = 'rgba(255,255,255,0.75)'; cx.stroke(); E(cx, 1, 1.5, 1.4, 1.1, '#b8641a', 0); E(cx, -3, 2.6, 1, 0.9, '#b8641a', 0); cx.restore();
   txt(cx, String(kz), x + 113, y + 6, '400 17px "Slackey", sans-serif', '#ffe0a0', 'left', 5, tu);
+  cx.restore();
 }
 function drawEcht3dParkour() {
-  drawEcht3dFokus();
+  if (!HK.an) drawEcht3dFokus();   // hochkant steht das im Pult
   drawGoldtoastZaehler();
   if (typeof KAMPF !== 'undefined') KAMPF.zeichnen();
+  if (HK.an) return;   // hochkant liegt alles im Pult
   if (!echt3dParkourAktiv() || (!COARSE && G.pointer !== 'touch') || cx.isPix || G.photoMode) return;
   const y = SH - 66, x = 92, jx = W - 92, r = 45;
   cx.save(); cx.globalAlpha = 0.62;
@@ -654,7 +657,7 @@ const echt3dOhneZeiger = () => echt3dParkourAktiv() && G.pointer === 'mouse' && 
   const mitte = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
   const zweiFinger = () => geste && geste.ids.slice(0, 2).map(id => finger.get(id)).filter(Boolean);
   const parkourKnopf = p => {
-    if (!COARSE && G.pointer !== 'touch') return null;
+    if (HK.an || (!COARSE && G.pointer !== 'touch')) return null;
     const y = SH - 66, r = 54;
     if (Math.hypot(p.x - 92, p.y - y) <= r) return 'laufen';
     if (Math.hypot(p.x - (W - 92), p.y - y) <= r) return 'springen';

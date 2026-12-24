@@ -565,17 +565,17 @@ const KAMPF = (() => {
     if (!an() || !echt3dParkourAktiv() || cx.isPix || G.photoMode || G.inIntro || !G.state) return;
     const id = viewRoomId(); if (!BESETZUNG[id]) return; const o = offen(id), n = jetzt();
     if (boss) {   // Lilas Lebensbalken
-      const e = boss.e, bw = 420, x = W / 2 - bw / 2, y = H - 40, k = Math.max(0, e.hp / e.max); boss.zeigt = boss.zeigt == null ? 1 : boss.zeigt + (k - boss.zeigt) * 0.06;
+      const e = boss.e, bw = HK.an ? 372 : 420, x = W / 2 - bw / 2, y = H - 40, k = Math.max(0, e.hp / e.max); boss.zeigt = boss.zeigt == null ? 1 : boss.zeigt + (k - boss.zeigt) * 0.06;
       Tafel(cx, x - 7, y - 6, bw + 14, 26, 13, 'glas', false, e.zu === 'baff' ? '#ffe066' : '#e09aff'); cx.save(); cx.beginPath(); cx.roundRect(x, y, bw, 14, 7); cx.clip(); cx.fillStyle = 'rgba(8,2,18,0.8)'; cx.fillRect(x, y, bw, 14); cx.fillStyle = '#ffe4ff'; cx.fillRect(x, y, bw * boss.zeigt, 14); cx.fillStyle = grad(cx, 0, y, 0, y + 14, e.zu === 'baff' ? [[0, '#fff2a0'], [1, '#ff9d1c']] : [[0, '#e08aff'], [0.5, '#a83cf0'], [1, '#6a1cb8']]); cx.fillRect(x, y, bw * k, 14); cx.fillStyle = 'rgba(255,255,255,0.3)'; cx.fillRect(x, y + 1.5, bw * k, 3.5); cx.restore();
       cx.fillStyle = 'rgba(18,8,28,0.7)'; cx.fillRect(x + bw / 3 - 1, y, 3, 14); cx.fillRect(x + bw * 2 / 3 - 1, y, 3, 14);
       cx.save(); cx.translate(x - 8, y + 5); cx.rotate(-0.12); cx.lineJoin = 'round'; cx.beginPath(); cx.moveTo(-17, 12); cx.lineTo(-20, -10); cx.lineTo(-9, 0); cx.lineTo(0, -15); cx.lineTo(9, 0); cx.lineTo(20, -10); cx.lineTo(17, 12); cx.closePath(); cx.lineWidth = 6; cx.strokeStyle = '#190726'; cx.stroke(); cx.fillStyle = grad(cx, 0, -14, 0, 12, [[0, '#fff27a'], [1, '#ff9d1c']]); cx.fill(); for (const [u, v, f] of [[-20, -11, '#e02850'], [0, -16, '#4cd06a'], [20, -11, '#e02850']]) E(cx, u, v, 3.6, 3.6, f, 2, 0, '#190726'); cx.restore();   // Krone am Lebensbalken
       txt(cx, e.zu === 'baff' ? 'LILA IST SCHWINDLIG – DRAUF!' : 'LILA TENTAKEL', W / 2, y - 12, '800 18px "Galindo", sans-serif', e.zu === 'baff' ? '#ffe14a' : '#f0c8ff', 'center', 5, '#1b1020');
     }
-    if (S.kombo > 1 && n - S.komboT < 2600) { const p = 1 + 0.35 * Math.max(0, 1 - (n - S.komboT) / 180), heiss = n < S.rausch; cx.save(); cx.translate(W - 86, 150); cx.scale(p, p); cx.rotate(-0.08); txt(cx, S.kombo + '×', 0, 0, '900 40px "Slackey", "Galindo", sans-serif', heiss ? '#ff5a9a' : '#ffd23a', 'center', 7, '#1b1020'); txt(cx, heiss ? 'TOAST-RAUSCH' : 'KOMBO', 0, 22, '800 14px "Galindo", sans-serif', '#fff0b5', 'center', 4, '#1b1020'); cx.restore(); }
-    if (!karte()) return;
+    if (S.kombo > 1 && n - S.komboT < 2600) { const p = 1 + 0.35 * Math.max(0, 1 - (n - S.komboT) / 180), heiss = n < S.rausch; cx.save(); cx.translate(HK.x1 - 86, HK.an ? 110 : 150); cx.scale(p, p); cx.rotate(-0.08); txt(cx, S.kombo + '×', 0, 0, '900 40px "Slackey", "Galindo", sans-serif', heiss ? '#ff5a9a' : '#ffd23a', 'center', 7, '#1b1020'); txt(cx, heiss ? 'TOAST-RAUSCH' : 'KOMBO', 0, 22, '800 14px "Galindo", sans-serif', '#fff0b5', 'center', 4, '#1b1020'); cx.restore(); }
+    if (!karte()) return; cx.save(); cx.translate(HK.x0, 0);
     const w = n - S.hpT < 350 ? Math.sin((n - S.hpT) * 0.06) * 4 * (1 - (n - S.hpT) / 350) : 0, y = echt3dHudY() + 36;
     for (let i = 0; i < HP_MAX; i++) scheibe(44 + i * 26 + w, y + 1, 0.8 + (S.hp === 1 && i === 0 ? Math.sin(n * 0.012) * 0.12 : 0), i < S.hp);
-    if (o) { const z = Math.min(o, 5); for (let i = 0; i < z; i++) fiesKopf(44 + i * 26, y + 27, 9.5, i); if (o > 5) txt(cx, '+' + (o - 5), 178, y + 32, '400 13px "Slackey", sans-serif', '#ff9ab8', 'center', 4, '#190726'); }
+    if (o) { const z = Math.min(o, 5); for (let i = 0; i < z; i++) fiesKopf(44 + i * 26, y + 27, 9.5, i); if (o > 5) txt(cx, '+' + (o - 5), 178, y + 32, '400 13px "Slackey", sans-serif', '#ff9ab8', 'center', 4, '#190726'); } cx.restore();
   }
   const karte = () => {   // so viel höher wird die HUD-Karte für Leben und Fieslinge
     const id = viewRoomId(); if (!an() || !BESETZUNG[id]) return 0; const o = offen(id);

@@ -9,6 +9,7 @@ const cv = document.getElementById('game');
 const mainCx = cv.getContext('2d');
 let cx = mainCx;   // im Klassik-Modus zeigt cx auf den Pixel-Renderer (js/pixel.js)
 let VS = 1, DPR = 1;
+const HK = { an: false, breit: false, x0: 0, x1: W };   // Hochkant (js/hochkant.js): sichtbares Fenster der Spielfläche von x0 bis x1
 // Schwache Geräte (Xbox-Edge, Handys mit höchstens 2 GB): kleinere Zeichenflächen und weniger zwischengespeicherte Raumbilder,
 // sonst läuft der Arbeitsspeicher voll und der Browser beendet die Seite
 // (Adresszusatz ?lowmem=1 erzwingt den Sparmodus, ?lowmem=0 schaltet ihn ab)
@@ -748,9 +749,9 @@ function drawBark(scr) {
   const room = ROOMS[viewRoomId()], a = b.a; if (a.room !== room.id) return;
   const sc = roomScale(room, a.y) * (a.scaleMul || 1);
   const bsz = uf(17); cx.font = `700 ${bsz}px "Galindo", system-ui, sans-serif`;
-  const lines = wrap(b.text, 320 * Math.min(UIS, 1.25)), lh = Math.round(bsz * (cx.isPix ? 1.1 : 1.28)), maxW = Math.max(...lines.map(l => krummBreite(cx, l)));
+  const lines = wrap(b.text, Math.min(320 * Math.min(UIS, 1.25), HK.x1 - HK.x0 - 34)), lh = Math.round(bsz * (cx.isPix ? 1.1 : 1.28)), maxW = Math.max(...lines.map(l => krummBreite(cx, l)));
   let [ax, ay] = [a.x, a.y - a.h * sc - 10]; if (scr) [ax, ay] = scrPt(ax, ay);
-  const x = Math.max(maxW / 2 + 12, Math.min(W - maxW / 2 - 12, ax)), y = Math.max(lines.length * lh + 4, ay);
+  const x = Math.max(HK.x0 + maxW / 2 + 12, Math.min(HK.x1 - maxW / 2 - 12, ax)), y = Math.max(lines.length * lh + 4, ay);
   cx.save(); cx.globalAlpha = Math.max(0, Math.min(1, (b.until - G.t) / 300, (G.t - b.start) / 200)) * 0.92;
   cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.lineJoin = 'round';
   readBox(x, y, maxW, lines.length, lh, bsz);
@@ -779,19 +780,29 @@ function onOrient() { G.orientT = performance.now(); resizeSoon(); if (isFullscr
 function onFsChange() {
   resizeSoon();
   if (isFullscreen()) { G.warVoll = true; lockLandscape(); return; }
-  if (G.warVoll && performance.now() - (G.orientT || -1e9) >= 1500) G.fsVerlassen = true;   // selbst verlassen: nicht wieder aufdrängen
+  if (G.warVoll && performance.now() - (G.orientT || -1e9) >= 1500 && !document.hidden && performance.now() - (G.sichtT || -1e9) > 1500) G.fsVerlassen = true;   // selbst verlassen: nicht wieder aufdrängen
   try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) { /* ok */ }
   // hat das Drehen (nicht der Spieler) das Vollbild beendet, kehrt es beim nächsten Tippen zurück
   if (G.settings.fullscreen && performance.now() - (G.orientT || -1e9) < 1500) G.fsTried = false;
 }
-function lockLandscape() { try { if (G.pointer === 'touch' && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* nicht unterstützt */ } }
+function lockLandscape() { /* Hoch- und Querformat sind beide spielbar (js/hochkant.js): das Handy entscheidet, wie man es hält */ }
 function enterFullscreen() {
   const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
   if (!req || isFullscreen()) return;
   try { const p = req.call(el, { navigationUI: 'hide' }); if (p && p.then) p.then(lockLandscape).catch(() => {}); else lockLandscape(); } catch (e) { /* abgelehnt */ }
 }
 function exitFullscreen() { const ex = document.exitFullscreen || document.webkitExitFullscreen; if (ex && isFullscreen()) try { ex.call(document); } catch (e) { /* ok */ } }
-function toggleFullscreen() { if (isFullscreen()) exitFullscreen(); else enterFullscreen(); }
+function toggleFullscreen() { if (isFullscreen()) exitFullscreen(); else { G.fsVerlassen = false; G.vollWunsch = performance.now(); enterFullscreen(); } }
+// Vollbild gleich bei der allerersten Eingabe, egal wo und schon im Ladebild. Browser erlauben es am Handy erst beim
+// Loslassen des Fingers, darum zählt hier pointerup/click; wer das Vollbild selbst verlässt, wird nicht wieder gedrängt.
+function vollVersuch(e) {
+  if (e && e.type === 'keydown' && (e.key === 'Escape' || e.key === 'f' || e.key === 'F' || e.key === 'F11')) return;
+  if (!G.schriftOk && G.screen !== 'title' && !vollVersuch.geladen) { vollVersuch.geladen = true; try { const s = JSON.parse(localStorage.getItem(SET_KEY) || 'null'); if (s && s.vollStand === 2) G.settings.fullscreen = s.fullscreen !== false; } catch (x) { /* ok */ } }
+  if (isFullscreen() || !fsAvailable) return;
+  if ((G.settings.fullscreen && !G.fsVerlassen) || performance.now() - (G.vollWunsch || -1e9) < 1200) enterFullscreen();
+}
+for (const t of ['pointerup', 'click', 'keydown']) window.addEventListener(t, vollVersuch, true);
+document.addEventListener('visibilitychange', () => { G.sichtT = performance.now(); });
 function firstInteraction() {
   Sound.init();
   if (G.settings.lang && G.settings.lang !== 'de' && !Lang.active && Lang.state !== 'loading' && (Lang.supported() || navigator.onLine)) setLang(G.settings.lang, false);
@@ -1206,6 +1217,7 @@ function hitScene(x, y) {
   return null;
 }
 function dialogHit(x, y) {
+  if (HK.an && modernUI()) return -1;   // Antworten stehen im Pult
   if (G.dialog && modernUI()) { const { y0, lh } = dialogLayout(), i = Math.floor((y - y0 + lh * 0.7) / lh); return i >= 0 && i < G.dialog.opts.length && x > 20 && x < W - 20 ? i : -1; }
   if (!G.dialog || y < 470) return -1;
   const i = Math.floor((y - 472) / 24);
@@ -1446,7 +1458,7 @@ function pollPad(dt) {
     G.mouse.x = Math.max(0, Math.min(W, G.mouse.x + ax * sp * dt / 1000 + (kamera3d ? 0 : rx * 220 * dt / 1000)));
     G.mouse.y = Math.max(0, Math.min(H - 1, G.mouse.y + ay * sp * dt / 1000 + (kamera3d ? 0 : ry * 220 * dt / 1000)));
   } else if ((kamera3d && (rx || ry)) || parkour3d && mag) G.pointer = 'pad';
-  if (now.some(Boolean) || mag > 0) { G.pointer = 'pad'; Sound.init(); PAD.direkt = true; }
+  if (now.some(Boolean) || mag > 0) { G.pointer = 'pad'; Sound.init(); PAD.direkt = true; if (now.some((b, i) => b && !PAD.prev[i])) vollVersuch(); }
   if (down(11) && !(typeof echt3dPadZurueck === 'function' && echt3dPadZurueck())) toggleRetro();
   // Steuerkreuz mit Wiederholung beim Halten
   [[12, 0, -1], [13, 0, 1], [14, -1, 0], [15, 1, 0]].forEach(([i, dx, dy]) => {
@@ -1717,7 +1729,7 @@ function loadSave() { try { const raw = localStorage.getItem(SAVE_KEY); return r
 function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ok */ } }
 function saveSettings() { try { localStorage.setItem(SET_KEY, JSON.stringify(G.settings)); } catch (e) { /* ok */ } }
 function loadSettings() {
-  try { const s = JSON.parse(localStorage.getItem(SET_KEY) || 'null'); if (s) { Object.assign(G.settings, s); if (s.eigene == null) G.settings.eigene = !!s.wilma;   /* wer schon gespielt hat, behält seine Helden */ delete G.settings.wilma; } } catch (e) { /* ok */ }
+  try { const s = JSON.parse(localStorage.getItem(SET_KEY) || 'null'); if (s) { Object.assign(G.settings, s); if (s.eigene == null) G.settings.eigene = !!s.wilma;   /* wer schon gespielt hat, behält seine Helden */ if (s.vollStand !== 2) G.settings.fullscreen = true; delete G.settings.wilma; } G.settings.vollStand = 2; } catch (e) { /* ok */ }
   try {
     if (localStorage.getItem(ECHT3D_DEFAULT_KEY) !== '1') {
       G.settings.echt3d = true;
@@ -1869,7 +1881,7 @@ function drawSpeech(scr) {
   const sp = G.speech; if (!sp) return;
   const room = ROOMS[viewRoomId()];
   const fsz = uf(23); cx.font = `800 ${fsz}px "Galindo", system-ui, sans-serif`;
-  const lines = wrap(sp.text, 430 * Math.min(UIS, 1.25)), lh = Math.round(fsz * (cx.isPix ? 1.1 : 1.3));
+  const lines = wrap(sp.text, Math.min(430 * Math.min(UIS, 1.25), HK.x1 - HK.x0 - 34)), lh = Math.round(fsz * (cx.isPix ? 1.1 : 1.3));
   let x = W / 2, y = 36 + lines.length * lh, col = '#ffffff';
   if (sp.a) {
     col = sp.a.color;
@@ -1882,10 +1894,11 @@ function drawSpeech(scr) {
     }
   }
   const maxW = Math.max(...lines.map(l => krummBreite(cx, l)));
-  x = Math.max(maxW / 2 + 12, Math.min(W - maxW / 2 - 12, x));
+  x = Math.max(HK.x0 + maxW / 2 + 12, Math.min(HK.x1 - maxW / 2 - 12, x));
   const fein = !cx.isPix, name = fein && sp.a && sp.a.name ? eigenName(T(sp.a.name)) : '', oben = fein && !G.inIntro && modernUI() ? 46 + (G.note && G.t < G.note.until ? 6 : 0) : 0;   // unter Knöpfen und Hinweiszeile, darüber das Namensschild
   y = Math.max(lines.length * lh + 4 + oben + (name ? 16 : 0) + (G.inIntro && x + maxW / 2 > UI.tempo.x - 8 ? 92 : 0), y);   // im Vorspann nicht unter die Knöpfe oben rechts
-  if (typeof echt3dAktiv === 'function' && echt3dAktiv() && y - lines.length * lh < 176 && x - maxW / 2 < 186) x = Math.min(W - maxW / 2 - 12, 186 + maxW / 2);   // nicht unter die Anzeige oben links
+  if (typeof echt3dAktiv === 'function' && echt3dAktiv() && !(HK.an && !HK.breit) && y - lines.length * lh < 176 && x - maxW / 2 < 186) x = Math.min(W - maxW / 2 - 12, 186 + maxW / 2);
+  if (HK.an && !HK.breit) { x = (HK.x0 + HK.x1) / 2; y = H - 22; }   // hochkant: Untertitel unten im Bild, Gesichter bleiben frei
   cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.lineJoin = 'round';
   const pk = Math.min(1, (G.t - sp.start) / 140), pop = pk < 1 ? 0.82 + 0.18 * (1 - Math.pow(1 - pk, 3)) + Math.sin(pk * Math.PI) * 0.06 : 1;
   cx.save(); cx.translate(x, y); if (!cx.isPix) cx.rotate(((schiefWert(sp.text) % 7) - 3) * 0.013); cx.scale(pop, pop); cx.translate(-x, -y);   // Sprechtext leicht schief
@@ -2100,17 +2113,19 @@ function drawToasts() {
   if (G.note && G.t < G.note.until) {
     // nicht unter die Knöpfe oben rechts: möglichst mittig, sonst nach links gerückt, zu lang -> zwei Zeilen
     const nz = uf(15), nf = `700 ${nz}px "Galindo", sans-serif`; cx.font = nf;
-    const rechts = modernUI() && G.screen === 'game' && HUD.btns.length ? HUD.btns[0].x - 12 : W - 10, frei = rechts - 10;
+    const schmal = HK.an && !HK.breit, rechts = schmal ? HK.x1 - 14 : modernUI() && G.screen === 'game' && HUD.btns.length ? HUD.btns[0].x - 12 : W - 10, frei = rechts - (schmal ? HK.x0 + 14 : 10);
     const zeilen = wrap(G.note.text, frei - 30), w = Math.min(frei, Math.max(...zeilen.map(z => krummBreite(cx, z))) + 34);
-    const nh = nz * (0.8 + 1.2 * zeilen.length), mx = Math.max(10 + w / 2, Math.min(W / 2, rechts - w / 2));
+    const nh = nz * (0.8 + 1.2 * zeilen.length), mx = Math.max((schmal ? HK.x0 : 0) + 10 + w / 2, Math.min(W / 2, rechts - w / 2));
+    if (schmal) { cx.save(); cx.translate(0, 44); }
     if (!cx.isPix) { G.note.t0 = G.note.t0 || G.t; const e = Math.min(1, (G.t - G.note.t0) / 260), aus = Math.min(1, (G.note.until - G.t) / 220); cx.save(); cx.translate(0, -(1 - (1 - Math.pow(1 - e, 3)) * aus) * (nh + 24) + Math.sin(e * Math.PI) * 5); }   // rutscht von oben herein und wieder hinaus
     Tafel(cx, mx - w / 2, 10, w, nh, Math.min(nh / 2, nz), 'glas', false, '#7dff7a');
     if (!cx.isPix) { cx.save(); cx.translate(mx - w / 2 + 1, 10 + nh / 2); cx.rotate(Math.sin(G.t * 0.004) * 0.12); atomStern(cx, 1.5, 2.5, 15, '#190726', 0.4); atomStern(cx, 0, 0, 14.5, '#190726', 0.4); atomStern(cx, 0, 0, 11, '#ffe45a', 0.4); E(cx, 0, 0, 3, 3, '#fffbe0', 0); cx.restore(); }
     zeilen.forEach((z, i) => txt(cx, z, mx, 10 + nz * 1.36 + i * nz * 1.2, nf, '#d8ffd2'));
     if (!cx.isPix) cx.restore();
+    if (schmal) cx.restore();
   }
   if (G.achToast && G.t < G.achToast.until) {
-    const k = Math.min(1, (G.achToast.until - G.t) / 300, (G.t - (G.achToast.until - 4200)) / 300), x = W - 344 + (1 - k) * 60, y = 48;
+    const k = Math.min(1, (G.achToast.until - G.t) / 300, (G.t - (G.achToast.until - 4200)) / 300), x = HK.x1 - 344 + (1 - k) * 60, y = HK.an && !HK.breit ? 104 : 48;
     cx.save(); cx.globalAlpha = Math.max(0, k);
     Tafel(cx, x, y, 332, 60, 16, 'knopf', false, '#ffd23a');
     trophy(cx, x + 30, y + 30, 1.2);
@@ -2239,7 +2254,7 @@ function drawChapterCard() {
   const k = (G.t - c.t0) / 3200; if (k > 1) { G.chapterCard = null; return; }
   const a = Math.min(1, k * 6, (1 - k) * 5), bar = 52 * a;
   cx.fillStyle = 'rgba(6,2,12,0.92)'; cx.fillRect(0, 0, W, bar); cx.fillRect(0, SH - bar, W, bar);
-  cx.save(); cx.globalAlpha = a;
+  cx.save(); cx.globalAlpha = a; if (HK.an && !HK.breit) { const q = (HK.x1 - HK.x0 - 20) / 640; cx.translate(W / 2, SH / 2); cx.scale(q, q); cx.translate(-W / 2, -SH / 2); }
   glow(W / 2, SH / 2 - 10, 260, '#ffd23a', 0.25);
   Tafel(cx, W / 2 - 300, SH / 2 - 62, 600, 104, 16, 'knopf', false, '#ffe066', 'nacht');
   if (!cx.isPix) { const wk = Math.sin(G.t * 0.002) * 6; tentakelArm(cx, [[W / 2 - 440, H + 60], [W / 2 - 366, SH / 2 + 150], [W / 2 - 320, SH / 2 + 40], [W / 2 - 304, SH / 2 - 30], [W / 2 - 276 + wk, SH / 2 - 62], [W / 2 - 262 + wk, SH / 2 - 44], [W / 2 - 274 + wk, SH / 2 - 36]], 16, 3.5); }
@@ -3195,7 +3210,7 @@ function drawSign() {
   const room = ROOMS[s.room], era = ERA[room.era], a = Math.min(1, k * 7, (1 - k) * 6), e = 1 - Math.pow(1 - Math.min(1, k * 4.5), 3);
   cx.font = '400 30px "Slackey", sans-serif'; const tw = cx.measureText(T(room.name)).width;
   cx.font = '800 12px "Galindo", sans-serif'; const sw = cx.measureText(T(era.label.toUpperCase())).width;
-  const x = 18 - (1 - e) * 70, y = 18, w = Math.max(tw, sw) + 92, h = 68;
+  const x = HK.x0 + 18 - (1 - e) * 70, y = HK.an && !HK.breit ? 58 : 18, w = Math.max(tw, sw) + 92, h = 68;
   cx.save(); cx.globalAlpha = a;
   glow(x + 36, y + 34, 80, era.col, 0.3);
   Tafel(cx, x, y, w, h, 16, 'knopf', false, undefined, { present: 'lila', past: 'orange', future: 'tuerkis' }[room.era]);
@@ -3602,7 +3617,7 @@ function drawHUD() {
   }
   cx.restore();
   // Gesprächsauswahl als Overlay unten
-  if (G.dialog) {
+  if (G.dialog && !HK.an) {
     const { y0, lh } = dialogLayout(), hi = dialogHit(mx, my);
     cx.fillStyle = grad(cx, 0, y0 - 46, 0, H, [[0, 'rgba(8,3,16,0)'], [0.35, 'rgba(8,3,16,0.78)'], [1, 'rgba(8,3,16,0.92)']]); cx.fillRect(0, y0 - 46, W, H - y0 + 46);
     G.dialog.opts.forEach((o, i) => {
@@ -3636,7 +3651,7 @@ function openCoin(x, y, key) {
   const vs = verbsFor(key); if (!vs.length) return;
   cx.font = `800 ${uf(15)}px "Galindo", sans-serif`;
   const n = vs.length, rad = (n <= 2 ? 44 : 64) * Math.min(UIS, 1.3);
-  const ccx = Math.max(110, Math.min(W - 110, x)), ccy = Math.max(90, Math.min(H - 70, y));
+  const ccx = Math.max(HK.x0 + 120, Math.min(HK.x1 - 120, x)), ccy = Math.max(90, Math.min(H - 70, y));
   const items = vs.map((v, i) => {
     const a = -Math.PI / 2 + (i / n) * Math.PI * 2, label = key[0] === 'c' && v === 'use' ? 'Streicheln' : VERB_LABEL[v], w = cx.measureText(label).width + 26, h = Math.round(30 * Math.min(UIS, 1.3));
     return { v, label, x: ccx + Math.cos(a) * rad * 1.25 - w / 2, y: ccy + Math.sin(a) * rad - h / 2, w, h };
