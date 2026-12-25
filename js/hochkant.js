@@ -50,7 +50,7 @@ updateView = function (dt) {
   let t = (W - VW) / 2;
   if (!(typeof echt3dFrei === 'function' && echt3dFrei())) {
     const r = viewRoomId(), p = me(), sp = G.speech && G.speech.a; let fx = W / 2;
-    if (G.camFokus != null) fx = G.camFokus; else if (sp && sp.room === r && sp.visible) fx = sp.x; else if (p.room === r && p.visible) fx = p.x;
+    if (G.camFokus != null) fx = G.camFokus; else if (G.duelHud) fx = (ACT[G.duelHud.p].x + ACT[G.duelHud.opp].x) / 2; else if (sp && sp.room === r && sp.visible) fx = sp.x; else if (p.room === r && p.visible) fx = p.x;
     const rand = HK.x0 / MK; t = Math.max(-rand, Math.min(W - VW + rand, fx - VW / 2));
   }
   const r = viewRoomId(); if (G.viewRoomLast !== r) { G.view.x = t; G.viewRoomLast = r; return; }
@@ -98,11 +98,12 @@ function pultInhalt() {
   if (G.screen === 'title') return pultListe(G.titleBtns.map(b => ({ label: b.label, big: b.big, key: 't' + b.id, los: klick(titleClick, b) })));
   if (G.screen === 'end') return G.endBtn ? pultListe([{ label: 'Zum Titelbild', big: true, los: klick(endClick, G.endBtn) }]) : null;
   if (G.screen === 'rock') {
-    if (RK.phase === 'select') return pultListe([{ label: 'Leicht', los: () => beginRock('leicht') }, { label: 'Normal', los: () => beginRock('normal') }, { label: 'Schwer', los: () => beginRock('schwer') }, { label: 'Zurück', tinte: 'gold', los: endRock }]);
+    if (RK.phase === 'select') return pultListe([{ label: 'Leicht', los: () => beginRock('leicht') }, { label: 'Normal', los: () => beginRock('normal') }, { label: 'Schwer', los: () => beginRock('schwer') }, { label: 'Zurück', los: endRock }]);
     if (RK.done) return pultListe([{ label: 'Nochmal', big: true, los: startRock }, { label: 'Zurück', los: endRock }]);
-    ['pink', 'gruen', 'tuerkis'].forEach((f, i) => pultKnopf(14 + i * 154, 20, 144, Math.min(260, PULT.h - 100), ['◀', '▼', '▶'][i], f, () => rockHit(i), { key: 'r' + i, px: 44 })); return pultKnopf(150, PULT.h - 62, 180, 46, 'Aufhören', 'lila', endRock);
+    ['gruen', 'orange', 'pink'].forEach((f, i) => pultKnopf(14 + i * 154, 20, 144, Math.min(260, PULT.h - 100), ['◀', '▼', '▶'][i], f, () => rockHit(i), { key: 'r' + i, px: 44 })); ROCK.cols.forEach((f, i) => { cx.beginPath(); cx.roundRect(14 + i * 154 + 14, 30, 116, 8, 4); cx.fillStyle = f; cx.fill(); });   // Streifen in der Farbe der Spur
+    return pultKnopf(150, PULT.h - 62, 180, 46, 'Aufhören', 'lila', endRock);
   }
-  if (G.screen === 'toaster') { pultKnopf(40, 24, 400, Math.min(230, PULT.h - 110), TS.phase === 'done' ? 'Nochmal' : 'JETZT!', 'orange', () => { if (TS.phase === 'done') startToaster(); else toasterPress(); }, { px: 48, key: 'jetzt' }); return pultKnopf(150, PULT.h - 66, 180, 48, 'Zurück', 'lila', endToaster); }
+  if (G.screen === 'toaster') { pultKnopf(40, 24, 400, Math.min(230, PULT.h - 110), TS.phase === 'done' ? 'Nochmal' : TS.phase === 'stop' ? 'Weiter' : 'Stopp!', 'gold', () => { if (TS.phase === 'done') startToaster(); else toasterPress(); }, { px: 48, key: 'jetzt' }); return pultKnopf(150, PULT.h - 66, 180, 48, 'Zurück', 'lila', endToaster); }
   if (G.screen !== 'game' || !G.state) return;
   if (G.dialog) return pultListe(G.dialog.opts.map((o, i) => ({ label: o.text, key: 'd' + i, los: () => { const d = G.dialog; if (!d) return; G.dialog = null; Sound.sfx('click'); d.res(d.opts[i].id); } })));
   if (G.inIntro) { const y0 = Math.max(14, (PULT.h - 2 * 78) / 2); pultRede(Math.max(150, y0 + 40)); PULT.tief = Math.max(0, Math.min(PULT.h - 2 * 78 - 16, Math.max(170, y0 + 60)) - y0); try { return pultListe([{ label: 'Weiter', big: true, los: () => { if (G.speech) skipSpeech(); } }, { label: 'Überspringen', los: () => { G.introAlles = true; skipScene(); } }]); } finally { PULT.tief = 0; } }

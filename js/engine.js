@@ -705,6 +705,7 @@ function takePhoto() {
 
 // ---------- Nebenbei-Sprüche: NPCs murmeln vor sich hin, gelangweilte Spielfiguren melden sich ----------
 function startBark(id, text) {
+  if (G.duelHud) return;   // im Duell redet nur, wer dran ist
   if (Lang.active && !Lang.has(text)) { const tok = G.barkTok = (G.barkTok || 0) + 1; Lang.tAsync(text, 2000).then(tt => { if (G.barkTok === tok && !G.bark && !G.speech && !G.busy && !G.dialog) startBark(id, tt); }); return; }
   text = T(text);
   const a = ACT[id];
@@ -2244,6 +2245,7 @@ function drawSendFly() {
 // filmische Kapitelkarte: schwarze Balken fahren ein, Titel in der Mitte
 function drawChapterCard() {
   const c = G.chapterCard; if (!c) return;
+  if (hudNurKampf() || (typeof KAMPF !== 'undefined' && KAMPF.inGefahr())) { c.t0 = G.t; return; }   // wartet, bis der Kampf vorbei ist
   const SH = VH;
   const k = (G.t - c.t0) / 3200; if (k > 1) { G.chapterCard = null; return; }
   const a = Math.min(1, k * 6, (1 - k) * 5);   // ruhige Tafel in der Bildmitte
@@ -2443,6 +2445,7 @@ function toastBild(c) {   // kleine Toastscheibe mit Butter
   c.beginPath(); c.roundRect(-4, -5, 8, 7, 2); c.fillStyle = '#fff9d8'; c.fill();
 }
 function drawCursor() {
+  if (G.screen === 'rock' && RK.phase === 'play' && !RK.done && !inRect(G.mouse.x, G.mouse.y, MINI_ZU)) return;
   if (G.pointer === 'touch' || G.mouse.x < 0 || G.photoMode || (typeof BUCH !== 'undefined' && BUCH.an && !inRect(G.mouse.x, G.mouse.y, UI.skip))) return;
   if (typeof echt3dOhneZeiger === 'function' && echt3dOhneZeiger()) return;
   const { x, y } = G.mouse, pad = G.pointer === 'pad';
@@ -2911,6 +2914,26 @@ function drawEnd() {
 }
 function endClick(x, y) { if (G.endBtn && inRect(x, y, G.endBtn)) { G.saved = null; G.hasSaves = anySave(); G.screen = 'title'; music(); } }
 
+// ---------- Gemeinsames der Minispiele: glatte Flächen, Beenden-Knopf, Ergebnistafel ----------
+function glatt(x, y, w, h, r, fuell, rand, dick = 4) { cx.beginPath(); cx.roundRect(x, y, w, h, Math.max(0, Math.min(r, w / 2, h / 2))); if (fuell) { cx.fillStyle = fuell; cx.fill(); } if (rand) { cx.lineWidth = dick; cx.strokeStyle = rand; cx.stroke(); } }
+const MINI_ZU = { x: W - 60, y: 16, w: 44, h: 44 }, miniZuAn = () => !HK.an;   // hochkant steht „Aufhören“ im Pult
+function miniZu() {
+  if (!miniZuAn()) return; const b = MINI_ZU, hot = inRect(G.mouse.x, G.mouse.y, b), x = b.x + b.w / 2, y = b.y + b.h / 2;
+  Tafel(cx, b.x, b.y, b.w, b.h, 14, 'knopf', hot, undefined, hot ? 'gold' : 'lila'); const f = hot ? '#2a1038' : '#fff8ec'; L(cx, [x - 8, y - 8, x + 8, y + 8], 4, f); L(cx, [x + 8, y - 8, x - 8, y + 8], 4, f);
+}
+function miniErgebnis(rang, punkte, zeile, rekord, neu) {
+  cx.fillStyle = 'rgba(12,4,26,0.6)'; cx.fillRect(0, 0, W, H);
+  cx.save(); if (HK.an) { cx.translate(W / 2, H / 2); cx.scale(1.5, 1.5); cx.translate(-W / 2, -236); }
+  Tafel(cx, W / 2 - 220, 126, 440, HK.an ? 220 : 330, 18);
+  txt(cx, rang, W / 2, 186, '400 34px "Slackey", sans-serif', '#ffd23a', 'center', 0);
+  txt(cx, String(punkte), W / 2, 258, '400 58px "Slackey", sans-serif', '#fff8ec', 'center', 0);
+  klar(cx, zeile, W / 2, 294, 17, '#e6dcff', 'center'); klar(cx, rekord, W / 2, 322, 17, neu ? '#ffd23a' : '#b9a6e4', 'center'); cx.restore();
+  const l = [{ id: 'back', label: 'Zurück', x: W / 2 - 190, y: 366, w: 180, h: 50 }, { id: 'again', label: 'Nochmal', x: W / 2 + 10, y: 366, w: 180, h: 50 }], drauf = inRect(G.mouse.x, G.mouse.y, l[0]);
+  if (HK.an) return [];   // hochkant stehen die Knöpfe im Pult
+  for (const b of l) button(b, b.label, inRect(G.mouse.x, G.mouse.y, b), b.id === 'again' && !drauf);
+  return l;
+}
+
 // ---------- Minispiel: Tentakel-Rock (Rhythmus-Spiel mit dem Grünen Tentakel) ----------
 const ROCK = { lanes: [400, 500, 600], cols: ['#7dff7a', '#ffe066', '#ff7ad9'], top: 70, hitY: 500, look: 1.6, keyLabels: ['A / ←', 'S / ↓', 'D / →'], padLabels: ['X', 'A', 'B'] };
 const RK = { notes: [], score: 0, combo: 0, best: 0, hits: 0, fx: [], done: false, flash: [0, 0, 0], btns: [], start: 0, lastHit: 0 };
@@ -2965,87 +2988,83 @@ function updateRock() {
 }
 function endRock() { G.screen = G.state ? 'game' : 'title'; music(); }
 function drawRock() {
-  const t = G.t, now = rockTime(), beat = now / 0.5, bp = 1 - (beat - Math.floor(beat)), hd = !cx.isPix;
-  // Bühne: Rückwand, Lautsprecher, wandernde Scheinwerfer, Publikum
-  cx.fillStyle = grad(cx, 0, 0, 0, H, [[0, '#14062a'], [0.7, '#2a0e3e'], [1, '#08020e']]); cx.fillRect(0, 0, W, H);
-  for (const x of [40, 840]) { R(cx, x, 250, 80, 150, '#1c1424', 3, 6); for (const yy of [290, 360]) { E(cx, x + 40, yy, 26 + bp * 2, 26 + bp * 2, '#2e2438', 3); E(cx, x + 40, yy, 9, 9, '#0c0812', 2); } }
+  const t = G.t, now = rockTime(), beat = now / 0.5, bp = 1 - (beat - Math.floor(beat)), hd = !cx.isPix, spielt = RK.phase === 'play' && !RK.done;
+  // Bühne: ruhige Rückwand, zwei Lautsprecher, drei weiche Scheinwerfer, Publikum
+  cx.fillStyle = grad(cx, 0, 0, 0, H, [[0, '#1c0c38'], [0.7, '#3a1654'], [1, '#12061e']]); cx.fillRect(0, 0, W, H);
+  for (const x of [40, 840]) { glatt(x, 262, 80, 158, 12, '#1a1026', '#0c0614', 3); for (const yy of [302, 372]) { E(cx, x + 40, yy, 26 + bp * 2, 26 + bp * 2, '#33264a', 0); E(cx, x + 40, yy, 9, 9, '#120a1c', 0); } }
   if (hd) {
     cx.save(); cx.globalCompositeOperation = 'lighter';
     ROCK.cols.forEach((col, i) => {
-      const ang = Math.sin(t * 0.0009 + i * 2.1) * 0.5, x0 = 200 + i * 280;
-      cx.save(); cx.translate(x0, -10); cx.rotate(ang);
-      const g = cx.createLinearGradient(0, 0, 0, 520); g.addColorStop(0, hexA(col, 0.32)); g.addColorStop(1, hexA(col, 0));
+      cx.save(); cx.translate(200 + i * 280, -10); cx.rotate(Math.sin(t * 0.0006 + i * 2.1) * 0.35);
+      const g = cx.createLinearGradient(0, 0, 0, 520); g.addColorStop(0, hexA(col, 0.16)); g.addColorStop(1, hexA(col, 0));
       cx.fillStyle = g; cx.beginPath(); cx.moveTo(-14, 0); cx.lineTo(14, 0); cx.lineTo(120, 520); cx.lineTo(-120, 520); cx.closePath(); cx.fill(); cx.restore();
     });
     cx.restore();
   }
-  R(cx, -4, 420, W + 8, 30, '#3a2238', 3, 0);   // Bühnenkante
+  cx.fillStyle = '#4a2a4a'; cx.fillRect(0, 420, W, 26); cx.fillStyle = '#6a3e62'; cx.fillRect(0, 420, W, 4);   // Bühnenkante
   // Grüner Tentakel mit Gitarre
   const ga = { ...ACT.green, x: 200, y: 420 - bp * 4, dir: 1, walking: false, talking: G.t - RK.lastHit < 160, seed: 2 };
   if (hd) drawActorLit(ga, 1.3, [1, '#ffe2ff', '#140828'], 0); else { cx.save(); cx.translate(ga.x, ga.y); cx.scale(1.3, 1.3); CHAR.green(cx, ga, t); cx.restore(); }
   cx.save(); cx.translate(222, 330 - bp * 4); cx.rotate(-0.5);
   P(cx, [-30, -12, 8, -18, 18, -6, 8, 14, -30, 10], '#c8322e', 2.5); R(cx, 10, -4, 78, 7, '#6a3a1a', 2, 2); R(cx, 86, -7, 14, 13, '#2a1a10', 2, 3);
   E(cx, -8, -2, 6, 6, '#1a0a0a', 0); cx.restore();
-  // Publikum wippt im Takt
-  for (let i = 0; i < 22; i++) { const x = (i * 47 + 10) % W, y = 560 + ((i * 37) % 30) - Math.abs(Math.sin((beat + i * 0.3) * Math.PI)) * 8; E(cx, x, y, 18, 22, '#0a0410', 0); E(cx, x, y - 26, 11, 12, '#0a0410', 0); if (i % 4 === 0) L(cx, [x + 10, y - 20, x + 18, y - 52], 6, '#0a0410'); }
-  // Bahnen, Trefferzone, Noten
-  ROCK.lanes.forEach((x, i) => {
-    R(cx, x - 38, ROCK.top - 20, 76, ROCK.hitY - ROCK.top + 60, 'rgba(10,4,24,0.55)', 2, 18, hexA(ROCK.cols[i], 0.35));
-    const fl = Math.max(0, 1 - (t - RK.flash[i]) / 220);
-    E(cx, x, ROCK.hitY, 30 + fl * 6, 30 + fl * 6, hexA(ROCK.cols[i], 0.18 + fl * 0.5), 4, 0, ROCK.cols[i]);
-    txt(cx, G.pointer === 'pad' ? ROCK.padLabels[i] : ROCK.keyLabels[i], x, ROCK.hitY + 56, '800 15px "Galindo", sans-serif', '#e6dcff', 'center', 4, '#0b0610');
-  });
-  for (const n of RK.notes) {
-    if (n.state === 1) continue;
-    const dt = n.t - now; if (dt > ROCK.look || dt < -0.3) continue;
-    const x = ROCK.lanes[n.lane], y = ROCK.hitY - dt / ROCK.look * (ROCK.hitY - ROCK.top), col = n.state === 2 ? '#6a5a7a' : ROCK.cols[n.lane];
-    if (n.len) { const y2 = ROCK.hitY - (dt + n.len * 0.5) / ROCK.look * (ROCK.hitY - ROCK.top); R(cx, x - 8, Math.max(ROCK.top, y2), 16, y - Math.max(ROCK.top, y2), hexA(col, 0.5), 0, 8); }
-    if (n.state !== 2) glow(x, y, 34, col, 0.5);
-    E(cx, x, y, 22, 22, col, 3); E(cx, x - 6, y - 7, 7, 5, 'rgba(255,255,255,0.55)', 0);
+  for (let i = 0; i < 22; i++) { const x = (i * 47 + 10) % W, y = 566 + ((i * 37) % 30) - Math.abs(Math.sin((beat + i * 0.3) * Math.PI)) * 6; cx.fillStyle = '#0a0412'; cx.beginPath(); cx.ellipse(x, y, 18, 22, 0, 0, 7); cx.ellipse(x, y - 26, 11, 12, 0, 0, 7); cx.fill(); }
+  if (RK.phase !== 'select') {
+    // Eine Notenbahn mit drei Spuren
+    const bx = ROCK.lanes[0] - 56, bw = ROCK.lanes[2] - ROCK.lanes[0] + 112, by = 24, bh = ROCK.hitY + 48 - by;
+    glatt(bx, by, bw, bh, 24, 'rgba(14,6,28,0.82)');
+    for (const x of [450, 550]) { cx.fillStyle = 'rgba(255,255,255,0.07)'; cx.fillRect(x - 1, by + 34, 2, bh - 60); }
+    glatt(bx + 20, by + 14, bw - 40, 6, 3, 'rgba(255,255,255,0.12)'); const pr = Math.max(0, Math.min(1, now / 32)); if (pr > 0.02) glatt(bx + 20, by + 14, (bw - 40) * pr, 6, 3, '#ffc23a');
+    ROCK.lanes.forEach((x, i) => {
+      const fl = Math.max(0, 1 - (t - RK.flash[i]) / 220);
+      E(cx, x, ROCK.hitY, 31 + fl * 5, 31 + fl * 5, hexA(ROCK.cols[i], 0.16 + fl * 0.5), 4, 0, ROCK.cols[i]);
+      if (G.pointer !== 'touch') klar(cx, G.pointer === 'pad' ? ROCK.padLabels[i] : 'ASD'[i], x, ROCK.hitY + 7, 20, ROCK.cols[i], 'center');
+    });
+    cx.save(); cx.beginPath(); cx.rect(bx, by + 28, bw, bh); cx.clip();
+    for (const n of RK.notes) {
+      if (n.state) continue;   // verpasste Noten verschwinden einfach
+      const dt = n.t - now; if (dt > ROCK.look || dt < -0.3) continue;
+      const x = ROCK.lanes[n.lane], y = ROCK.hitY - dt / ROCK.look * (ROCK.hitY - ROCK.top), col = ROCK.cols[n.lane];
+      if (n.len) { const y2 = Math.max(ROCK.top - 20, ROCK.hitY - (dt + n.len * 0.5) / ROCK.look * (ROCK.hitY - ROCK.top)); if (y > y2) glatt(x - 8, y2, 16, y - y2, 8, hexA(col, 0.45)); }
+      E(cx, x, y, 23, 23, col, 3.5, 0, '#170a2c'); cx.fillStyle = 'rgba(255,255,255,0.5)'; cx.beginPath(); cx.ellipse(x - 6, y - 8, 7, 4.5, -0.5, 0, 7); cx.fill();
+    }
+    cx.restore();
+    drawParts();
+    const f = RK.fx[RK.fx.length - 1];   // nur das letzte Urteil, immer an derselben Stelle
+    if (f && spielt) { const k = (t - f.t0) / 700; if (k < 1) { cx.save(); cx.globalAlpha = Math.min(1, (1 - k) * 2); txt(cx, f.text, W / 2 + 20, ROCK.hitY - 66 - Math.min(1, k * 5) * 6, '400 26px "Slackey", sans-serif', f.col, 'center', 6, '#170a2c'); cx.restore(); } }
+    // Punkte links oben, Beenden rechts oben
+    const lx = HK.an && !HK.breit ? HK.x0 + 12 : 28;
+    if (!RK.done) {
+      txt(cx, String(RK.score), lx, 54, `400 ${HK.an ? 54 : 36}px "Slackey", sans-serif`, '#ffd23a', 'left', 6, '#170a2c');
+      if (RK.combo >= 4) klar(cx, `${RK.combo} in Folge` + (RK.combo >= 8 ? ` · ×${1 + Math.min(3, Math.floor(RK.combo / 8))}` : ''), lx, HK.an ? 100 : 80, HK.an ? 34 : 16, '#fff8ec');
+      if (now < 1.2) txt(cx, now < 0 ? 'Bereit?' : 'Los!', W / 2 + 20, 250, '400 50px "Slackey", sans-serif', '#ffd23a', 'center', 8, '#170a2c');
+      miniZu();
+    }
   }
-  drawParts();
-  for (const f of RK.fx) { const k = (G.t - f.t0) / 700; cx.globalAlpha = 1 - k; txt(cx, f.text, f.x, f.y - k * 30, '400 22px "Slackey", sans-serif', f.col, 'center', 5, '#0b0610'); cx.globalAlpha = 1; }
-  // Anzeige
-  txt(cx, 'TENTAKEL-ROCK', 24, 44, '400 30px "Slackey", sans-serif', '#a6ff8f', 'left', 6, '#0b0610');
-  txt(cx, 'Esc / Menü: beenden', 24, 66, '600 13px "Galindo", sans-serif', '#c3b2ff', 'left', 3, '#0b0610');
-  txt(cx, `${RK.score}`, W - 24, 46, '400 32px "Slackey", sans-serif', '#ffe066', 'right', 6, '#0b0610');
-  if (RK.combo > 2) txt(cx, `${RK.combo}er-Kombo · x${1 + Math.min(3, Math.floor(RK.combo / 8))}`, W - 24, 70, '800 15px "Galindo", sans-serif', '#ffffff', 'right', 4, '#0b0610');
-  R(cx, 300, 18, 360, 10, 'rgba(255,255,255,0.12)', 0, 5); R(cx, 300, 18, 360 * Math.max(0, Math.min(1, now / 32)), 10, '#a6ff8f', 0, 5);
-  if (now < 1.2) txt(cx, now < 0 ? 'Bereit?' : 'Los!', W / 2, 230, '400 54px "Slackey", sans-serif', '#ffe066', 'center', 9, '#0b0610');
-  // Auswahl des Schwierigkeitsgrads
   RK.btns = [];
   if (RK.phase === 'select') {
-    cx.fillStyle = 'rgba(8,3,18,0.6)'; cx.fillRect(0, 0, W, H);
-    Tafel(cx, W / 2 - 250, 110, 500, 360, 18);
-    txt(cx, 'Tentakel-Rock', W / 2, 166, '400 38px "Slackey", sans-serif', '#a6ff8f', 'center', 6, '#0b0610');
-    txt(cx, 'Triff die Noten im Takt – du spielst die Lead-Gitarre!', W / 2, 198, '700 16px "Galindo", sans-serif', '#e6dcff');
-    const best = rockBest();
+    cx.fillStyle = 'rgba(12,4,26,0.55)'; cx.fillRect(0, 0, W, H);
+    if (HK.an) { txt(cx, 'Tentakel-Rock', W / 2, 290, '400 86px "Slackey", sans-serif', '#ffd23a', 'center', 10, '#170a2c'); klar(cx, 'Triff die Noten im Takt', W / 2, 356, 40, '#fff8ec', 'center'); return; }
+    Tafel(cx, W / 2 - 220, 96, 440, 396, 18);
+    txt(cx, 'Tentakel-Rock', W / 2, 156, '400 38px "Slackey", sans-serif', '#ffd23a', 'center', 0);
+    klar(cx, 'Triff die Noten im Takt', W / 2, 188, 17, '#e6dcff', 'center');
+    const best = rockBest(), mausDrauf = ['leicht', 'normal', 'schwer'].some((d, i) => inRect(G.mouse.x, G.mouse.y, { x: W / 2 - 160, y: 212 + i * 62, w: 320, h: 50 }));
     ['leicht', 'normal', 'schwer'].forEach((d, i) => {
-      const b = { id: d, x: W / 2 - 160, y: 222 + i * 62, w: 320, h: 50 };
-      RK.btns.push(b);
-      button(b, `${ROCK_DIFF[d].label}${best[d] ? '   ·   Rekord ' + best[d] : ''}`, inRect(G.mouse.x, G.mouse.y, b), d === 'normal');
-      txt(cx, G.pointer === 'pad' ? ROCK.padLabels[i] : ROCK.keyLabels[i].split(' ')[0], b.x - 26, b.y + 31, '800 16px "Galindo", sans-serif', ROCK.cols[i], 'center', 4, '#0b0610');
+      const b = { id: d, x: W / 2 - 160, y: 212 + i * 62, w: 320, h: 50 }; RK.btns.push(b);
+      button(b, `${ROCK_DIFF[d].label}${best[d] ? ' · Rekord ' + best[d] : ''}`, inRect(G.mouse.x, G.mouse.y, b), d === 'normal' && !mausDrauf);
     });
-    const bb = { id: 'back', x: W / 2 - 90, y: 412, w: 180, h: 38 }; RK.btns.push(bb); button(bb, 'Zurück zum Spiel', inRect(G.mouse.x, G.mouse.y, bb));
+    const bb = { id: 'back', x: W / 2 - 160, y: 420, w: 320, h: 44 }; RK.btns.push(bb); button(bb, 'Zurück zum Spiel', inRect(G.mouse.x, G.mouse.y, bb));
     return;
   }
-  // Ergebnis
   if (RK.done) {
-    cx.fillStyle = 'rgba(8,3,18,0.72)'; cx.fillRect(0, 0, W, H);
-    const pct = RK.hits / RK.notes.length, rank = pct >= 0.95 ? 'Legende des Tentakel-Rock!' : pct >= 0.8 ? 'Rockstar!' : pct >= 0.55 ? 'Garagenband' : 'Nochmal üben, Mann.';
-    Tafel(cx, W / 2 - 230, 120, 460, 330, 18);
-    txt(cx, rank, W / 2, 180, '400 34px "Slackey", sans-serif', '#ffd23a', 'center', 6, '#2a0a3a');
-    txt(cx, `${RK.hits} von ${RK.notes.length} Tönen · ${Math.round(pct * 100)} %`, W / 2, 224, '800 20px "Galindo", sans-serif', '#ffffff');
-    txt(cx, `Punkte: ${RK.score} · beste Kombo: ${RK.best}`, W / 2, 254, '700 17px "Galindo", sans-serif', '#d7c6ff');
-    txt(cx, RK.record ? `Neuer Rekord (${ROCK_DIFF[RK.diff].label})!` : `Rekord (${ROCK_DIFF[RK.diff].label}): ${rockBest()[RK.diff] || 0}`, W / 2, 284, '800 16px "Galindo", sans-serif', RK.record ? '#ffe066' : '#c3b2ff');
-    if (pct >= 0.8) txt(cx, 'Erfolg: Tentakel-Rockstar', W / 2, 310, '800 15px "Galindo", sans-serif', '#a6ff8f');
-    RK.btns = [{ id: 'again', label: 'Nochmal', x: W / 2 - 200, y: 340, w: 180, h: 44 }, { id: 'back', label: 'Zurück zum Spiel', x: W / 2 + 20, y: 340, w: 180, h: 44 }];
-    for (const b of RK.btns) button(b, b.label, inRect(G.mouse.x, G.mouse.y, b));
+    const pct = RK.hits / RK.notes.length, rank = pct >= 0.95 ? 'Legende!' : pct >= 0.8 ? 'Rockstar!' : pct >= 0.55 ? 'Garagenband' : 'Nochmal üben, Mann.';
+    RK.btns = miniErgebnis(rank, RK.score, `${RK.hits} von ${RK.notes.length} Tönen getroffen`, RK.record ? 'Neuer Rekord!' : `Rekord: ${rockBest()[RK.diff] || 0}`, RK.record);
   }
 }
 function rockClick(x, y) {
   if (RK.phase === 'select') { const b = RK.btns.find(b => inRect(x, y, b)); if (b) { Sound.sfx('click'); if (b.id === 'back') endRock(); else beginRock(b.id); } return; }
   if (RK.done) { const b = RK.btns.find(b => inRect(x, y, b)); if (!b) return; Sound.sfx('click'); if (b.id === 'again') startRock(); else endRock(); return; }
+  if (miniZuAn() && inRect(x, y, MINI_ZU)) { Sound.sfx('click'); return endRock(); }
   const i = ROCK.lanes.findIndex(lx => Math.abs(x - lx) < 70);
   if (i >= 0 && y > ROCK.top - 30) rockHit(i);
 }
@@ -3087,60 +3106,55 @@ function toastColor(p) {   // blass → goldbraun → verkohlt
   return p < 0.62 ? mix('#f2e2b4', '#d08a3a', p / 0.62) : mix('#d08a3a', '#2a1a12', Math.min(1, (p - 0.62) / 0.38));
 }
 function drawToaster() {
-  const t = G.t, hd = !cx.isPix;
-  cx.fillStyle = grad(cx, 0, 0, 0, H, [[0, '#1d2a3e'], [1, '#0c1220']]); cx.fillRect(0, 0, W, H);
-  for (let i = 0; i < 12; i++) R(cx, i * 84, 360, 82, 82, i % 2 ? '#2a3a52' : '#24324a', 0, 0);   // Fliesen
-  R(cx, 0, 440, W, 160, '#3a2a22', 0, 0); R(cx, 0, 440, W, 10, '#5a4030', 0, 0);   // Tresen
-  // der Gut-O-Mat
-  const sh = TS.phase === 'play' ? Math.sin(t * 0.05) * TS.speed * 1.5 : 0;
-  cx.save(); cx.translate(480 + sh, 372);
-  R(cx, -170, -110, 340, 210, '#dfe4ea', 4, 46); R(cx, -120, -150, 90, 30, '#3a3a44', 3, 10); R(cx, 30, -150, 90, 30, '#3a3a44', 3, 10);
-  // Toast springt nach dem Stoppen heraus
-  const pop = TS.phase !== 'play' ? Math.sin(Math.min(1, (t - TS.stopT) / 400) * Math.PI / 2) : 0;
-  const col = toastColor(TS.phase === 'play' ? Math.min(0.5, TS.pos * 0.5) : TS.last ? TS.last.pos : 0);
-  for (const ox of [-75, 75]) {
-    cx.save(); cx.translate(ox, -150 - pop * 72);
-    S(cx, mix(col, '#3a1a08', 0.35), 3, () => { cx.moveTo(-34, 40); cx.lineTo(-34, -10); cx.quadraticCurveTo(-42, -40, -16, -40); cx.quadraticCurveTo(0, -52, 16, -40); cx.quadraticCurveTo(42, -40, 34, -10); cx.lineTo(34, 40); cx.closePath(); });   // Kruste
-    S(cx, col, 0, () => { cx.moveTo(-26, 34); cx.lineTo(-26, -8); cx.quadraticCurveTo(-32, -31, -12, -31); cx.quadraticCurveTo(0, -41, 12, -31); cx.quadraticCurveTo(32, -31, 26, -8); cx.lineTo(26, 34); cx.closePath(); });   // Krume
-    for (const [px, py] of [[-12, -12], [8, -4], [-4, 12], [14, 18], [-16, 22]]) E(cx, px, py, 1.6, 1.2, mix(col, '#3a1a08', 0.25), 0);
-    if (TS.phase !== 'play' && TS.kind === 'burnt' && hd) for (let i = 0; i < 3; i++) { const q = ((t * 0.0008) + i / 3) % 1; cx.globalAlpha = (1 - q) * 0.5; E(cx, Math.sin(i + t * 0.003) * 10, -50 - q * 80, 10 + q * 16, 7 + q * 10, '#5a5060', 0); cx.globalAlpha = 1; }
+  const t = G.t, hd = !cx.isPix, spielt = TS.phase === 'play';
+  cx.fillStyle = grad(cx, 0, 0, 0, 440, [[0, '#2c4a6a'], [1, '#5a86a0']]); cx.fillRect(0, 0, W, 440);
+  cx.fillStyle = 'rgba(255,255,255,0.05)'; for (let i = 0; i < 12; i++) cx.fillRect(i * 84 + (i % 2 ? 0 : 0), 0, i % 2 ? 84 : 0, 440);   // zarte Streifentapete
+  cx.fillStyle = grad(cx, 0, 440, 0, H, [[0, '#8a5a3a'], [1, '#4a2a1e']]); cx.fillRect(0, 440, W, 160); cx.fillStyle = '#b07a4e'; cx.fillRect(0, 440, W, 8);
+  // der Gut-O-Mat: Toasts stecken hinter dem Gehäuse und springen beim Stoppen heraus
+  const sh = spielt ? Math.sin(t * 0.05) * TS.speed * 1.2 : 0;
+  cx.fillStyle = 'rgba(30,10,20,0.3)'; cx.beginPath(); cx.ellipse(500, 482, 220, 16, 0, 0, 7); cx.fill();
+  cx.save(); cx.translate(500 + sh, 372);
+  const pop = !spielt ? Math.sin(Math.min(1, (t - TS.stopT) / 400) * Math.PI / 2) : 0, col = toastColor(spielt ? Math.min(0.5, TS.pos * 0.5) : TS.last ? TS.last.pos : 0);
+  for (const ox of [-80, 80]) {
+    cx.save(); cx.translate(ox, -112 - pop * 58);
+    S(cx, mix(col, '#3a1a08', 0.4), 4, () => { cx.moveTo(-42, 60); cx.lineTo(-42, -10); cx.bezierCurveTo(-60, -34, -36, -52, 0, -48); cx.bezierCurveTo(36, -52, 60, -34, 42, -10); cx.lineTo(42, 60); cx.closePath(); }, '#2a1038');
+    S(cx, col, 0, () => { cx.moveTo(-32, 60); cx.lineTo(-32, -10); cx.bezierCurveTo(-46, -28, -28, -41, 0, -38); cx.bezierCurveTo(28, -41, 46, -28, 32, -10); cx.lineTo(32, 60); cx.closePath(); });
+    if (!spielt && TS.kind === 'burnt' && hd) for (let i = 0; i < 3; i++) { const q = ((t * 0.0008) + i / 3) % 1; cx.globalAlpha = (1 - q) * 0.4; cx.fillStyle = '#5a5060'; cx.beginPath(); cx.ellipse(Math.sin(i + t * 0.003) * 10, -58 - q * 70, 10 + q * 16, 7 + q * 10, 0, 0, 7); cx.fill(); cx.globalAlpha = 1; }
     cx.restore();
   }
-  R(cx, -170, -110, 340, 210, null, 4, 46);
+  glatt(190, -44 + (spielt ? 46 : 0), 34, 22, 9, '#e0503a', '#2a1038', 4);   // Hebel
+  glatt(-196, -104, 392, 206, 54, grad(cx, 0, -104, 0, 102, [[0, '#fff4dc'], [1, '#e6cfa4']]), '#2a1038', 5);
+  for (const ox of [-130, 130]) glatt(ox - 28, 98, 56, 14, 7, '#4a2a50', '#2a1038', 4);
   // Röstskala mit Nadel
-  const gx = 0, gy = 40, r = 120;
-  const zones = [[0, 0.5, '#f2e2b4'], [0.5, 0.76, '#e0a040'], [0.76, 1, '#3a2418']];
-  for (const [a0, a1, zc] of zones) { cx.beginPath(); cx.arc(gx, gy, r, Math.PI + a0 * Math.PI, Math.PI + a1 * Math.PI); cx.lineWidth = 26; cx.strokeStyle = zc; cx.stroke(); }
-  cx.beginPath(); cx.arc(gx, gy, r, Math.PI, 2 * Math.PI); cx.lineWidth = 2; cx.strokeStyle = '#1b1020'; cx.stroke();
-  const golden = Math.PI + 0.62 * Math.PI; L(cx, [gx + Math.cos(golden) * (r - 18), gy + Math.sin(golden) * (r - 18), gx + Math.cos(golden) * (r + 18), gy + Math.sin(golden) * (r + 18)], 3, '#ffd23a');
-  const na = Math.PI + (TS.phase === 'play' ? TS.pos : TS.last ? TS.last.pos : 0) * Math.PI;
-  L(cx, [gx, gy, gx + Math.cos(na) * (r - 6), gy + Math.sin(na) * (r - 6)], 5, '#c8322e'); E(cx, gx, gy, 10, 10, '#3a3a44', 3);
-  txt(cx, 'GUT-O-MAT', 0, 82, '400 22px "Slackey", sans-serif', '#7a3ab8', 'center', 0);
+  const gy = 74, r = 128, bogen = (a0, a1, f, w) => { cx.beginPath(); cx.arc(0, gy, r, Math.PI * (1 + a0), Math.PI * (1 + a1)); cx.lineWidth = w; cx.lineCap = 'butt'; cx.strokeStyle = f; cx.stroke(); };
+  bogen(-0.012, 1.012, '#2a1038', 38); bogen(0, 0.5, '#f2dca0', 29); bogen(0.5, 0.76, '#f0962a', 29); bogen(0.76, 1, '#4a2a20', 29); bogen(0.59, 0.65, '#ffe14a', 29);   // schmaler heller Streifen = volle Punkte
+  const na = Math.PI * (1 + (spielt ? TS.pos : TS.last ? TS.last.pos : 0)), nx = Math.cos(na), ny = Math.sin(na);
+  L(cx, [0, gy, nx * (r + 8), gy + ny * (r + 8)], 11, '#2a1038'); L(cx, [0, gy, nx * (r + 8), gy + ny * (r + 8)], 5, '#e0503a'); E(cx, 0, gy, 13, 13, '#e0503a', 4, 0, '#2a1038');
   cx.restore();
   // Dr. Fred schaut zu und kommentiert
-  const fa = { ...ACT.drfred, x: 120, y: 470, dir: 1, walking: false, talking: TS.phase === 'stop' && t - TS.stopT < 1100, seed: 4 };
+  const fa = { ...ACT.drfred, x: 130, y: 476, dir: 1, walking: false, talking: TS.phase === 'stop' && t - TS.stopT < 1100, seed: 4 };
   if (hd) drawActorLit(fa, 1.15, [1, '#fff0d0', '#10182a'], 0); else { cx.save(); cx.translate(fa.x, fa.y); cx.scale(1.15, 1.15); CHAR.drfred(cx, fa, t); cx.restore(); }
-  // Anzeige
-  txt(cx, 'GUT-O-MAT', 24, 44, '400 30px "Slackey", sans-serif', '#ffd23a', 'left', 6, '#0b0610');
-  txt(cx, `Runde ${Math.min(TS.round, TS.rounds)} von ${TS.rounds} · Punkte ${TS.score}`, W - 24, 44, '800 18px "Galindo", sans-serif', '#ffffff', 'right', 4, '#0b0610');
-  txt(cx, TS.line, W / 2, 84, '700 20px "Galindo", sans-serif', TS.phase === 'stop' ? ACT.drfred.color : '#e6dcff', 'center', 5, '#0b0610');
-  if (TS.phase === 'stop' && TS.last) txt(cx, `+${TS.last.pts}`, 480 + 150, 250, '400 40px "Slackey", sans-serif', TS.last.pts >= 85 ? '#ffe066' : TS.last.pts >= 50 ? '#c8f0ff' : '#ff8a8a', 'center', 7, '#0b0610');
-  txt(cx, TS.phase === 'play' ? 'Leertaste / Klick / A: Stopp!' : TS.phase === 'stop' ? 'Weiter mit Leertaste / Klick / A' : '', W / 2, 580, '700 15px "Galindo", sans-serif', '#c3b2ff', 'center', 4, '#0b0610');
   TS.btns = [];
   if (TS.phase === 'done') {
-    cx.fillStyle = 'rgba(8,3,18,0.72)'; cx.fillRect(0, 0, W, H);
-    Tafel(cx, W / 2 - 230, 140, 460, 300, 18);
     const rank = TS.score >= 450 ? 'Toast-Großmeister!' : TS.score >= 400 ? 'Toast-Meister!' : TS.score >= 280 ? 'Ordentlicher Toast' : 'Eher Knäckebrot';
-    txt(cx, rank, W / 2, 196, '400 34px "Slackey", sans-serif', '#ffd23a', 'center', 6, '#2a0a3a');
-    txt(cx, `${TS.score} von ${TS.rounds * 100} Punkten · ${TS.results.join(' · ')}`, W / 2, 238, '800 18px "Galindo", sans-serif', '#ffffff');
-    txt(cx, TS.record ? 'Neuer Rekord!' : `Rekord: ${toasterBest()}`, W / 2, 268, '800 16px "Galindo", sans-serif', TS.record ? '#ffe066' : '#c3b2ff');
-    if (TS.score >= 400) txt(cx, 'Erfolg: Toast-Meister', W / 2, 294, '800 15px "Galindo", sans-serif', '#a6ff8f');
-    TS.btns = [{ id: 'again', label: 'Nochmal', x: W / 2 - 200, y: 350, w: 180, h: 44 }, { id: 'back', label: 'Zurück zum Spiel', x: W / 2 + 20, y: 350, w: 180, h: 44 }];
-    for (const b of TS.btns) button(b, b.label, inRect(G.mouse.x, G.mouse.y, b));
+    TS.btns = miniErgebnis(rank, TS.score, `von ${TS.rounds * 100} Punkten`, TS.record ? 'Neuer Rekord!' : `Rekord: ${toasterBest()}`, TS.record);
+    return;
   }
+  // Punkte links, in der Mitte je Runde ein kleiner Toast in der erreichten Farbe
+  const lx = HK.an && !HK.breit ? HK.x0 + 12 : 28;
+  txt(cx, String(TS.score), lx, 54, `400 ${HK.an ? 54 : 36}px "Slackey", sans-serif`, '#ffd23a', 'left', 6, '#170a2c');
+  for (let i = 0; i < TS.rounds; i++) {
+    const p = TS.results[i], x = 500 + (i - (TS.rounds - 1) / 2) * 34, f = p == null ? 'rgba(20,8,40,0.4)' : p >= 85 ? '#ffc23a' : p >= 50 ? '#e08a3a' : '#5a3426';
+    glatt(x - 11, 28, 22, 22, 7, f, i === TS.round - 1 && spielt ? '#fff8ec' : '#170a2c', 3);
+  }
+  if (HK.an) klar(cx, TS.line, 500, 108, 34, '#fff8ec', 'center', 700, 860); else txt(cx, TS.line, 500, 92, `700 21px "Galindo", sans-serif`, '#fff8ec', 'center', 5, '#170a2c');
+  if (TS.phase === 'stop' && TS.last) txt(cx, `+${TS.last.pts}`, 780, 260, '400 44px "Slackey", sans-serif', TS.last.pts >= 50 ? '#ffd23a' : '#ff9a8a', 'center', 8, '#170a2c');
+  if (miniZuAn()) { const b = { x: 400, y: 524, w: 200, h: 52 }; button(b, spielt ? 'Stopp!' : 'Weiter', inRect(G.mouse.x, G.mouse.y, b), true); }
+  miniZu();
 }
 function toasterClick(x, y) {
   if (TS.phase === 'done') { const b = TS.btns.find(b => inRect(x, y, b)); if (!b) return; Sound.sfx('click'); if (b.id === 'again') startToaster(); else endToaster(); return; }
+  if (miniZuAn() && inRect(x, y, MINI_ZU)) { Sound.sfx('click'); return endToaster(); }
   toasterPress();
 }
 function endToaster() { G.screen = G.state ? 'game' : 'title'; music(); }
@@ -3388,6 +3402,7 @@ function camTarget() {
     fx = p.x + (p.walking ? (p.dir || 1) * 70 : 0);
     if (sp && sp !== p && sp.room === room && sp.visible) fx = (p.x + sp.x) / 2;   // im Gespräch beide ins Bild
   } else if (sp && sp.room === room) fx = sp.x;
+  if (G.duelHud) fx = (ACT[G.duelHud.p].x + ACT[G.duelHud.opp].x) / 2;   // beide Fechter im Bild
   return Math.max(0, Math.min(W - VW, fx - VW / 2));
 }
 function updateView(dt) {
@@ -3477,6 +3492,7 @@ function updateHud(dt) {
 function hitHUD(x, y) {
   if (G.screen !== 'game' || G.inIntro) return null;
   for (const b of HUD.btns) if (inRect(x, y, b)) return { type: b.id };
+  if (hudNurKampf()) return null;
   if (inRect(x, y, HUD.bag)) return { type: 'bag' };
   for (const p of HUD.ports) if (Math.hypot(x - p.x, y - p.y) <= p.r + 5) return { type: 'port', id: p.id };
   if (G.hudK > 0.6) { for (const s of hudSlots()) if (inRect(x, y, s)) return { type: 'inv', idx: s.i }; if (inRect(x, y, hudShelf())) return { type: 'shelf' }; }
@@ -3517,6 +3533,7 @@ function hudSymbol(b, hot) {   // gemalte Symbole auf Lackknöpfen; beim Darübe
   cx.restore();
 }
 function klobrille(x, y, r, cur, hot) { E(cx, x, y, r + 3, r + 3, cur ? '#ffc23a' : hot ? '#ffffff' : 'rgba(24,10,44,0.8)', 0); }   // schlichter Ring, Gold = wird gerade gespielt
+const hudNurKampf = () => !!G.duelHud || (typeof KAMPF !== 'undefined' && KAMPF.bossAktiv());   // Duell und Bosskampf: Tasche und Gesichter machen Platz
 function drawHUD() {
   if (G.inIntro) return;
   const mx = G.mouse.x, my = G.mouse.y, dim = G.busy && !G.dialog;
@@ -3527,6 +3544,7 @@ function drawHUD() {
     hudIcon(b, hot || (b.id === 'reveal' && G.t < G.reveal) || (b.id === 'klo' && G.verb === 'give' && !G.first));
     if (hot) txt(cx, b.tip, Math.min(W - 60, b.x + b.w / 2), b.y + b.h + uf(16), `700 ${uf(12)}px "Galindo", sans-serif`, '#fff6d0', 'center', 4, '#0b0610');
   }
+  if (hudNurKampf()) { cx.restore(); return; }
   // Tasche unten links mit Anzahl
   const bg = HUD.bag, bh = inRect(mx, my, bg) || G.invPin, n = inv().length;
   if (!cx.isPix) glow(bg.x + bg.w / 2, bg.y + bg.h / 2, 46, '#000000', 0);
@@ -3670,7 +3688,7 @@ function modernClick(x, y, right) {
 }
 // Beschriftung am Zeiger: Ding unter dem Zeiger bzw. ganzer Satz, getragener Gegenstand hängt am Zeiger
 function drawTip(x, y, inSc) {
-  if (G.pointer === 'touch' || x < 0 || G.speech || G.dialog || G.chapterCard) return;   // Sprechtext und Antworten haben Vorrang
+  if (G.pointer === 'touch' || x < 0 || G.speech || G.dialog || G.chapterCard || G.duelHud) return;   // Sprechtext und Antworten haben Vorrang
   if (G.first && G.first[0] === 'i') { cx.save(); cx.globalAlpha = 0.9; cx.translate(x + 22, y + 22); cx.scale(0.62, 0.62); ICON[G.first.slice(2)](cx); cx.restore(); }
   let label = null;
   if (G.first || G.verb) label = sentence();

@@ -557,13 +557,13 @@ function duelFrame(a) { return a.spritzT && G.t - a.spritzT < 1500 ? 'spritz' : 
 async function insultDuel(p, opp = 'guybrush') {
   const D = FECHTER[opp], g = ACT[opp], h = ACT[p];
   // Aufstellung: gut zwei Schritte Abstand, Blick zueinander
-  const side = h.x > g.x ? 1 : -1, ax = Math.max(60, Math.min(900, g.x + side * 176));
+  const side = h.x > g.x ? 1 : -1, ax = Math.max(60, Math.min(900, g.x + side * (HK.an && !HK.breit ? 146 : 176)));
   await walkTo(p, ax, g.y); h.dir = -side; g.dir = side;
   const fo = h.frameOverride; h.frameOverride = a => a.duel && FIG3D[a.kind] && FIG3D[a.kind].f.nudel0 ? duelFrame(a) : fo && fo(a, G.t);
   g.duel = h.duel = 1;
   let hpP = DUEL_HP, hpG = DUEL_HP, strP = 0, strG = 0;
-  G.duelHud = { p, opp, hp: { p: 1, g: 1 }, show: { p: 1, g: 1 }, trail: { p: 1, g: 1 }, hitT: { p: -1e9, g: -1e9 }, str: { p: 0, g: 0 }, t0: G.t, last: G.t, timer: 99, msg: `RUNDE ${D.runde}`, msgT: G.t, jet: null };
-  Sound.sfx('ding'); music();   // Kampfmusik der Runde
+  G.duelHud = { p, opp, hp: { p: 1, g: 1 }, show: { p: 1, g: 1 }, trail: { p: 1, g: 1 }, hitT: { p: -1e9, g: -1e9 }, str: { p: 0, g: 0 }, t0: G.t, last: G.t, msg: `RUNDE ${D.runde}`, msgT: G.t, jet: null };
+  if (G.bark) endBark(); Sound.sfx('ding'); music();   // Kampfmusik der Runde
   try {
     await wait(1000); duelMsg('FECHTET!'); await wait(800);
     let pool = shuffled(D.insults);
@@ -638,41 +638,26 @@ function drawDuelFx() {
   cx.restore();
 }
 { const saberOhneDuell = drawSaber; drawSaber = function () { saberOhneDuell(); drawDuelFx(); }; }
-// Lebensbalken wie bei Street Fighter II: laufen von der Mitte aus leer, rote Spur zieht verzögert nach
+// Lebensanzeige im Duell: vier Felder je Seite, sonst nichts. Verlorene Felder leuchten kurz rot auf
 function drawDuelHud() {
   const d = G.duelHud; if (!d || G.screen !== 'game') return;
   const dt = Math.min(100, G.t - d.last); d.last = G.t;
-  if (G.t - d.t0 > 1800 && Math.floor((G.t - d.t0) / 1000) > 99 - d.timer) d.timer = Math.max(1, d.timer - 1);
-  const y = 62, bw = 360, bh = 20, cxm = W / 2;
-  for (const k of ['p', 'g']) {
-    d.show[k] += (d.hp[k] - d.show[k]) * Math.min(1, dt / 70);
-    if (G.t - d.hitT[k] > 600) d.trail[k] += (d.show[k] - d.trail[k]) * Math.min(1, dt / 260);
+  for (const k of ['p', 'g']) { d.show[k] += (d.hp[k] - d.show[k]) * Math.min(1, dt / 70); if (G.t - d.hitT[k] > 600) d.trail[k] += (d.show[k] - d.trail[k]) * Math.min(1, dt / 260); }
+  const eng = HK.an && !HK.breit, cxm = W / 2, y = eng ? 64 : 22, luecke = 6, fw = eng ? Math.min(66, (HK.x1 - HK.x0 - 90) / 8 - luecke) : 68, fh = 20;
+  for (const [k, dir, name] of [['p', -1, eigenName(ACT[d.p].name)], ['g', 1, FECHTER[d.opp].label.toLowerCase().replace(/(^|[\s-])\S/g, m => m.toUpperCase())]]) {   // leert sich von außen zur Mitte
+    const wk = G.t - d.hitT[k] < 260 ? Math.sin(G.t * 0.09) * 3 : 0, x0 = cxm + dir * 24 + wk, ganz = DUEL_HP * (fw + luecke) + luecke;
+    glatt(dir > 0 ? x0 : x0 - ganz, y, ganz, fh + luecke * 2, 13, 'rgba(24,10,44,0.8)');
+    for (let i = 0; i < DUEL_HP; i++) {
+      const x = dir > 0 ? x0 + luecke + i * (fw + luecke) : x0 - luecke - i * (fw + luecke) - fw, teil = v => Math.max(0, Math.min(1, v * DUEL_HP - i));
+      glatt(x, y + luecke, fw, fh, 7, 'rgba(255,255,255,0.1)');
+      for (const [v, f] of [[teil(d.trail[k]), '#ff5a5a'], [teil(d.show[k]), d.show[k] < 0.3 ? '#ff9a3a' : '#ffc23a']]) if (v > 0.04) glatt(dir > 0 ? x : x + fw * (1 - v), y + luecke, fw * v, fh, 7, f);
+    }
+    const st = d.str[k], bereit = st >= 2; txt(cx, bereit ? (eng ? '' : T(name) + ' · ') + T('Spritzer bereit!') : name, cxm + dir * 32, y + fh + 34, '700 17px "Galindo", sans-serif', bereit ? '#8ae6ff' : '#fff8ec', dir > 0 ? 'left' : 'right', 5, '#170a2c');
   }
-  const bar = (k, x0, dir) => {   // dir 1: links (füllt von außen links), -1: rechts
-    const shake = G.t - d.hitT[k] < 260 ? (Math.random() - 0.5) * 4 : 0, xo = x0 + shake;
-    R(cx, dir > 0 ? xo - 4 : xo - bw - 4, y - 4, bw + 8, bh + 8, '#1b1020', 2, 3, '#ffd23a');
-    R(cx, dir > 0 ? xo : xo - bw, y, bw, bh, '#3a0a14', 0, 1);
-    const tw = bw * d.trail[k], sw = bw * d.show[k];
-    if (tw > 0) R(cx, dir > 0 ? xo : xo - tw, y, tw, bh, '#e8262e', 0, 1);
-    if (sw > 0) R(cx, dir > 0 ? xo : xo - sw, y, sw, bh, d.show[k] < 0.4 && Math.floor(G.t / 160) % 2 ? '#fff08a' : '#ffd23a', 0, 1);
-    if (sw > 0) R(cx, dir > 0 ? xo : xo - sw, y + 2, sw, 5, 'rgba(255,255,255,0.45)', 0, 1);
-    for (let i = 1; i < DUEL_HP; i++) L(cx, [x0 + dir * bw * i / DUEL_HP, y, x0 + dir * bw * i / DUEL_HP, y + bh], 1.5, 'rgba(27,16,32,0.55)');
-    // Kombo-Anzeige: zwei Treffer in Folge – der nächste zündet den Spritzer
-    const st = d.str[k];
-    if (st >= 1) txt(cx, st >= 2 ? (Math.floor(G.t / 200) % 2 ? 'SPEZIAL BEREIT!' : 'KOMBO ×2') : 'KOMBO ×1', dir > 0 ? x0 : x0, y + bh + 20, '400 15px "Slackey", sans-serif', st >= 2 ? '#7fe8ff' : '#ffffff', dir > 0 ? 'left' : 'right', 4, '#1b1020');
-  };
-  bar('p', cxm - bw - 44, 1); bar('g', cxm + bw + 44, -1);
-  P(cx, [cxm - 26, y - 6, cxm + 26, y - 6, cxm + 20, y + bh + 6, cxm - 20, y + bh + 6], '#d8262e', 2.5);
-  txt(cx, 'KO', cxm, y + 17, '400 20px "Slackey", sans-serif', '#ffd23a', 'center', 4, '#1b1020');
-  txt(cx, String(d.timer).padStart(2, '0'), cxm, y + 58, '400 32px "Slackey", sans-serif', '#ffffff', 'center', 6, '#1b1020');
-  txt(cx, ACT[d.p].name.toUpperCase(), cxm - bw - 44, y + 62, '400 18px "Slackey", sans-serif', '#ffd23a', 'left', 5, '#1b1020');
-  txt(cx, FECHTER[d.opp].label, cxm + bw + 44, y + 62, '400 18px "Slackey", sans-serif', '#ffd23a', 'right', 5, '#1b1020');
   const mt = G.t - d.msgT;
   if (d.msg && mt < 1400) {
-    const k = Math.min(1, mt / 180), a = mt > 1100 ? 1 - (mt - 1100) / 300 : 1, sz = Math.round(Math.min(70, 1100 / Math.max(6, d.msg.length)) * (1.6 - 0.6 * k));
-    cx.save(); cx.globalAlpha = Math.max(0, a);
-    txt(cx, d.msg, cxm, 230, `400 ${sz}px "Slackey", sans-serif`, '#ffd23a', 'center', 10, '#9a1018');
-    cx.restore();
+    const k = Math.min(1, mt / 180), a = mt > 1100 ? 1 - (mt - 1100) / 300 : 1, sz = Math.round(Math.min(eng ? 40 : 56, 1000 / Math.max(6, d.msg.length)) * (1.4 - 0.4 * k));
+    cx.save(); cx.globalAlpha = Math.max(0, a); txt(cx, d.msg, cxm, 190, `400 ${sz}px "Slackey", sans-serif`, '#ffd23a', 'center', 9, '#2a1038'); cx.restore();
   }
 }
 G.duelHud = null;
@@ -685,9 +670,9 @@ function drawChallenger() {
   const t0 = G.challengerT; if (!t0 || G.t - t0 > 2600) return;
   const k = (G.t - t0) / 2600, a = Math.min(1, k * 8, (1 - k) * 6);
   cx.save(); cx.globalAlpha = a;
-  R(cx, 0, 150, W, 96, 'rgba(20,6,30,0.82)', 0, 0);
+  cx.fillStyle = 'rgba(24,10,44,0.85)'; cx.fillRect(0, 150, W, 96);
   const x = W / 2 + (1 - Math.min(1, k * 5)) * 400;
-  txt(cx, 'EIN NEUER HERAUSFORDERER!', x, 212, '400 44px "Slackey", sans-serif', Math.floor(G.t / 120) % 2 ? '#ffd23a' : '#ff5a3a', 'center', 8, '#1b1020');
+  txt(cx, 'EIN NEUER HERAUSFORDERER!', x, 212, '400 44px "Slackey", sans-serif', '#ffd23a', 'center', 0, '#1b1020');
   cx.restore();
 }
 {

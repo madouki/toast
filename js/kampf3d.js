@@ -213,7 +213,7 @@ const KAMPF = (() => {
     }
     e.hp -= n; stoppen(e.dick ? 45 : 60); kombo(R, K, e); e.blitz = uhr; e.hitT = uhr; const l = Math.hypot(dx, dy) || 1, k = e.dick ? 0.35 : 1;
     e.vx = dx / l * wucht * k; e.vy = dy / l * wucht * k; Sound.sfx('knusper', panX(me().x)); splittern(K, e.x, e.y, e.dick ? 1.2 : 0.7, 6);
-    if (S.kombo % 2 === 1 || e.hp <= 0) wort(R, K, pick(KNACK), e.x + (Math.random() - 0.5) * 0.4, e.y, e.z + (e.typ === 'boss' ? 2.4 : e.dick ? 1.7 : 1.15));
+    if (S.kombo % 3 === 1 && e.hp > 0) wort(R, K, pick(KNACK), e.x + (Math.random() - 0.5) * 0.4, e.y, e.z + (e.typ === 'boss' ? 2.4 : e.dick ? 1.7 : 1.15));
     if (e.typ === 'boss') { if (e.hp <= 0) bossSieg(R, K, e, id); return true; }
     if (e.hp <= 0) { nettWerden(R, K, e, id); return true; }
     if (!e.dick) { e.zu = 'baff'; e.t = uhr + 650; e.vz = Math.max(e.vz, 2.4); } else if (e.zu === 'ruhe') alarm(e);
@@ -317,7 +317,7 @@ const KAMPF = (() => {
     }
     if (e.dick) {   // steht ein Großer zwischen Kamera und Spieler, wird er durchscheinend
       const c = A.kamera(R); let w = 1;
-      if (c) { const cx3 = c.position.x, cy3 = -c.position.z, lx = q[0] - cx3, ly = q[1] - cy3, l2 = lx * lx + ly * ly || 1, k = ((e.x - cx3) * lx + (e.y - cy3) * ly) / l2; if (k > -0.1 && k < 0.92 && Math.hypot(cx3 + lx * k - e.x, cy3 + ly * k - e.y) < (e.typ === 'boss' ? 1.5 : 1)) w = 0.25; }
+      if (c) { const cx3 = c.position.x, cy3 = -c.position.z, lx = q[0] - cx3, ly = q[1] - cy3, l2 = lx * lx + ly * ly || 1, k = ((e.x - cx3) * lx + (e.y - cy3) * ly) / l2; if (k > -0.1 && k < (e.typ === 'boss' ? 0.8 : 0.92) && Math.hypot(cx3 + lx * k - e.x, cy3 + ly * k - e.y) < (e.typ === 'boss' ? 1 : 0.9)) w = e.typ === 'boss' ? 0.55 : 0.35; }   // nur, wenn er wirklich die Sicht nimmt
       e.klar = (e.klar == null ? 1 : e.klar) + (w - (e.klar == null ? 1 : e.klar)) * 0.18; const durch = e.klar < 0.96;
       if (durch || e.durch) { e.durch = durch; e.g.traverse(o => { if (o.isMesh && o !== e.g.userData.sch) for (const m of [].concat(o.material)) { if (m.transparent !== durch) { m.transparent = durch; m.needsUpdate = true; } m.opacity = durch ? e.klar : 1; if (m.userData.outlineParameters) m.userData.outlineParameters.alpha = durch ? e.klar : 1; } }); }
     }
@@ -564,16 +564,15 @@ const KAMPF = (() => {
   function zeichnen() {
     if (!an() || !echt3dParkourAktiv() || cx.isPix || G.photoMode || G.inIntro || !G.state) return;
     const id = viewRoomId(); if (!BESETZUNG[id]) return; const o = offen(id), n = jetzt();
-    if (boss) {   // Lilas Lebensbalken
-      const e = boss.e, bw = HK.an ? 372 : 420, x = W / 2 - bw / 2, y = H - 40, k = Math.max(0, e.hp / e.max); boss.zeigt = boss.zeigt == null ? 1 : boss.zeigt + (k - boss.zeigt) * 0.06;
-      Tafel(cx, x - 7, y - 6, bw + 14, 26, 13, 'glas', false, e.zu === 'baff' ? '#ffe066' : '#e09aff'); cx.save(); cx.beginPath(); cx.roundRect(x, y, bw, 14, 7); cx.clip(); cx.fillStyle = 'rgba(8,2,18,0.8)'; cx.fillRect(x, y, bw, 14); cx.fillStyle = '#ffe4ff'; cx.fillRect(x, y, bw * boss.zeigt, 14); cx.fillStyle = grad(cx, 0, y, 0, y + 14, e.zu === 'baff' ? [[0, '#fff2a0'], [1, '#ff9d1c']] : [[0, '#e08aff'], [0.5, '#a83cf0'], [1, '#6a1cb8']]); cx.fillRect(x, y, bw * k, 14); cx.fillStyle = 'rgba(255,255,255,0.3)'; cx.fillRect(x, y + 1.5, bw * k, 3.5); cx.restore();
-      cx.fillStyle = 'rgba(18,8,28,0.7)'; cx.fillRect(x + bw / 3 - 1, y, 3, 14); cx.fillRect(x + bw * 2 / 3 - 1, y, 3, 14);
-      cx.save(); cx.translate(x - 8, y + 5); cx.rotate(-0.12); cx.lineJoin = 'round'; cx.beginPath(); cx.moveTo(-17, 12); cx.lineTo(-20, -10); cx.lineTo(-9, 0); cx.lineTo(0, -15); cx.lineTo(9, 0); cx.lineTo(20, -10); cx.lineTo(17, 12); cx.closePath(); cx.lineWidth = 6; cx.strokeStyle = '#190726'; cx.stroke(); cx.fillStyle = grad(cx, 0, -14, 0, 12, [[0, '#fff27a'], [1, '#ff9d1c']]); cx.fill(); for (const [u, v, f] of [[-20, -11, '#e02850'], [0, -16, '#4cd06a'], [20, -11, '#e02850']]) E(cx, u, v, 3.6, 3.6, f, 2, 0, '#190726'); cx.restore();   // Krone am Lebensbalken
-      txt(cx, e.zu === 'baff' ? 'LILA IST SCHWINDLIG – DRAUF!' : 'LILA TENTAKEL', W / 2, y - 12, '800 18px "Galindo", sans-serif', e.zu === 'baff' ? '#ffe14a' : '#f0c8ff', 'center', 5, '#1b1020');
+    if (boss) {   // Lebensbalken: eine glatte Leiste mit Name, drei Abschnitte
+      const e = boss.e, baff = e.zu === 'baff', bw = HK.an && !HK.breit ? 372 : 440, x = W / 2 - bw / 2, y = H - 38, k = Math.max(0, e.hp / e.max), lk = 5, fw = (bw - 2 * lk) / 3; boss.zeigt = boss.zeigt == null ? 1 : boss.zeigt + (k - boss.zeigt) * 0.06;
+      Tafel(cx, x - 6, y - 6, bw + 12, 28, 14, 'glas');
+      for (let i = 0; i < 3; i++) { const fx = x + i * (fw + lk), teil = v => Math.max(0, Math.min(1, v * 3 - i)); glatt(fx, y, fw, 16, 8, 'rgba(255,255,255,0.1)'); for (const [v, f] of [[teil(boss.zeigt), '#fff8ec'], [teil(k), baff ? '#ffc23a' : '#b45cf0']]) if (v > 0.02) glatt(fx, y, fw * v, 16, 8, f); }
+      txt(cx, baff ? 'LILA IST SCHWINDLIG – DRAUF!' : 'LILA TENTAKEL', W / 2, y - 16, '800 18px "Galindo", sans-serif', baff ? '#ffd23a' : '#fff8ec', 'center', 5, '#170a2c');
     }
-    if (S.kombo > 1 && n - S.komboT < 2600) { const p = 1 + 0.35 * Math.max(0, 1 - (n - S.komboT) / 180), heiss = n < S.rausch; cx.save(); cx.translate(HK.x1 - 86, HK.an ? 110 : 150); cx.scale(p, p); cx.rotate(-0.08); txt(cx, S.kombo + '×', 0, 0, '900 40px "Slackey", "Galindo", sans-serif', heiss ? '#ff5a9a' : '#ffd23a', 'center', 7, '#1b1020'); txt(cx, heiss ? 'TOAST-RAUSCH' : 'KOMBO', 0, 22, '800 14px "Galindo", sans-serif', '#fff0b5', 'center', 4, '#1b1020'); cx.restore(); }
+    if (S.kombo > 2 && n - S.komboT < 2600) { const p = 1 + 0.25 * Math.max(0, 1 - (n - S.komboT) / 180), heiss = n < S.rausch; cx.save(); cx.globalAlpha = Math.min(1, (2600 - n + S.komboT) / 400); cx.translate(HK.x1 - 74, HK.an ? 110 : 110); cx.scale(p, p); txt(cx, S.kombo + '×', 0, 0, '900 36px "Slackey", "Galindo", sans-serif', heiss ? '#ff7ab8' : '#ffd23a', 'center', 7, '#170a2c'); if (heiss) txt(cx, 'Toast-Rausch', 0, 22, '700 14px "Galindo", sans-serif', '#fff8ec', 'center', 4, '#170a2c'); cx.restore(); }
     const zk = G.zaehler ? G.zaehler.k : 1; if (!karte() || zk < 0.02) return; cx.save(); cx.globalAlpha = zk; cx.translate(HK.x0 - (1 - zk) * 60, 0);
-    const w = n - S.hpT < 350 ? Math.sin((n - S.hpT) * 0.06) * 4 * (1 - (n - S.hpT) / 350) : 0, y = echt3dHudY() + 32;
+    const w = n - S.hpT < 350 ? Math.sin((n - S.hpT) * 0.06) * 4 * (1 - (n - S.hpT) / 350) : 0, y = echt3dHudY() + (G.zaehler && G.zaehler.nur ? 0 : 32);
     for (let i = 0; i < HP_MAX; i++) scheibe(34 + i * 24 + w, y + 1, 0.72 + (S.hp === 1 && i === 0 ? Math.sin(n * 0.012) * 0.12 : 0), i < S.hp);
     cx.restore();
   }

@@ -569,7 +569,9 @@ function drawGoldtoastZaehler() {
   const frisch = G.goldtoastT && G.t - G.goldtoastT < 2500, k = frisch ? 1 + Math.sin((G.t - G.goldtoastT) * 0.02) * 0.12 * (1 - (G.t - G.goldtoastT) / 2500) : 1;
   cx.save(); cx.globalAlpha = Z.k; cx.translate(HK.x0 - (1 - Z.k) * 60, 0);
   const x = 30, y = echt3dHudY(), kampf = typeof KAMPF !== 'undefined' && KAMPF.karte ? KAMPF.karte() : 0;
-  Tafel(cx, 14, y - 18, 134, 36 + kampf, 14, 'glas');   // eine Fläche für alles: Toasts, Krümel, im Gefecht die Leben
+  const nur = Z.nur = !!(kampf && los && !G.hudWant && !frisch && !(G.kruemelT && G.t - G.kruemelT < 900));   // im Gefecht zählen nur die Leben
+  Tafel(cx, 14, y - 18, 134, 36 + (nur ? 0 : kampf), 14, 'glas');   // eine Fläche für alles: Toasts, Krümel, im Gefecht die Leben
+  if (nur) { cx.restore(); return; }
   cx.save(); cx.translate(x + 4, y); cx.scale(k * 0.8, k * 0.8); toastBild(cx); cx.restore();
   klar(cx, `${n}/${alle}`, x + 24, y + 6, 16, '#fff8ec');
   cx.save(); cx.translate(x + 82, y); cx.rotate(0.35); cx.beginPath(); cx.roundRect(-6, -5, 12, 10, 3); cx.fillStyle = '#f0b050'; cx.fill(); cx.restore();

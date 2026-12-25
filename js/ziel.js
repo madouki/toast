@@ -81,7 +81,7 @@ function zielPruefen() {
 function drawZiel() {
   ZIEL.feld = null; if (!zielAn()) { ZIEL.k = 0; return; }
   zielPruefen(); if (!ZIEL.z) return;
-  const ruhe = !G.busy && !G.dialog && !G.menu && !G.sign && !(typeof KAMPF !== 'undefined' && KAMPF.inGefahr());
+  const ruhe = !G.busy && !G.dialog && !G.menu && !G.sign && !G.duelHud && !(typeof KAMPF !== 'undefined' && KAMPF.inGefahr());
   if (ruhe && ZIEL.neuT < 0 && ZIEL.neuT > -10) ZIEL.neuT = G.t;   // Erfolg erst zeigen, wenn die Szene vorbei ist
   ZIEL.k += ((ruhe ? 1 : 0) - ZIEL.k) * 0.14; if (ZIEL.k < 0.02) return;
   const [wer, , , satz] = ZIEL.z, da = G.t - ZIEL.neuT, geschafft = !!ZIEL.alt && da < 1900, fremd = wer !== curId();
