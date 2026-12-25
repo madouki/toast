@@ -40,7 +40,7 @@ const layoutHudQuer = layoutHud;
 layoutHud = function () {
   layoutHudQuer(); UI.fs.x = W - 46;
   if (!HK.an || HK.breit) return;
-  for (const b of HUD.btns) b.x -= W - HK.x1; UI.fs.x = HK.x1 - 46;
+  hudKnoepfe(); UI.fs.x = HK.x1 - 46;
   HUD.bag.x = HK.x0 + 60; HUD.bag.y = H + 40; HUD.ports.forEach((p, i) => { p.x = HK.x1 - 200 + i * 70; p.y = H + 60; });
 };
 // Kamera: die Figur bleibt im schmalen Fenster; im freien 3D steht sie ohnehin in der Bildmitte
@@ -62,14 +62,12 @@ function pultKnopf(x, y, w, h, text, tinte, los, o = {}) {
   const dr = [...PULT.finger.values()].some(f => f.ziel && f.ziel.key === (o.key || text)), z = { key: o.key || text, x, y, w, h, los }; PULT.ziele.push(z);
   cx.save(); if (o.aus) cx.globalAlpha = 0.4; if (dr) { cx.translate(x + w / 2, y + h / 2); cx.scale(0.96, 0.94); cx.translate(-x - w / 2, -y - h / 2); }
   Tafel(cx, x, y, w, h, 14, 'knopf', dr, undefined, dr ? 'gold' : tinte);
-  let px = o.px || 22; const s = eigenName(T(text)); cx.font = `400 ${px}px "Slackey", sans-serif`; while (px > 11 && krummBreite(cx, s) > w - 26) { px -= 1; cx.font = `400 ${px}px "Slackey", sans-serif`; }
-  txt(cx, s, x + w / 2, y + h / 2 + px * 0.36, `400 ${px}px "Slackey", sans-serif`, '#fffdf0', 'center', 5, '#190726'); cx.restore();
+  klar(cx, text, x + w / 2, y + h / 2 + (o.px || 21) * 0.36, o.px || 21, dr || tinte === 'gold' ? '#2a1038' : '#fff8ec', 'center', 700, w - 26); cx.restore();
 }
 function pultRund(key, x, y, r, tinte, malen, name, ab, auf) {
   const dr = [...PULT.finger.values()].some(f => f.ziel && f.ziel.key === key); PULT.ziele.push({ key, x: x - r, y: y - r, w: r * 2, h: r * 2, rund: r + 6, los: ab, auf });
   cx.save(); cx.translate(x, y); if (dr) cx.scale(0.93, 0.93);
-  E(cx, 2.5, 5, r + 4, r + 4, 'rgba(12,3,24,0.6)', 0); E(cx, 0, 0, r + 4, r + 4, '#190726', 0); const [a, b] = TINTEN[dr ? 'gold' : tinte]; E(cx, 0, 0, r, r, grad(cx, 0, -r, 0, r, [[0, a], [1, b]]), 0);
-  cx.beginPath(); cx.ellipse(-r * 0.12, -r * 0.5, r * 0.62, r * 0.3, -0.12, 0, 7); cx.fillStyle = 'rgba(255,255,255,0.3)'; cx.fill(); malen(r); cx.restore();
+  E(cx, 0, 3, r, r, dr ? '#a85a08' : '#1c0c36', 0); E(cx, 0, 0, r, r, dr ? '#ffc23a' : '#5f38a6', 0); malen(r); cx.restore();
   if (name) txt(cx, name, x, y + r + 19, '800 12px "Galindo", sans-serif', '#e6d8ff', 'center', 4, '#190726');
 }
 function pultListe(l) {   // Knöpfe untereinander, viele in zwei Spalten
@@ -83,7 +81,7 @@ function pultLupe() {
   const z = 1, h = PULT.h - 78, vw = PULT.w - 20, ey = Math.max(0, H - h); if (LUPE.menu !== G.menu) { LUPE.menu = G.menu; LUPE.x = G.menu === 'map' ? 40 : Math.min(240, G.menu === 'notes' ? 215 : G.menu === 'album' ? 160 : 62); LUPE.y = 0; }
   LUPE.x = Math.max(0, Math.min(W - vw, LUPE.x)); LUPE.y = Math.max(0, Math.min(ey, LUPE.y)); const hh = Math.min(h, H), s = cv.width / W;
   cx.save(); cx.beginPath(); cx.roundRect(10, 14, vw, hh, 14); cx.clip(); cx.imageSmoothingQuality = 'high'; cx.drawImage(cv, LUPE.x * s, LUPE.y * s, vw * s, hh * s, 10, 14, vw, hh); cx.restore();
-  cx.beginPath(); cx.roundRect(10, 14, vw, hh, 14); cx.lineWidth = 3; cx.strokeStyle = '#8ade4a'; cx.stroke();
+  cx.beginPath(); cx.roundRect(10, 14, vw, hh, 14); 
   PULT.ziele.push({ key: 'lupe', lupe: true, x: 10, y: 14, w: vw, h: hh });
   for (const [v, x] of [[LUPE.x > 4, 24], [LUPE.x < W - vw - 4, PULT.w - 24]]) if (v) { const d = x < 99 ? -1 : 1, q = Math.sin(G.t * 0.006) * 3 * d; L(cx, [x - 5 * d + q, hh / 2 - 9, x + 5 * d + q, hh / 2, x - 5 * d + q, hh / 2 + 9], 8, '#190726'); L(cx, [x - 5 * d + q, hh / 2 - 9, x + 5 * d + q, hh / 2, x - 5 * d + q, hh / 2 + 9], 4, '#ffe066'); }
   pultKnopf(110, hh + 22, 260, 48, 'Zurück', 'gold', () => { Sound.sfx('click'); if (G.menu === 'album' && G.albumView != null) G.albumView = null; else onBack(); });
@@ -123,12 +121,12 @@ function pultSpiel() {
   y += 62 + luft;
   // Stick
   const sx = 98, sy = y + 82, st = echt3dVirtualStick, r = 68; cx.save(); if (!d3) cx.globalAlpha = 0.35;
-  E(cx, sx + 2, sy + 5, r + 6, r + 6, 'rgba(12,3,24,0.6)', 0); E(cx, sx, sy, r + 6, r + 6, tu, 0); E(cx, sx, sy, r, r, grad(cx, 0, sy - r, 0, sy + r, [[0, '#24104a'], [1, '#43208a']]), 0);
+  E(cx, sx, sy, r + 4, r + 4, 'rgba(255,255,255,0.08)', 0);
   for (let i = 0; i < 4; i++) { cx.save(); cx.translate(sx, sy); cx.rotate(i * Math.PI / 2); cx.beginPath(); cx.moveTo(0, -r + 8); cx.lineTo(9, -r + 21); cx.lineTo(-9, -r + 21); cx.closePath(); cx.fillStyle = 'rgba(200,170,255,0.5)'; cx.fill(); cx.restore(); }
-  const kx = sx + (st.aktiv ? st.x : 0) * 34, ky = sy + (st.aktiv ? st.y : 0) * 34; E(cx, kx + 2, ky + 5, 34, 34, 'rgba(12,3,24,0.55)', 0); E(cx, kx, ky, 34, 34, tu, 0); E(cx, kx, ky, 30, 30, grad(cx, 0, ky - 30, 0, ky + 30, st.aktiv ? [[0, '#fff08a'], [1, '#ff9d1c']] : [[0, '#9ae85a'], [1, '#2c8a34']]), 0); E(cx, kx - 6, ky - 12, 14, 7, 'rgba(255,255,255,0.45)', 0, -0.2); cx.restore();
+  const kx = sx + (st.aktiv ? st.x : 0) * 34, ky = sy + (st.aktiv ? st.y : 0) * 34; E(cx, kx, ky + 3, 32, 32, '#1c0c36', 0); E(cx, kx, ky, 32, 32, st.aktiv ? '#ffc23a' : '#8a62d0', 0); cx.restore();
   if (d3) PULT.ziele.push({ key: 'stick', stick: true, x: sx - 98, y: sy - 90, w: 206, h: 180, sx, sy });
   if (d3) {
-    const pf = f => { L(cx, f, 9, tu); L(cx, f, 4.4, '#fffdf0'); };
+    const pf = f => L(cx, f, 5, '#fffdf0');
     pultRund('sprung', 398, sy + 8, 50, 'gruen', () => { pf([-17, 3, 0, -15, 17, 3]); pf([0, -13, 0, 19]); }, '', () => echt3dPadSpringen(), () => { if (ECHT3D.mod && ECHT3D.mod.sprungLos) ECHT3D.mod.sprungLos(me()); });
     if (typeof KAMPF !== 'undefined' && KAMPF.an()) {
       pultRund('flitz', 290, sy + 38, 34, 'tuerkis', () => { pf([-13, -9, -2, 0, -13, 9]); pf([2, -9, 13, 0, 2, 9]); }, '', () => KAMPF.flitzen());
@@ -138,7 +136,7 @@ function pultSpiel() {
   y += 176 + luft;
   // Tasche und Gesichter
   const items = inv(), platz = (i, x, y0) => {
-    const id = items[i], sel = id && G.first === 'i:' + id; cx.beginPath(); cx.roundRect(x, y0, 52, 54, 13); cx.fillStyle = sel ? 'rgba(255,224,102,0.28)' : 'rgba(8,2,20,0.5)'; cx.fill(); cx.lineWidth = sel ? 3 : 1.6; cx.strokeStyle = sel ? '#ffe066' : 'rgba(190,160,255,0.35)'; cx.stroke();
+    const id = items[i], sel = id && G.first === 'i:' + id; cx.beginPath(); cx.roundRect(x, y0, 52, 54, 13); cx.fillStyle = sel ? 'rgba(255,224,102,0.28)' : 'rgba(255,255,255,0.07)'; cx.fill(); if (sel) { cx.lineWidth = 3; cx.strokeStyle = '#ffc23a'; cx.stroke(); }
     if (!id) return; cx.save(); cx.translate(x + 26, y0 + 27 - (sel ? 3 : 0)); cx.scale(0.86, 0.86); ICON[id](cx); cx.restore(); PULT.ziele.push({ key: 'i' + id, x, y: y0, w: 52, h: 54, los: () => { if (!G.busy) itemClick(id, false); }, lang: () => { if (!G.busy) itemClick(id, true); } });
   };
   for (let i = 0; i < 4; i++) platz(i, 14 + i * 58, y);
@@ -148,10 +146,8 @@ function pultSpiel() {
 function pultMalen() {
   PULT.ziele.length = 0; const keep = cx; cx = pultCx;
   try {
-    const s = PULT.k * PULT.dpr, h = PULT.h; cx.setTransform(s, 0, 0, s, 0, 0); cx.fillStyle = grad(cx, 0, 0, 0, h, [[0, '#3a1c74'], [0.5, '#261052'], [1, '#150730']]); cx.fillRect(0, 0, PULT.w, h);
-    cx.strokeStyle = 'rgba(170,110,240,0.13)'; cx.lineWidth = 18; cx.beginPath(); for (let i = 0; i < 120; i++) { const t = i * 0.16, q = 8 + t * 21; cx.lineTo(240 + Math.cos(t) * q, h * 0.5 + Math.sin(t) * q * 0.9); } cx.stroke();
-    for (let i = 0; i < 12; i++) atomStern(cx, (i * 131 + 30) % 480, (i * 97 + 50) % h, 7 + (i % 3) * 4, i % 2 ? 'rgba(126,230,120,0.2)' : 'rgba(255,214,90,0.18)', i);
-    cx.fillStyle = '#190726'; cx.fillRect(0, 0, PULT.w, 6); cx.fillStyle = '#8ade4a'; cx.fillRect(0, 4, PULT.w, 2.5); pultInhalt();
+    const s = PULT.k * PULT.dpr, h = PULT.h; cx.setTransform(s, 0, 0, s, 0, 0); cx.fillStyle = grad(cx, 0, 0, 0, h, [[0, '#301860'], [1, '#1e0e40']]); cx.fillRect(0, 0, PULT.w, h);
+    pultInhalt();
   } catch (e) { if (!PULT.fehler) { PULT.fehler = 1; console.error('Pult', e); } } finally { cx = keep; }
 }
 const renderQuer = render;

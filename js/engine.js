@@ -1183,7 +1183,7 @@ const UI = {
   inv: Array.from({ length: 12 }, (_, i) => ({ i, x: 328 + (i % 6) * 74, y: 474 + Math.floor(i / 6) * 61, w: 70, h: 57 })),
   ports: PLAYERS.map((id, i) => ({ id, x: 814 + i * 54, y: 508, r: 23 })),
   klo: { x: 562, y: 445, w: 82, h: 22 }, pixel: { x: 650, y: 445, w: 66, h: 22 }, reveal: { x: 722, y: 445, w: 76, h: 22 }, hint: { x: 804, y: 445, w: 62, h: 22 }, menu: { x: 872, y: 445, w: 78, h: 22 },
-  skip: { x: W - 200, y: 9, w: 146, h: 30 }, fs: { x: W - 46, y: 8, w: 38, h: 32 },
+  skip: { x: W - 158, y: 10, w: 146, h: 32 }, fs: { x: W - 46, y: 8, w: 38, h: 32 },
 };
 const inRect = (x, y, r, pad = 0) => x >= r.x - pad && x <= r.x + r.w + pad && y >= r.y - pad && y <= r.y + r.h + pad;
 function hitUI(x, y) {
@@ -1260,7 +1260,7 @@ function onClick(x, y, right) {
   if (G.screen === 'toaster') return toasterClick(x, y);
   if (G.screen !== 'game') return;
   if (G.menu) return menuClick(x, y);
-  if (fsAvailable && inRect(x, y, UI.fs, 4)) { toggleFullscreen(); return; }
+  if (fsAvailable && G.screen === 'title' && inRect(x, y, UI.fs, 4)) { toggleFullscreen(); return; }
   if (G.inIntro && inRect(x, y, UI.skip)) { G.introAlles = true; skipScene(); return; }
   if (G.screen === 'game' && zielKlick(x, y)) return;
   if (G.speech) { skipSpeech(); return; }
@@ -1514,7 +1514,10 @@ function menuItems() {
     const auto = loadSave();
     return [{ id: 'auto', label: 'Autosave: ' + slotLabel(auto), off: !auto }, ...slotItems('load'), { id: 'import', label: 'Aus Datei importieren' }, back];
   }
-  if (G.menu === 'settings') return [
+  if (G.menu === 'settings') {   // drei kurze Seiten statt einer langen Liste
+    if (!G.setTab) return [{ id: 'st_ton', label: 'Ton & Sprache' }, { id: 'st_bild', label: 'Bild' }, { id: 'st_spiel', label: 'Spiel & Hilfen' }, back];
+    const gruppe = { ton: ['music', 'alite', 'voice', 'babble', 'lang'], bild: ['fs', 'retro', 'echt3d', 'q3d'], spiel: ['ziele', 'hotspots', 'kampf', 'textm', 'tspeed', 'ui'] }[G.setTab];
+    const alle = [
     { id: 'music', label: 'Musik: ' + (G.settings.music ? 'an' : 'aus') },
     { id: 'lang', label: langLabel() },
     { id: 'voice', label: 'Sprachausgabe: ' + (!Voice.available ? 'nicht verfügbar' : G.settings.voice ? 'an' : 'aus') },
@@ -1522,16 +1525,17 @@ function menuItems() {
     { id: 'babble', label: 'Plapperstimmen: ' + (G.settings.babble ? 'an' : 'aus') },
     { id: 'textm', label: 'Text: ' + textMode()[0] },
     { id: 'tspeed', label: 'Textgeschwindigkeit: ' + (G.settings.textSpeed || 'normal') },
-    { id: 'alite', label: 'Klang: ' + (G.settings.audioLite == null ? `automatisch (${Sound.lite ? 'sparsam' : 'voll'})` : G.settings.audioLite ? 'sparsam (Handy)' : 'voll') },
-    { id: 'ui', label: 'Bedienung: ' + (G.settings.ui === 'classic' ? 'Klassisch (Verben)' : 'Modern (minimal)') },
+    { id: 'alite', label: 'Klang: ' + (G.settings.audioLite == null ? 'automatisch' : G.settings.audioLite ? 'sparsam' : 'voll') },
+    { id: 'ui', label: 'Bedienung: ' + (G.settings.ui === 'classic' ? 'klassisch' : 'modern') },
     { id: 'hotspots', label: 'Hotspot-Hilfe: ' + (G.settings.hotspots ? 'an' : 'aus') },
-    { id: 'retro', label: 'Grafik: ' + (G.settings.retro ? 'Klassisch (Pixel)' : 'Remastered') },
-    typeof toggleEcht3d === 'function' && { id: 'echt3d', label: '3D-Räume & freie Kamera: ' + (G.settings.echt3d ? 'an' : 'aus') },
-    typeof KAMPF !== 'undefined' && { id: 'q3d', label: '3D-Grafik: ' + ({ niedrig: 'niedrig (schnell)', hoch: 'hoch' }[G.settings.q3d] || 'automatisch') },
-    typeof KAMPF !== 'undefined' && { id: 'kampf', label: 'Fieslinge & Action (3D): ' + (KAMPF.an() ? 'an' : 'aus') },
+    { id: 'retro', label: 'Grafik: ' + (G.settings.retro ? 'Pixel' : 'Remastered') },
+    typeof toggleEcht3d === 'function' && { id: 'echt3d', label: '3D-Räume: ' + (G.settings.echt3d ? 'an' : 'aus') },
+    typeof KAMPF !== 'undefined' && { id: 'q3d', label: '3D-Grafik: ' + ({ niedrig: 'schnell', hoch: 'hoch' }[G.settings.q3d] || 'automatisch') },
+    typeof KAMPF !== 'undefined' && { id: 'kampf', label: 'Fieslinge: ' + (KAMPF.an() ? 'an' : 'aus') },
     fsAvailable && { id: 'fs', label: 'Vollbild: ' + (isFullscreen() ? 'an' : 'aus') },
-    back,
-  ].filter(Boolean);
+    ].filter(Boolean);
+    return gruppe.map(id => alle.find(q => q.id === id)).filter(Boolean).concat({ id: 'settings', label: 'Zurück' });
+  }
   return [
     { id: 'close', label: 'Weiterspielen' },
     { id: 'notes', label: 'Notizbuch' },
@@ -1548,6 +1552,8 @@ function menuClick(x, y) {
   if (G.menu === 'album' && G.albumView != null) { G.albumView = null; return; }
   const b = G.menuBtns.find(b => inRect(x, y, b)); if (!b) return;
   Sound.sfx('click');
+  if (b.id === 'settings') G.setTab = null;
+  if (b.id.startsWith('st_')) { G.setTab = b.id.slice(3); return; }
   if (b.id === 'close' || b.id === 'back') G.menu = null;
   else if (b.id === 'music') toggleMusic();
   else if (b.id === 'voice') toggleVoice();
@@ -1592,7 +1598,7 @@ function toggleMusic() { G.settings.music = !G.settings.music; Sound.setMusic(G.
 function langLabel() {
   const l = LANGS.find(q => q.id === (G.settings.lang || 'de')) || LANGS[0];
   const st = Lang.cur === 'de' ? (Lang.supported() ? '' : ' (andere übersetzen online)') : Lang.state === 'loading' ? (Lang.supported() ? ` (lädt ${Math.round(Lang.progress * 100)} %)` : ' (verbindet …)') : Lang.state === 'tap' ? ' (tippen zum Laden)' : Lang.state === 'ready' ? '' : ' (nicht verfügbar)';
-  return `​Sprache · Language: ${l.label}${st}`;
+  return `Sprache · Language: ${l.label}${st}`;
 }
 function cycleLang() {
   const i = LANGS.findIndex(q => q.id === (G.settings.lang || 'de'));
@@ -1902,26 +1908,22 @@ function drawSpeech(scr) {
   if (HK.an && !HK.breit) { x = (HK.x0 + HK.x1) / 2; y = H - 22; }   // hochkant: Untertitel unten im Bild, Gesichter bleiben frei
   cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.lineJoin = 'round';
   const pk = Math.min(1, (G.t - sp.start) / 140), pop = pk < 1 ? 0.82 + 0.18 * (1 - Math.pow(1 - pk, 3)) + Math.sin(pk * Math.PI) * 0.06 : 1;
-  cx.save(); cx.translate(x, y); if (!cx.isPix) cx.rotate(((schiefWert(sp.text) % 7) - 3) * 0.013); cx.scale(pop, pop); cx.translate(-x, -y);   // Sprechtext leicht schief
+  cx.save(); cx.translate(x, y); cx.scale(pop, pop); cx.translate(-x, -y);   // Sprechtext leicht schief
   readBox(x, y, maxW, lines.length, lh, fsz);
   lines.forEach((l, i) => {   // jede Zeile ein wenig anders schief und versetzt (DOTT-Untertitel)
-    const ly = y - (lines.length - 1 - i) * lh, k = cx.isPix ? 0 : ((schiefWert(l) % 5) - 2) * 0.012 + (i % 2 ? 0.01 : -0.01), dx = cx.isPix ? 0 : ((schiefWert(l) >> 3) % 7 - 3) * 2;
+    const ly = y - (lines.length - 1 - i) * lh, k = 0, dx = 0;
     cx.save(); cx.translate(x + dx, ly); cx.rotate(k);
     if (cx.isPix) { cx.lineWidth = 5; cx.strokeStyle = '#0b0610'; cx.strokeText(l, 0, 0); cx.fillStyle = col; cx.fillText(l, 0, 0); }
     else {
-      cx.transform(1, 0, (((schiefWert(l) >> 5) % 7) - 3) * 0.04, 1, 0, 0);
       const vor = lines.slice(0, i).join(' ').length, takt = Math.min(15, 620 / Math.max(1, sp.text.length));
       krummText(cx, l, 'center', fsz, col, 5, '#190726', null, sp.a && sp.a.talking ? 1 : 0.35, { hell: mix(col, '#ffffff', 0.86), tief: mix(col, '#7a1a9a', 0.14), block: mix(col, '#2a0650', 0.62), ab: G.t - sp.start - vor * takt, takt });
       cx.textAlign = 'center';
     }
     cx.restore();
   });
-  if (name) {   // Namensschild: kleiner schiefer Aufkleber in der Farbe der Figur
-    const nz = Math.round(fsz * 0.62); cx.font = `400 ${nz}px "Slackey", sans-serif`; const nw = krummBreite(cx, name) + nz * 1.5, nh = nz * 1.6, nx = x - maxW / 2 - 6, ny = y - lines.length * lh - nh * 0.86, s = schiefWert(name);
-    cx.save(); cx.translate(nx + nw / 2, ny + nh / 2); cx.rotate(-0.05 + ((s % 5) - 2) * 0.012); cx.scale(Math.min(1, pk * 1.3), 1); cx.translate(-nw / 2, -nh / 2); cx.lineJoin = 'round';
-    schiefPfad(cx, 2, 3.5, nw, nh, 3.2, s); cx.fillStyle = 'rgba(12,3,24,0.6)'; cx.fill();
-    schiefPfad(cx, 0, 0, nw, nh, 3.2, s); cx.strokeStyle = '#190726'; cx.lineWidth = 5; cx.stroke(); cx.fillStyle = grad(cx, 0, 0, 0, nh, [[0, mix(col, '#ffffff', 0.35)], [1, mix(col, '#6a2aa8', 0.22)]]); cx.fill();
-    cx.translate(nw / 2, nh * 0.72); krummText(cx, name, 'center', nz, '#2a0c40', 0, null, null, 0); cx.restore();
+  if (name) {   // Name in der Farbe der Figur, mittig über dem Satz
+    const nz = Math.round(fsz * 0.62), ny = y - lines.length * lh - nz * 0.15; cx.save(); cx.globalAlpha *= pk; cx.lineJoin = 'round'; cx.font = `700 ${nz}px "Galindo", sans-serif`; cx.textAlign = 'center';
+    cx.lineWidth = 4.5; cx.strokeStyle = '#190726'; cx.strokeText(name, x, ny); cx.fillStyle = mix(col, '#ffffff', 0.25); cx.fillText(name, x, ny); cx.restore();
   }
   cx.restore();
 }
@@ -2132,15 +2134,13 @@ function drawToasts() {
     cx.restore();
   }
 }
-function button(r, label, hot, active) {   // Knöpfe sitzen schief (DOTT), jeder auf seine Art und in seiner Farbe
-  const z = schiefWert(String(label)), k = cx.isPix ? 0 : ((z % 5) - 2) * 0.009 + (hot ? Math.sin(G.t * 0.012) * 0.014 : 0);
-  cx.save(); cx.translate(r.x + r.w / 2, r.y + r.h / 2); cx.rotate(k); if (hot && !cx.isPix) cx.scale(1.04, 1.04);
-  cx.translate(-r.x - r.w / 2, -r.y - r.h / 2);
-  Tafel(cx, r.x, r.y, r.w, r.h, 14, 'knopf', hot, active ? '#ffe066' : undefined, hot || active ? 'gold' : 'lila');
-  let bz = Math.min(uf(15), Math.round(r.h * 0.52));
-  cx.font = `400 ${bz}px "Slackey", "Galindo", sans-serif`; const lw = krummBreite(cx, T(label)); if (lw > r.w - 14) bz = Math.max(8, Math.floor(bz * (r.w - 14) / lw));   // lange Namen schrumpfen statt überzustehen
-  txt(cx, label, r.x + r.w / 2, r.y + r.h / 2 + bz * 0.36, `400 ${bz}px "Slackey", "Galindo", sans-serif`, cx.isPix ? (hot || active ? '#ffe066' : '#d7c6ff') : hot ? '#fffdf0' : '#ffffff', 'center', cx.isPix ? 0 : 4, TUSCHE);
-  cx.restore();
+function button(r, label, hot, active) {   // eine Zeile: Menüpunkte sind erst beim Darüberfahren ein Knopf, Einstellungen stehen links Name, rechts Wert
+  const gold = hot || active, zeile = !!G.menu && r.reihe != null && !cx.isPix, px = Math.min(uf(17), Math.round(r.h * 0.5)), ty = r.y + r.h / 2 + px * 0.36;
+  if (cx.isPix || gold || !zeile) Tafel(cx, r.x, r.y, r.w, r.h, 12, 'knopf', hot, active ? '#ffe066' : undefined, gold ? 'gold' : 'lila');
+  else { cx.beginPath(); cx.roundRect(r.x, r.y, r.w, r.h, 12); cx.fillStyle = 'rgba(255,255,255,0.07)'; cx.fill(); }
+  const col = cx.isPix ? (gold ? '#ffe066' : '#d7c6ff') : gold ? '#2a1038' : '#fff8ec', text = T(String(label).replace(/^\u200b/, '')), m = zeile && G.menu === 'settings' ? /^(.+?): (.+)$/.exec(text) : null;
+  if (m) { klar(cx, m[1], r.x + 16, ty, px, col, 'left', 700, r.w * 0.56); klar(cx, m[2], r.x + r.w - 16, ty, px, gold ? '#5a2408' : '#ffd66a', 'right', 700, r.w * 0.38); }
+  else klar(cx, text, r.x + r.w / 2, ty, px, col, 'center', 700, r.w - 20);
 }
 function drawUIBack() {
   if (cx.isPix) { cx.fillStyle = '#150c20'; cx.fillRect(0, SH, W, H - SH); cx.fillStyle = '#2c1c44'; cx.fillRect(0, SH, W, 2); return; }
@@ -2372,17 +2372,8 @@ function drawMenu() {
   const extra = G.menu === 'eggs' ? Object.keys(EGGS).length * eggRow() + 34 : G.menu === 'bios' ? 3 * 140 + 8 : G.menu === 'gaeste' ? gbRows() * 128 + 48 : G.menu === 'album' ? 3 * 92 + 34 : G.menu === 'help' ? HELP.length * 28 + 10 : G.menu === 'ach' ? Math.ceil(ACH.length / 2) * achRow() + 14 : G.menu === 'notes' ? NOTES.length * noteRow() + 50 : G.menu === 'confirm' ? 24 : 0;
   const bw = jb ? 820 : G.menu === 'eggs' ? 620 : G.menu === 'bios' ? 780 : G.menu === 'gaeste' ? 824 : G.menu === 'ach' ? 860 : G.menu === 'album' ? 640 : G.menu === 'help' ? 760 : G.menu === 'notes' ? 560 : 420, mst = items.length > 13 ? 32 : items.length > 11 ? 38 : items.length > 10 ? 43 : 46, bh = jb ? 566 : (items.length > 13 ? 92 : 100) + extra + items.length * mst, bx = W / 2 - bw / 2, by = Math.max(12, 300 - bh / 2);
   Tafel(cx, bx, by, bw, bh, 26);
-  if (!cx.isPix) {   // zwei Tentakel halten die Tafel fest
-    const w1 = Math.sin(G.t * 0.0016) * 5, w2 = Math.cos(G.t * 0.0013) * 5, u = by + bh, re = bx + bw;
-    tentakelArm(cx, [[bx - 120, H + 70], [bx - 74, Math.max(u + 10, (u + H) / 2)], [bx - 34, u - 44], [bx - 12, u - 120], [bx + 13 + w1, u - 158], [bx + 21 + w1, u - 134], [bx + 8 + w1 * 0.6, u - 126]], 21, 4);
-    tentakelArm(cx, [[re + 120, -70], [re + 74, Math.min(by - 6, by / 2)], [re + 34, by + 14], [re + 12, by + 74], [re - 12 + w2, by + 104], [re - 19 + w2, by + 82], [re - 7 + w2 * 0.6, by + 76]], 19, 4, '#6fd43c', '#2c8a26', '#e4ffb0', -1);
-  }
-  const title = { confirm: 'Wirklich von vorn?', help: 'Steuerung', ach: `Erfolge ${achCount()}/${ACH.length}`, notes: 'Notizbuch', save: 'Spiel speichern', load: 'Spiel laden', settings: 'Einstellungen', jukebox: 'Musikbox', extras: 'Extras', album: 'Fotoalbum', bios: 'Figuren-Steckbriefe', eggs: 'Fundstücke', gaeste: 'Gästebuch' }[G.menu] || 'Pause';
-  if (!cx.isPix) {   // Titel zwischen zwei kleinen Toasts
-    cx.font = '400 30px "Slackey", sans-serif'; const tw = krummBreite(cx, T(title)) / 2 + 30;
-    for (const d of [-1, 1]) { cx.save(); cx.translate(W / 2 + d * tw, by + 38 + Math.sin(G.t * 0.003 + d) * 2); cx.rotate(d * 0.16); cx.scale(0.86, 0.86); toastBild(cx); cx.restore(); }
-  }
-  txt(cx, title, W / 2, by + 48, '400 30px "Slackey", sans-serif', cx.isPix ? '#ffd23a' : grad(cx, 0, -24, 0, 4, [[0, '#fff3a8'], [0.5, '#ffd23a'], [1, '#ff9d2a']]), 'center', 6, '#2a0f1c');
+  const title = { confirm: 'Wirklich von vorn?', help: 'Steuerung', ach: `Erfolge ${achCount()}/${ACH.length}`, notes: 'Notizbuch', save: 'Spiel speichern', load: 'Spiel laden', settings: { ton: 'Ton & Sprache', bild: 'Bild', spiel: 'Spiel & Hilfen' }[G.setTab] || 'Einstellungen', jukebox: 'Musikbox', extras: 'Extras', album: 'Fotoalbum', bios: 'Figuren-Steckbriefe', eggs: 'Fundstücke', gaeste: 'Gästebuch' }[G.menu] || 'Pause';
+  txt(cx, title, W / 2, by + 48, '400 30px "Slackey", sans-serif', '#ffd23a', 'center', cx.isPix ? 6 : 0, '#2a0f1c');
   let y = by + 74;
   if (G.menu === 'main' && G.state) { txt(cx, `Fortschritt: ${progress()} von ${MILESTONES.length} Rätseln`, W / 2, y - 2, '600 13px "Galindo", sans-serif', '#a99ad0'); y += 10; }
   if (G.menu === 'confirm') { txt(cx, 'Der aktuelle Spielstand geht dabei verloren.', W / 2, y + 6, '600 15px "Galindo", sans-serif', '#c3b2ff'); y += 24; }
@@ -2767,37 +2758,23 @@ function drawTitle() {
   P(cx, [x0 - 28, 141 + by, x0 + 8, 139 + by, x0 + 8, 169 + by, x0 - 28, 171 + by, x0 - 17, 156 + by], '#5a1446', 2.5);
   P(cx, [x1 + 28, 141 + by, x1 - 8, 139 + by, x1 - 8, 169 + by, x1 + 28, 171 + by, x1 + 17, 156 + by], '#5a1446', 2.5);
   P(cx, [x0, 132 + by, W / 2, 129 + by, x1, 132 + by, x1, 162 + by, W / 2, 160 + by, x0, 162 + by], cx.isPix ? '#8a2a6a' : fahne, 3);
-  if (!cx.isPix) { cx.save(); cx.setLineDash([5, 4]); L(cx, [x0 + 6, 136 + by, W / 2, 133 + by, x1 - 6, 136 + by], 1.2, 'rgba(255,214,240,0.5)'); L(cx, [x0 + 6, 158 + by, W / 2, 156 + by, x1 - 6, 158 + by], 1.2, 'rgba(255,214,240,0.35)'); cx.restore(); }
   txt(cx, sub, W / 2, 152 + by, '700 19px "Galindo", sans-serif', '#fff4fb', 'center', 4, '#4a0e36');
   if (G.photoMode) return;   // Foto vom Titelbild: ohne Menü
-  drawLangPills();
+  G.langPills = [];
   const bx = 596, bw = 300, btns = [];
   if (G.saved) btns.push({ id: 'cont', label: 'Weiterspielen', big: true });
   btns.push({ id: 'new', label: G.saved ? 'Neues Spiel' : 'Spiel starten', big: !G.saved });
   if (G.hasSaves) btns.push({ id: 'load', label: 'Spielstand laden' });
   btns.push({ id: 'lang', label: langLabel() });
-  btns.push({ id: 'voice', label: 'Sprachausgabe: ' + (!Voice.available ? 'nicht verfügbar' : G.settings.voice ? 'an' : 'aus') });
-  btns.push({ id: 'music', label: 'Musik: ' + (G.settings.music ? 'an' : 'aus') });
-  btns.push({ id: 'retro', label: 'Grafik: ' + (G.settings.retro ? 'Klassisch (Pixel)' : 'Remastered') });
-  if (fsAvailable) btns.push({ id: 'fs', label: 'Vollbild beim Start: ' + (G.settings.fullscreen ? 'an' : 'aus') });
-  let y = (G.saved ? 242 : 262) - (G.hasSaves ? 22 : 0);
-  G.titleBtns = btns.map(b => { const r = { ...b, x: bx, y, w: bw, h: b.big ? 50 : 34 }; y += r.h + 10; return r; });
-  const p0 = G.titleBtns[0].y - 18;
-  // Menütafel und Knöpfe schief wie ein DOTT-Schild: die Tafel kippt, jeder Knopf auf seine eigene Art, leicht versetzt
-  cx.save(); cx.translate(bx + bw / 2, (p0 + y) / 2); cx.rotate(-0.015); cx.translate(-bx - bw / 2, -(p0 + y) / 2);
-  Tafel(cx, bx - 22, p0, bw + 44, y + 28 - p0, 18);
-  cx.restore();
+  btns.push({ id: 'settings', label: 'Einstellungen' });
+  let y = 330 - (btns.length - 3) * 26;
+  G.titleBtns = btns.map(b => { const r = { ...b, x: bx, y, w: bw, h: b.big ? 58 : 42 }; y += r.h + 12; return r; });
   G.titleBtns.forEach((b, i) => {
     const hot = inRect(G.mouse.x, G.mouse.y, b);
-    b.hs = (b.hs || 1) + ((hot ? 1.045 : 1) - (b.hs || 1)) * 0.25;
-    const kipp = cx.isPix ? 0 : ((i * 7 + 3) % 5 - 2) * 0.011 + (hot ? Math.sin(G.t * 0.012) * 0.016 : 0), rueck = cx.isPix ? 0 : ((i * 5 + 1) % 3 - 1) * 3;
-    cx.save(); cx.translate(b.x + b.w / 2 + rueck, b.y + b.h / 2); cx.rotate(kipp); cx.scale(b.hs, b.hs); cx.translate(-b.x - b.w / 2, -b.y - b.h / 2);
-    if (hot) R(cx, b.x - 2, b.y - 2, b.w + 4, b.h + 4, 'rgba(255,224,102,0.16)', 0, 14);
-    Tafel(cx, b.x, b.y, b.w, b.h, 14, b.big ? 'gold' : 'knopf', hot, undefined, b.big || hot ? 'gold' : 'lila');
-    txt(cx, b.label, b.x + b.w / 2, b.y + b.h / 2 + (b.big ? 8 : 6), b.big ? '400 28px "Slackey", sans-serif' : '400 16px "Slackey", "Galindo", sans-serif', '#fffdf2', 'center', cx.isPix ? 0 : b.big ? 6 : 4, TUSCHE);
-    cx.restore();
+    Tafel(cx, b.x, b.y, b.w, b.h, 16, b.big ? 'gold' : 'knopf', hot, undefined, b.big || hot ? 'gold' : 'lila');
+    if (cx.isPix) txt(cx, b.label, b.x + b.w / 2, b.y + b.h / 2 + 6, `400 ${b.big ? 24 : 16}px "Slackey", sans-serif`, '#fffdf2');
+    else klar(cx, b.label, b.x + b.w / 2, b.y + b.h / 2 + (b.big ? 9 : 6.5), b.big ? 26 : 18, b.big || hot ? '#2a1038' : '#fff8ec', 'center', 700, b.w - 24);
   });
-  txt(cx, 'Spielbar mit Maus, Touch, Tastatur oder Xbox-Controller', bx + bw / 2, y + 15, '600 11px "Galindo", sans-serif', 'rgba(255,240,255,0.85)');
   if (XBOX_EDGE && !PAD.direkt) {   // Edge auf der Xbox startet jede Seite im Browser-Modus (Controller = Mauszeiger)
     const hy = y + 44, puls = 0.75 + 0.25 * Math.sin(G.t * 0.005);
     R(cx, bx - 30, hy - 20, bw + 60, 44, `rgba(16,124,16,${0.85 * puls})`, 2, 12, '#9bf09b');
@@ -2840,6 +2817,7 @@ function titleClick(x, y) {
   const b = G.titleBtns.find(b => inRect(x, y, b)); if (!b) { titleEgg(x, y); return; }
   Sound.sfx('click');
   if (b.id === 'load') G.menu = 'load';
+  else if (b.id === 'settings') { G.setTab = null; G.menu = 'settings'; }
   else if (b.id === 'cont') continueGame(G.saved);
   else if (b.id === 'new') startNew();
   else if (b.id === 'voice') toggleVoice();
@@ -3207,16 +3185,10 @@ function drawSign() {
   const room = ROOMS[s.room], era = ERA[room.era], a = Math.min(1, k * 7, (1 - k) * 6), e = 1 - Math.pow(1 - Math.min(1, k * 4.5), 3);
   cx.font = '400 30px "Slackey", sans-serif'; const tw = cx.measureText(T(room.name)).width;
   cx.font = '800 12px "Galindo", sans-serif'; const sw = cx.measureText(T(era.label.toUpperCase())).width;
-  const x = HK.x0 + 18 - (1 - e) * 70, y = HK.an && !HK.breit ? 58 : 18, w = Math.max(tw, sw) + 92, h = 68;
+  const x = HK.x0 + 22 - (1 - e) * 40, y = HK.an && !HK.breit ? 56 : 14;   // nur Schrift, kein Schild
   cx.save(); cx.globalAlpha = a;
-  glow(x + 36, y + 34, 80, era.col, 0.3);
-  Tafel(cx, x, y, w, h, 16, 'knopf', false, undefined, { present: 'lila', past: 'orange', future: 'tuerkis' }[room.era]);
-  E(cx, x + 36, y + 34, 22, 22, mix(era.col, '#1a0e2c', 0.55), 2.5, 0, era.col);
-  eraIcon(cx, room.era, x + 36, y + 34, 1.05);
-  txt(cx, room.name, x + 68, y + 38, '400 30px "Slackey", sans-serif', '#fff6e0', 'left', 6, '#1b0a2a');
-  const lw = (w - 84) * Math.min(1, Math.max(0, k * 3.2 - 0.3));
-  if (lw > 0) L(cx, [x + 68, y + 46, x + 68 + lw, y + 46], 2, mix(era.col, '#ffffff', 0.2));
-  txt(cx, era.label.toUpperCase(), x + 69, y + 61, '800 12px "Galindo", sans-serif', era.col, 'left');
+  txt(cx, room.name, x, y + 32, '400 32px "Slackey", sans-serif', '#fff6e0', 'left', 6, '#1b0a2a');
+  txt(cx, era.label, x + 1, y + 54, '700 15px "Galindo", sans-serif', '#ffd66a', 'left', 4, '#1b0a2a');
   cx.restore();
 }
 
@@ -3481,7 +3453,7 @@ function drawSceneOverlays() {
       button(UI.skip, 'Überspringen  »', inRect(G.mouse.x, G.mouse.y, UI.skip));
       if (vorspulen() > 1) drawVorspulZeichen(vorspulen());
     }
-    if (fsAvailable && !G.photoMode) fsIcon(UI.fs, inRect(G.mouse.x, G.mouse.y, UI.fs, 4));
+    if (fsAvailable && !G.photoMode && G.screen === 'title') fsIcon(UI.fs, inRect(G.mouse.x, G.mouse.y, UI.fs, 4));
   } finally { VH = SH; }
 }
 
@@ -3492,8 +3464,10 @@ function layoutHud() {   // auf Touch-Geräten größere Ziele
   const s = Math.min(UIS, 1.35), bw = Math.round(40 * s), bh = Math.round(32 * s), r = Math.round(19 * s), n = HUD_BTNS.length;
   HUD.bag = { x: 12, y: H - 10 - Math.round(50 * s), w: Math.round(52 * s), h: Math.round(50 * s) };
   HUD.ports = PLAYERS.map((id, i) => ({ id, x: W - 12 - r - (2 - i) * (2 * r + 7), y: H - 14 - r, r }));
-  HUD.btns = HUD_BTNS.map(([id, tip], i) => ({ id, tip, x: W - 54 - (n - i) * (bw + 6), y: 8, w: bw, h: bh }));
+  HUD.alle = HUD_BTNS.map(([id, tip]) => ({ id, tip, x: 0, y: 10, w: bw, h: bh })); hudKnoepfe();
 }
+// Im Bild stehen nur Tipp und Menü; Klo-Post und „Zeigen“ kommen mit der offenen Tasche dazu
+function hudKnoepfe() { const re = HK.an && !HK.breit ? HK.x1 : W, l = HUD.alle.filter(b => b.id === 'hint' || b.id === 'menu' || (HK.an && b.id === 'klo') || G.hudWant || G.verb === 'give'); l.forEach((b, i) => { b.x = re - 4 - (l.length - i) * (b.w + 8); }); HUD.btns = l; }
 layoutHud();
 const easeOut = k => 1 - Math.pow(1 - k, 3);
 function hudShelf() { const x = HUD.bag.x + HUD.bag.w + 10, right = HUD.ports[0].x - HUD.ports[0].r - 12; return { x, y: H - 68 + (1 - easeOut(G.hudK)) * 86, w: right - x, h: 60 }; }
@@ -3510,7 +3484,7 @@ function updateHud(dt) {
   const over = ptr && (m.y > H - 12 || inRect(m.x, m.y, HUD.bag, 6) || (G.hudK > 0.3 && inRect(m.x, m.y, hudShelf(), 16)));
   const want = !G.inIntro && !G.menu && !G.dialog && !(G.busy && G.t > (G.hudPeek || 0)) && (over || G.invPin || G.t < (G.hudPeek || 0));
   if (want !== !!G.hudWant && (over || G.invPin)) Sound.sfx('shelf');
-  G.hudWant = want;
+  G.hudWant = want; hudKnoepfe();
   G.hudK += ((want ? 1 : 0) - G.hudK) * Math.min(1, dt * 0.012);
 }
 function hitHUD(x, y) {
@@ -3539,7 +3513,8 @@ function hudSymbol(b, hot) {   // gemalte Symbole auf Lackknöpfen; beim Darübe
   cx.save(); cx.translate(b.x + b.w / 2, b.y + b.h / 2); cx.scale(1 + k * 0.13, 1 + k * 0.13); cx.rotate(k * Math.sin(G.t * 0.012) * 0.07);
   Tafel(cx, -b.w / 2, -b.h / 2, b.w, b.h, 12, 'knopf', hot, undefined, hot ? 'gold' : 'lila');
   cx.scale(s, s); cx.lineJoin = cx.lineCap = 'round';
-  if (b.id === 'menu') { for (const [d, l, r] of [[-7, 9, 0.05], [0, 10, -0.04], [7, 8.5, 0.03]]) for (const [f, lw] of [[tu, 7.4], [w, 3.6]]) { cx.save(); cx.translate(0, d); cx.rotate(r); L(cx, [-l, 0, l, 0], lw, f); cx.restore(); } }
+  if (b.id === 'menu') { for (const d of [-6.5, 0, 6.5]) L(cx, [-9, d, 9, d], 3.2, hot ? '#2a1038' : w); }
+  else if (b.id === 'menu_alt') { for (const [d, l, r] of [[-7, 9, 0.05], [0, 10, -0.04], [7, 8.5, 0.03]]) for (const [f, lw] of [[tu, 7.4], [w, 3.6]]) { cx.save(); cx.translate(0, d); cx.rotate(r); L(cx, [-l, 0, l, 0], lw, f); cx.restore(); } }
   else if (b.id === 'hint') {   // Glühbirne
     const an = 0.6 + 0.4 * Math.sin(G.t * 0.004); cx.save(); cx.rotate(0.12);
     S(cx, grad(cx, 0, -12, 0, 6, [[0, '#fffbd8'], [1, '#ffd23a']]), 2.4, () => { cx.moveTo(-4, 6); cx.bezierCurveTo(-4, 2, -8.5, 0, -8.5, -4.5); cx.bezierCurveTo(-8.5, -14, 8.5, -14, 8.5, -4.5); cx.bezierCurveTo(8.5, 0, 4, 2, 4, 6); cx.closePath(); }, tu);
@@ -3554,16 +3529,7 @@ function hudSymbol(b, hot) {   // gemalte Symbole auf Lackknöpfen; beim Darübe
     for (let i = 0; i < 3; i++) { const q = (G.t * 0.0005 + i / 3) % 1; cx.globalAlpha = 1 - q; atomStern(cx, 5 + Math.sin(q * 7 + i * 2) * 4, -2 - q * 11, 3.4, '#fff27a', q * 3); } cx.restore(); }
   cx.restore();
 }
-function klobrille(x, y, r, cur, hot, t, id) {
-  const [a, b] = cur ? ['#fff0a0', '#ffb020'] : hot ? ['#ffffff', '#d8c4ff'] : ['#f4ecff', '#a48ccc'];
-  cx.save(); cx.translate(x, y); cx.rotate({ bernard: -0.12, hoagie: 0.07, laverne: 0.16 }[id] + (cur ? Math.sin(t * 0.003) * 0.05 : 0));
-  cx.lineJoin = 'round'; cx.strokeStyle = TUSCHE; cx.fillStyle = TUSCHE; cx.beginPath(); cx.ellipse(2, 3.5, r + 7, r + 8, 0, 0, 7); cx.globalAlpha *= 0.55; cx.fill(); cx.globalAlpha /= 0.55;
-  for (const d of [-1, 1]) { cx.beginPath(); cx.roundRect(d * 7.5 - 4, -r - 11, 8, 9, 2.5); cx.fillStyle = '#c8b0e8'; cx.fill(); cx.lineWidth = 2.4; cx.stroke(); }   // Scharniere
-  cx.beginPath(); cx.moveTo(0, -r - 5); cx.bezierCurveTo(r * 0.9, -r - 6, r + 7, -r * 0.45, r + 6, 2); cx.bezierCurveTo(r + 5, r * 0.8, r * 0.6, r + 7, 0, r + 7); cx.bezierCurveTo(-r * 0.6, r + 7, -r - 5, r * 0.8, -r - 6, 2); cx.bezierCurveTo(-r - 7, -r * 0.45, -r * 0.9, -r - 6, 0, -r - 5); cx.closePath();
-  cx.lineWidth = 6; cx.stroke(); cx.fillStyle = grad(cx, 0, -r, 0, r, [[0, a], [1, b]]); cx.fill();
-  cx.beginPath(); cx.arc(0, 0, r + 3.4, Math.PI * 1.08, Math.PI * 1.55); cx.lineWidth = 1.8; cx.strokeStyle = 'rgba(255,255,255,0.9)'; cx.lineCap = 'round'; cx.stroke();
-  cx.restore();
-}
+function klobrille(x, y, r, cur, hot) { E(cx, x, y, r + 3, r + 3, cur ? '#ffc23a' : hot ? '#ffffff' : 'rgba(24,10,44,0.8)', 0); }   // schlichter Ring, Gold = wird gerade gespielt
 function drawHUD() {
   if (G.inIntro) return;
   const mx = G.mouse.x, my = G.mouse.y, dim = G.busy && !G.dialog;
@@ -3588,10 +3554,10 @@ function drawHUD() {
   // Gesichter unten rechts: Figur wechseln, Gegenstand hierher = Klo-Post
   for (const p of HUD.ports) {
     const isCur = p.id === curId(), fla = G.flash[p.id] && G.t - G.flash[p.id] < 2000, hot = !dim && Math.hypot(mx - p.x, my - p.y) <= p.r + 5;
-    if ((isCur || hot) && !cx.isPix) glow(p.x, p.y, 34, isCur ? '#ffe066' : '#c8b0ff', 0.35);
-    if (!cx.isPix) klobrille(p.x, p.y, p.r, isCur, hot, G.t, p.id);   // die Gesichter schauen durch Chrono-Klo-Brillen
-    drawPortrait(cx, p.id, p.x, p.y, p.r, ERA[HOME_ERA[p.id]].bg, G.t, !!(G.speech && G.speech.a && G.speech.a.id === p.id));
-    E(cx, p.x, p.y, p.r, p.r, null, isCur || fla || hot ? 2.5 : 1.8, 0, fla && Math.floor(G.t / 200) % 2 ? '#7dff7a' : !cx.isPix ? TUSCHE : isCur ? '#ffe066' : hot ? '#ffffff' : mix(ERA[HOME_ERA[p.id]].col, '#241739', 0.3));
+    const pr = cx.isPix || isCur || hot ? p.r : p.r * 0.84;
+    if (!cx.isPix) klobrille(p.x, p.y, pr, isCur, hot);   // die Gesichter schauen durch Chrono-Klo-Brillen
+    drawPortrait(cx, p.id, p.x, p.y, pr, ERA[HOME_ERA[p.id]].bg, G.t, !!(G.speech && G.speech.a && G.speech.a.id === p.id));
+    if (cx.isPix || fla) E(cx, p.x, p.y, p.r, p.r, null, isCur || fla || hot ? 2.5 : 1.8, 0, fla && Math.floor(G.t / 200) % 2 ? '#7dff7a' : isCur ? '#ffe066' : hot ? '#ffffff' : mix(ERA[HOME_ERA[p.id]].col, '#241739', 0.3));
     if (hot) txt(cx, G.first && G.first[0] === 'i' ? `An ${ACT[p.id].name} schicken` : `${ACT[p.id].name} · ${ERA[HOME_ERA[p.id]].label}`, Math.min(W - 70, p.x), p.y - p.r - 11, `800 ${uf(13)}px "Galindo", sans-serif`, '#fff6d0', 'center', 4, '#0b0610');
   }
   // Inventarleiste
@@ -3599,7 +3565,7 @@ function drawHUD() {
     const sh = hudShelf(), items = inv();
     cx.save(); cx.globalAlpha *= Math.min(1, G.hudK * 1.6);
     Tafel(cx, sh.x, sh.y, sh.w, sh.h, 18, 'glas');
-    if (!cx.isPix) for (const q of hudSlots()) { cx.beginPath(); cx.roundRect(q.x, q.y + 1, q.w, q.h - 2, 12); cx.fillStyle = 'rgba(8,2,20,0.38)'; cx.fill(); cx.strokeStyle = 'rgba(190,160,255,0.16)'; cx.lineWidth = 1; cx.stroke(); }
+    if (!cx.isPix) for (const q of hudSlots()) { cx.beginPath(); cx.roundRect(q.x, q.y + 1, q.w, q.h - 2, 12); cx.fillStyle = 'rgba(255,255,255,0.06)'; cx.fill(); }
     for (const s of hudSlots()) {
       const id = items[s.i], hot = id && inRect(mx, my, s), sel = id && G.first === 'i:' + id;
       if (hot || sel) R(cx, s.x, s.y, s.w, s.h, sel ? 'rgba(255,224,102,0.16)' : 'rgba(200,180,255,0.12)', 1.5, 12, sel ? '#ffe066' : 'rgba(200,180,255,0.5)');
@@ -3620,9 +3586,10 @@ function drawHUD() {
     cx.fillStyle = grad(cx, 0, y0 - 46, 0, H, [[0, 'rgba(8,3,16,0)'], [0.35, 'rgba(8,3,16,0.78)'], [1, 'rgba(8,3,16,0.92)']]); cx.fillRect(0, y0 - 46, W, H - y0 + 46);
     G.dialog.opts.forEach((o, i) => {
       const yy = y0 + i * lh, on = i === hi;
-      if (!cx.isPix) { cx.font = `700 ${uf(18)}px "Galindo", sans-serif`; const bw = Math.min(W - 40, krummBreite(cx, T(o.text)) + 58); Tafel(cx, 22, yy - lh * 0.7, bw, lh - 6, 12, 'knopf', on, undefined, on ? 'gold' : 'lila'); }
+      if (!cx.isPix) { cx.font = `700 ${uf(18)}px "Galindo", sans-serif`; const bw = Math.min(W - 40, krummBreite(cx, T(o.text)) + 58); if (on) Tafel(cx, 22, yy - lh * 0.7, bw, lh - 6, 12, 'knopf', on, undefined, 'gold'); }
       else if (on) R(cx, 24, yy - lh * 0.72, W - 48, lh - 2, 'rgba(255,224,102,0.1)', 0, 10);
-      txt(cx, '​' + (on ? '›  ' : '·  ') + T(o.text), 44, yy, `700 ${uf(cx.isPix ? 20 : 18)}px "Galindo", sans-serif`, on ? '#fff2a0' : cx.isPix ? '#d7c6ff' : '#fffdf2', 'left', 4, '#0b0610');
+      if (cx.isPix) txt(cx, '​' + (on ? '›  ' : '·  ') + T(o.text), 44, yy, `700 ${uf(20)}px "Galindo", sans-serif`, on ? '#fff2a0' : '#d7c6ff', 'left', 4, '#0b0610');
+      else klar(cx, o.text, 42, yy, uf(18), on ? '#2a1038' : '#fff8ec', 'left', 700, W - 80);
     });
   }
   if (G.coin) drawCoin();

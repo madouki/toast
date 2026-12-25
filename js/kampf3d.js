@@ -573,13 +573,13 @@ const KAMPF = (() => {
     }
     if (S.kombo > 1 && n - S.komboT < 2600) { const p = 1 + 0.35 * Math.max(0, 1 - (n - S.komboT) / 180), heiss = n < S.rausch; cx.save(); cx.translate(HK.x1 - 86, HK.an ? 110 : 150); cx.scale(p, p); cx.rotate(-0.08); txt(cx, S.kombo + '×', 0, 0, '900 40px "Slackey", "Galindo", sans-serif', heiss ? '#ff5a9a' : '#ffd23a', 'center', 7, '#1b1020'); txt(cx, heiss ? 'TOAST-RAUSCH' : 'KOMBO', 0, 22, '800 14px "Galindo", sans-serif', '#fff0b5', 'center', 4, '#1b1020'); cx.restore(); }
     const zk = G.zaehler ? G.zaehler.k : 1; if (!karte() || zk < 0.02) return; cx.save(); cx.globalAlpha = zk; cx.translate(HK.x0 - (1 - zk) * 60, 0);
-    const w = n - S.hpT < 350 ? Math.sin((n - S.hpT) * 0.06) * 4 * (1 - (n - S.hpT) / 350) : 0, y = echt3dHudY() + 36;
-    for (let i = 0; i < HP_MAX; i++) scheibe(44 + i * 26 + w, y + 1, 0.8 + (S.hp === 1 && i === 0 ? Math.sin(n * 0.012) * 0.12 : 0), i < S.hp);
-    if (o) { const z = Math.min(o, 5); for (let i = 0; i < z; i++) fiesKopf(44 + i * 26, y + 27, 9.5, i); if (o > 5) txt(cx, '+' + (o - 5), 178, y + 32, '400 13px "Slackey", sans-serif', '#ff9ab8', 'center', 4, '#190726'); } cx.restore();
+    const w = n - S.hpT < 350 ? Math.sin((n - S.hpT) * 0.06) * 4 * (1 - (n - S.hpT) / 350) : 0, y = echt3dHudY() + 32;
+    for (let i = 0; i < HP_MAX; i++) scheibe(34 + i * 24 + w, y + 1, 0.72 + (S.hp === 1 && i === 0 ? Math.sin(n * 0.012) * 0.12 : 0), i < S.hp);
+    cx.restore();
   }
   const karte = () => {   // so viel höher wird die HUD-Karte für Leben und Fieslinge
     const id = viewRoomId(); if (!an() || !BESETZUNG[id]) return 0; const o = offen(id);
-    return !boss && S.hp >= HP_MAX && jetzt() - S.nettT > 5000 && jetzt() - S.gefahrT > 3500 ? 0 : o ? 58 : 34;   // nur, solange es um etwas geht
+    return !boss && S.hp >= HP_MAX && jetzt() - S.nettT > 5000 && jetzt() - S.gefahrT > 3500 ? 0 : 34;   // nur, solange es um etwas geht
   };
   const dbg = id => { const R = A && A.raum(id); return R && R.kampf ? R.kampf.liste.map(e => [+e.x.toFixed(2), +e.y.toFixed(2), e.zu, e.hp]) : []; };   // Fehlersuche
   const raumDbg = () => A && A.raum(viewRoomId());

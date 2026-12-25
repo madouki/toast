@@ -85,7 +85,7 @@ function drawZiel() {
   if (ruhe && ZIEL.neuT < 0 && ZIEL.neuT > -10) ZIEL.neuT = G.t;   // Erfolg erst zeigen, wenn die Szene vorbei ist
   ZIEL.k += ((ruhe ? 1 : 0) - ZIEL.k) * 0.14; if (ZIEL.k < 0.02) return;
   const [wer, , , satz] = ZIEL.z, da = G.t - ZIEL.neuT, geschafft = !!ZIEL.alt && da < 1900, fremd = wer !== curId();
-  const schmal = HK.an && !HK.breit, x = HK.x0 + (schmal ? 10 : 14), y = schmal ? 54 : 10, px = uf(schmal ? 14 : 15), kopf = 46;
+  const schmal = HK.an && !HK.breit, x = HK.x0 + (schmal ? 10 : 14), y = schmal ? 54 : 10, px = uf(schmal ? 14 : 15), bild = geschafft || fremd, kopf = bild ? 46 : 16;
   cx.save(); cx.globalAlpha = ZIEL.k; cx.translate(0, (ZIEL.k - 1) * 30); cx.textAlign = 'left'; cx.textBaseline = 'alphabetic';
   cx.font = `700 ${px}px "Galindo", sans-serif`;
   const text = eigenName(T(geschafft ? ZIEL.alt : satz)), l = wrap(text, schmal ? HK.x1 - HK.x0 - 90 : 290), lh = Math.round(px * 1.25), oben = eigenName(geschafft ? T('Geschafft!') : fremd ? T('Weiter mit') + ' ' + ZIEL_NAME[wer] : T('Nächstes Ziel'));
@@ -93,9 +93,9 @@ function drawZiel() {
   const h = Math.max(46, 25 + l.length * lh + 4), hell = !geschafft && da < 2600 ? Math.max(0, 1 - (da - (ZIEL.alt ? 1900 : 0)) / 900) : 0;
   ZIEL.feld = { x, y, w: b, h }; const hot = inRect(G.mouse.x, G.mouse.y, ZIEL.feld) && G.pointer !== 'touch';
   cx.beginPath(); cx.roundRect(x, y, b, h, 14); cx.fillStyle = hot ? 'rgba(62,28,104,0.92)' : 'rgba(24,10,44,0.8)'; cx.fill();
-  cx.lineWidth = 2; cx.strokeStyle = geschafft ? '#8ade6a' : hell > 0 ? `rgba(255,214,90,${0.35 + 0.65 * hell})` : 'rgba(255,214,90,0.35)'; cx.stroke();
+  if (hell > 0) { cx.lineWidth = 2; cx.strokeStyle = `rgba(255,214,90,${hell})`; cx.stroke(); }
   if (geschafft) { E(cx, x + 24, y + h / 2, 14, 14, '#3fae5a', 0); L(cx, [x + 17, y + h / 2, x + 22, y + h / 2 + 6, x + 31, y + h / 2 - 6], 4, '#ffffff'); }
-  else { drawPortrait(cx, wer, x + 24, y + h / 2, 16, ERA[HOME_ERA[wer]].bg, G.t, false); E(cx, x + 24, y + h / 2, 16, 16, null, 2, 0, '#ffd65a'); }
+  else if (bild) { drawPortrait(cx, wer, x + 24, y + h / 2, 16, ERA[HOME_ERA[wer]].bg, G.t, false); E(cx, x + 24, y + h / 2, 16, 16, null, 2, 0, '#ffd65a'); }
   cx.textAlign = 'left'; cx.font = `800 ${uf(11)}px "Galindo", sans-serif`; cx.fillStyle = geschafft ? '#a8f090' : '#ffd65a'; cx.fillText(oben, x + kopf, y + 17);
   cx.font = `700 ${px}px "Galindo", sans-serif`; cx.fillStyle = '#fff8e8'; l.forEach((s, i) => cx.fillText(s, x + kopf, y + 19 + (i + 1) * lh - 3));
   cx.restore();

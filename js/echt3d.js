@@ -538,7 +538,6 @@ function kruemelPlanen(id) {
     const u = i / 9, x = start[0] + (ziel[0] - start[0]) * u, y = start[1] + (ziel[1] - start[1]) * u;
     if (m.bodenFrei(id, x, y)) dazu([x, y, 0]);
   }
-  for (let i = 0; i < 5; i++) dazu(boden(150 + i * 165, 392 + Math.sin(i * 0.9) * 18));   // Bogen vorn
   return liste;
 }
 function echt3dKruemelPruefen(p) {
@@ -558,7 +557,7 @@ function kruemelGefunden(id, weg) {   // aus js/echt3d-szene.js
   if (liste && bitZahl(weg & ((1 << liste.length) - 1)) >= liste.length) { note('Alle Krümel in diesem Raum!'); Sound.sfx('coin'); }
   clearTimeout(kruemelSpeichern); kruemelSpeichern = setTimeout(() => save(), 1500);
 }
-const echt3dHudY = () => Math.max(typeof ZIEL !== 'undefined' && ZIEL.feld ? ZIEL.feld.y + ZIEL.feld.h + 38 : 0, G.sign ? 128 : 96) + (HK.an && !HK.breit ? (G.sign ? 44 : G.note && G.t < G.note.until ? 40 : -14) : 0);   // Zähler rutschen unter das Ortsschild
+const echt3dHudY = () => Math.max(typeof ZIEL !== 'undefined' && ZIEL.feld ? ZIEL.feld.y + ZIEL.feld.h + 28 : 0, G.sign ? 118 : 86) + (HK.an && !HK.breit ? (G.sign ? 44 : G.note && G.t < G.note.until ? 40 : -14) : 0);   // Zähler rutschen unter das Ortsschild
 function drawGoldtoastZaehler() {
   if (!echt3dParkourAktiv() || cx.isPix || G.photoMode || !G.state || G.inIntro) return;
   // Anzeige nur, wenn sie etwas zu sagen hat: kurz nach dem Betreten, nach einem Fund, im Gefecht oder mit offener Tasche
@@ -570,21 +569,11 @@ function drawGoldtoastZaehler() {
   const frisch = G.goldtoastT && G.t - G.goldtoastT < 2500, k = frisch ? 1 + Math.sin((G.t - G.goldtoastT) * 0.02) * 0.12 * (1 - (G.t - G.goldtoastT) / 2500) : 1;
   cx.save(); cx.globalAlpha = Z.k; cx.translate(HK.x0 - (1 - Z.k) * 60, 0);
   const x = 30, y = echt3dHudY(), kampf = typeof KAMPF !== 'undefined' && KAMPF.karte ? KAMPF.karte() : 0;
-  const tu = '#190726';
-  if (kampf) Tafel(cx, 24, y + 8, 146, 16 + kampf, 14, 'glas', false, undefined, 'nacht');   // Leben und Fieslinge hängen darunter
-  Tafel(cx, 30, y - 20, 146, 38, 16, 'glas', false, undefined, 'lila');
-  // Medaillon: der goldene Toast sprengt den Rahmen, ringsum ein Feld je gefundenem Toast
-  cx.save(); cx.translate(x + 4, y); cx.scale(k, k);
-  E(cx, 1.5, 3.5, 27, 27, 'rgba(12,3,24,0.5)', 0); E(cx, 0, 0, 26.5, 26.5, tu, 0); E(cx, 0, 0, 17.5, 17.5, grad(cx, 0, -17, 0, 17, [[0, '#8a3ad8'], [1, '#3a1470']]), 0);
-  cx.lineCap = 'butt'; for (let i = 0; i < alle; i++) { const a = -Math.PI / 2 + i / alle * Math.PI * 2, da = Math.PI * 2 / alle; cx.beginPath(); cx.arc(0, 0, 21, a + 0.045, a + da - 0.045); cx.lineWidth = 5; cx.strokeStyle = i < n ? (i % 2 ? '#ffc22e' : '#ffe45a') : 'rgba(190,150,255,0.24)'; cx.stroke(); }
-  if (hier) { cx.save(); cx.globalAlpha = 0.5 + 0.3 * Math.sin(G.t * 0.005); cx.rotate(G.t * 0.0006); for (let i = 0; i < 8; i++) { cx.rotate(Math.PI / 4); cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(-3.4, -17); cx.lineTo(3.4, -17); cx.closePath(); cx.fillStyle = '#ffe98a'; cx.fill(); } cx.restore(); }   // hier wartet noch einer
-  cx.rotate(-0.1 + Math.sin(G.t * 0.0022) * 0.05); cx.scale(1.12, 1.12); toastBild(cx); cx.restore();
-  txt(cx, `${n}/${alle}`, x + 38, y + 6, '400 17px "Slackey", sans-serif', hier ? '#ffe45a' : '#fff6ff', 'left', 5, tu);
-  const kz = kruemelZahl(), kk = G.kruemelT && G.t - G.kruemelT < 400 ? 1.35 - (G.t - G.kruemelT) / 1150 : 1;   // Krümel daneben
-  cx.save(); cx.translate(x + 99, y - 1); cx.scale(kk, kk); cx.rotate(0.35 + (kk - 1) * 2); cx.lineJoin = 'round';
-  cx.beginPath(); cx.moveTo(-8, -4); cx.lineTo(-2, -8.5); cx.lineTo(6.5, -6); cx.lineTo(8.5, 2); cx.lineTo(3, 8); cx.lineTo(-6.5, 6); cx.closePath(); cx.lineWidth = 5; cx.strokeStyle = tu; cx.stroke(); cx.fillStyle = grad(cx, 0, -8, 0, 8, [[0, '#ffeaa8'], [1, '#e8902a']]); cx.fill();
-  cx.beginPath(); cx.moveTo(-5.5, -3.4); cx.lineTo(-1.4, -6.2); cx.lineTo(3.6, -4.8); cx.lineWidth = 1.8; cx.strokeStyle = 'rgba(255,255,255,0.75)'; cx.stroke(); E(cx, 1, 1.5, 1.4, 1.1, '#b8641a', 0); E(cx, -3, 2.6, 1, 0.9, '#b8641a', 0); cx.restore();
-  txt(cx, String(kz), x + 113, y + 6, '400 17px "Slackey", sans-serif', '#ffe0a0', 'left', 5, tu);
+  Tafel(cx, 14, y - 18, 134, 36 + kampf, 14, 'glas');   // eine Fläche für alles: Toasts, Krümel, im Gefecht die Leben
+  cx.save(); cx.translate(x + 4, y); cx.scale(k * 0.8, k * 0.8); toastBild(cx); cx.restore();
+  klar(cx, `${n}/${alle}`, x + 24, y + 6, 16, '#fff8ec');
+  cx.save(); cx.translate(x + 82, y); cx.rotate(0.35); cx.beginPath(); cx.roundRect(-6, -5, 12, 10, 3); cx.fillStyle = '#f0b050'; cx.fill(); cx.restore();
+  klar(cx, String(kruemelZahl()), x + 94, y + 6, 16, '#ffd66a');
   cx.restore();
 }
 function drawEcht3dParkour() {

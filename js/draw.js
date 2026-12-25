@@ -233,22 +233,20 @@ function atomStern(c, x, y, r, f, dreh = 0) { c.beginPath(); for (let i = 0; i <
 // art: 'tafel' (Menü) | 'knopf' | 'gold' | 'glas' (HUD); hot = Maus darüber; tinte = Name aus TINTEN
 function Tafel(c, x, y, w, h, rad, art = 'tafel', hot = false, rand, tinte) {
   if (c.isPix) { R(c, x, y, w, h, art === 'gold' ? '#ffd23a' : hot ? '#3a2758' : '#1f1432', 2, rad, rand || (hot ? '#ffe066' : '#5a4290')); return; }
-  const s = (Math.round(w) * 7919 + Math.round(h) * 104729 + (art === 'knopf' ? Math.round(y) * 31 : 0)) >>> 0, k = art === 'tafel' ? 13 : Math.min(7, h * 0.13, w * 0.12), lw = art === 'tafel' ? 7 : h > 44 ? 4.5 : 3.6;
-  const [oben, unten] = TINTEN[tinte || (art === 'tafel' ? 'nacht' : art === 'gold' ? 'gold' : art === 'glas' ? (hot ? 'lila' : 'dunkel') : 'lila')];
+  // Ein Stil für alles: glatte, runde Flächen, eine Farbe, keine Rahmen im Rahmen. Gold heißt „ausgewählt“, sonst nichts.
+  const gold = art === 'gold' || tinte === 'gold';
   c.save(); c.lineJoin = 'round';
-  c.save(); c.translate(art === 'tafel' ? 7 : 2.5, art === 'tafel' ? 9 : 4); schiefPfad(c, x, y, w, h, k, s); c.fillStyle = art === 'glas' ? 'rgba(12,3,24,0.55)' : 'rgba(12,3,24,0.8)'; c.fill(); c.restore();
-  schiefPfad(c, x, y, w, h, k, s); c.strokeStyle = TUSCHE; c.lineWidth = lw * 2; c.stroke();
-  const g = c.createLinearGradient(x, y, x + w * 0.15, y + h); g.addColorStop(0, oben); g.addColorStop(1, unten); c.fillStyle = g; c.fill();
-  c.clip();
-  if (art === 'tafel') {   // Zeitwirbel und Atomsterne im Hintergrund, Lichtkegel von oben
-    const m = c.createRadialGradient(x + w / 2, y, 10, x + w / 2, y, Math.max(w, h) * 0.75); m.addColorStop(0, 'rgba(190,110,255,0.42)'); m.addColorStop(1, 'rgba(190,110,255,0)'); c.fillStyle = m; c.fillRect(x - 20, y - 20, w + 40, h + 40);
-    c.strokeStyle = 'rgba(170,110,240,0.13)'; c.lineWidth = 15; c.beginPath(); for (let i = 0; i < 130; i++) { const t = i * 0.16, q = 6 + t * Math.max(w, h) / 32; c.lineTo(x + w * 0.5 + Math.cos(t) * q, y + h * 0.55 + Math.sin(t) * q * 0.86); } c.stroke();
-    for (let i = 0; i < 9; i++) atomStern(c, x + 26 + ((i * 197 + s % 90) % Math.max(1, w - 52)), y + 24 + ((i * 131 + 40) % Math.max(1, h - 48)), 7 + (i % 3) * 4, i % 2 ? 'rgba(126,230,120,0.16)' : 'rgba(255,214,90,0.15)', i);
-    schiefPfad(c, x, y, w, h, k, s, 9); c.strokeStyle = '#8ade4a'; c.lineWidth = 2.6; c.stroke();
-  } else {   // Farbe sitzt „daneben“: heller Rand oben links, dunkler unten
-    schiefPfad(c, x + 2.2, y + 2.6, w, h, k, s); c.strokeStyle = rand || (hot ? '#fff2a0' : art === 'gold' ? '#fffbe0' : 'rgba(255,240,255,0.55)'); c.lineWidth = rand ? 4.4 : 3.4; c.stroke();
-    c.beginPath(); c.moveTo(x - 4, y + h + 4); c.quadraticCurveTo(x + w * 0.5, y + h * 0.62, x + w + 4, y + h * 0.78); c.lineTo(x + w + 4, y + h + 6); c.closePath(); c.fillStyle = 'rgba(20,0,50,0.16)'; c.fill();
-    if (art !== 'glas' && h > 24) { const o = c.createLinearGradient(0, y, 0, y + h * 0.5); o.addColorStop(0, 'rgba(255,255,255,0.42)'); o.addColorStop(1, 'rgba(255,255,255,0.05)'); c.fillStyle = o; c.beginPath(); c.ellipse(x + w * 0.46, y + h * 0.1, w * 0.47, h * 0.34, -0.03, 0, 7); c.fill(); }   // Lack-Glanz
+  if (art === 'tafel') {
+    const r = Math.min(26, h / 2);
+    c.beginPath(); c.roundRect(x, y + 8, w, h, r); c.fillStyle = 'rgba(10,3,22,0.45)'; c.fill();
+    c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = grad(c, 0, y, 0, y + h, [[0, '#3f2478'], [1, '#2a1554']]); c.fill(); c.lineWidth = 4; c.strokeStyle = '#170a2c'; c.stroke();
+  } else {
+    const r = Math.min(rad || 12, h / 2, w / 2);
+    if (art === 'glas') { c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = hot ? 'rgba(84,46,142,0.94)' : 'rgba(24,10,44,0.8)'; c.fill(); }
+    else {   // Knopf: flach mit schmaler dunkler Unterkante
+      c.beginPath(); c.roundRect(x, y + 2.5, w, h, r); c.fillStyle = gold ? '#a85a08' : '#1c0c36'; c.fill();
+      c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = gold ? '#ffc23a' : hot ? '#6a3cb4' : '#50308e'; c.fill();
+    }
   }
   c.restore();
 }
@@ -267,6 +265,14 @@ function shape(c, fill, box, fn, lw = 3) { c.beginPath(); fn(); fs(c, fill, lw, 
 function grad(c, x0, y0, x1, y1, stops) { const g = c.createLinearGradient(x0, y0, x1, y1); stops.forEach(([o, col]) => g.addColorStop(o, col)); return g; }
 // Schiefe Schrift wie in Day of the Tentacle: jeder Schriftzug sitzt leicht schräg (immer gleich, kein Flackern),
 // große Schrift tanzt Buchstabe für Buchstabe ein wenig aus der Reihe
+// Gerade, ruhige Schrift ohne Kontur für Menüs und Anzeigen
+function klar(c, s, x, y, px, col, align = 'left', dick = 700, breit) {
+  if (c.isPix) return txt(c, s, x, y, `${dick} ${px}px "Galindo", sans-serif`, col, align);
+  let t = String(s).replace(/^\u200b/, ''); t = typeof T === 'function' ? T(t) : t; if (typeof eigenName === 'function') t = eigenName(t);
+  c.save(); c.font = `${dick} ${px}px "Galindo", system-ui, sans-serif`; c.textAlign = align; c.textBaseline = 'alphabetic'; c.fillStyle = col;
+  const w = c.measureText(t).width; if (breit && w > breit) { c.font = `${dick} ${Math.max(9, Math.floor(px * breit / w))}px "Galindo", system-ui, sans-serif`; }
+  c.fillText(t, x, y); c.restore();
+}
 function schiefWert(s) { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); }
 const _glyphW = new Map();
 function glyphW(c, ch) {   // Breiten je Schrift und Zeichen merken – sonst misst jedes Bild hunderte Buchstaben neu
@@ -280,7 +286,7 @@ function krummBreite(c, s) {
   s = String(s);
   if (c.isPix || !s || s.length > 90) return c.measureText(s).width;
   const px = +((/(\d+)px/.exec(c.font) || [0, 14])[1]), lauf = px * 0.035;
-  let w = -lauf; for (const ch of s) w += (ch === ' ' ? glyphW(c, ch) * 1.7 : glyphW(c, ch)) + lauf;
+  let w = -lauf; for (const ch of s) w += (ch === ' ' ? glyphW(c, ch) * (+((/(\d+)px/.exec(c.font) || [0, 14])[1]) < 26 ? 1.2 : 1.7) : glyphW(c, ch)) + lauf;
   return w;
 }
 // Verzerrte Schrift: jeder Buchstabe für sich geschert, gestreckt, gekippt und aus der Zeile gehüpft – immer gleich
@@ -288,8 +294,8 @@ function krummBreite(c, s) {
 // fein (Untertitel): { hell, tief, block, ab } – zweifarbig glänzende Buchstaben mit farbiger Blockkante; ab = Zeit seit Zeilenbeginn, die Buchstaben ploppen nacheinander auf
 function krummText(c, s, align, px, col, stroke, strokeCol, schatten, wabbel, fein) {
   const lauf = px * 0.035;   // etwas mehr Luft zwischen den Buchstaben, Wortlücken breiter – gekippte Buchstaben rücken sonst zusammen
-  const chars = [...s], ws = chars.map(ch => ch === ' ' ? glyphW(c, ch) * 1.7 + lauf : glyphW(c, ch) + lauf), ges = ws.reduce((a, b) => a + b, 0) - lauf, h = schiefWert(s);
-  const st = Math.max(0.12, Math.min(1, (px - 9) / 20)) * (fein ? 0.4 : 1), t = wabbel ? (typeof G !== 'undefined' ? G.t : performance.now()) * 0.001 : 0;   // kleine Schrift weniger (lesbar)
+  const chars = [...s], ws = chars.map(ch => ch === ' ' ? glyphW(c, ch) * (+((/(\d+)px/.exec(c.font) || [0, 14])[1]) < 26 ? 1.2 : 1.7) + lauf : glyphW(c, ch) + lauf), ges = ws.reduce((a, b) => a + b, 0) - lauf, h = schiefWert(s);
+  const st = px < 26 ? 0 : fein ? 0.3 : Math.min(1, (px - 9) / 24), t = wabbel ? (typeof G !== 'undefined' ? G.t : performance.now()) * 0.001 : 0;   // kleine Schrift weniger (lesbar)
   let x0 = align === 'center' ? -ges / 2 : align === 'right' ? -ges : 0;
   c.textAlign = 'center';
   const pos = chars.map((ch, i) => {
@@ -299,15 +305,11 @@ function krummText(c, s, align, px, col, stroke, strokeCol, schatten, wabbel, fe
     x0 += ws[i]; p.x -= lauf / 2; return p;
   });
   const zeichne = fn => { for (let i = 0; i < chars.length; i++) { const p = pos[i]; c.save(); c.translate(p.x, p.y); c.rotate(p.r); c.transform(p.sx, 0, -p.k, p.sy, 0, 0); fn(chars[i]); c.restore(); } };
-  if (fein) {
-    if (fein.ab != null) pos.forEach((p, i) => { const k = Math.max(0, Math.min(1, (fein.ab - i * fein.takt) / 170)), z = k >= 1 ? 1 : k * (1 + 0.55 * Math.sin(k * Math.PI)); p.sx *= z || 0.001; p.sy *= z || 0.001; p.y += (1 - k) * px * 0.35; });
-    c.lineJoin = 'round';
-    c.strokeStyle = 'rgba(12,3,26,0.34)'; c.lineWidth = stroke * 2.7; zeichne(ch => c.strokeText(ch, 1, 2));   // weicher dunkler Hof: lesbar vor jedem Hintergrund
-    c.strokeStyle = strokeCol; c.lineWidth = stroke * 1.35; zeichne(ch => { c.strokeText(ch, 0, 0); c.strokeText(ch, px * 0.05, px * 0.15); });
-    c.fillStyle = fein.block; zeichne(ch => { c.fillText(ch, px * 0.05, px * 0.13); });
-    c.strokeStyle = strokeCol; c.lineWidth = stroke * 0.55; zeichne(ch => c.strokeText(ch, 0, 0));
-    const g = c.createLinearGradient(0, -px * 0.78, 0, px * 0.12); g.addColorStop(0, fein.hell); g.addColorStop(0.46, mix(fein.hell, col, 0.45)); g.addColorStop(0.52, col); g.addColorStop(1, fein.tief);
-    c.fillStyle = g; zeichne(ch => c.fillText(ch, 0, 0)); return;
+  if (fein) {   // Untertitel: helle, ruhige Schrift mit einer einzigen dunklen Kontur; die Wörter blenden nacheinander ein
+    const f = i => fein.ab == null ? 1 : Math.max(0, Math.min(1, (fein.ab - i * fein.takt) / 140)), ga = c.globalAlpha;
+    c.lineJoin = 'round'; c.strokeStyle = strokeCol; c.lineWidth = stroke * 1.15;
+    for (const strich of [1, 0]) for (let i = 0; i < chars.length; i++) { const k = f(i); if (!k) break; c.globalAlpha = ga * k; if (strich) c.strokeText(chars[i], pos[i].x, 1); else { c.fillStyle = fein.hell; c.fillText(chars[i], pos[i].x, 0); } }
+    c.globalAlpha = ga; return;
   }
   if (schatten) { c.fillStyle = schatten; zeichne(ch => c.fillText(ch, 2, 3)); }
   if (stroke) { c.lineWidth = stroke; c.strokeStyle = strokeCol; c.lineJoin = 'round'; zeichne(ch => c.strokeText(ch, 0, 0)); }
@@ -356,8 +358,8 @@ function txt(c, s, x, y, font, col, align = 'center', stroke = 0, strokeCol = OU
     c.fillStyle = col; c.fillText(s, x, y);
     return;
   }
-  c.save(); c.translate(x, y); c.rotate(((h % 9) - 4) * 0.0075 * (px < 22 ? 0.25 : 1));   // leicht schief
-  c.transform(1, 0, (((h >> 4) % 7) - 3) * 0.025, 1, 0, 0);   // und die ganze Zeile geschert
+  c.save(); c.translate(x, y); c.rotate(((h % 9) - 4) * 0.0075 * (px < 26 ? 0 : 1));   // leicht schief
+  if (px >= 26) c.transform(1, 0, (((h >> 4) % 7) - 3) * 0.025, 1, 0, 0);   // und die ganze Zeile geschert
   if (s.length <= 90) krummText(c, s, align, px, col, stroke, strokeCol);
   else {
     if (stroke) { c.lineWidth = stroke; c.strokeStyle = strokeCol; c.lineJoin = 'round'; c.strokeText(s, 0, 0); }

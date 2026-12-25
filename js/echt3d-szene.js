@@ -605,7 +605,7 @@ function oelfarbe(m, figur) {
   m.userData.oel = true;
   const eigen = k => Object.prototype.hasOwnProperty.call(m, k), alt = eigen('onBeforeCompile') ? m.onBeforeCompile : null, altKey = eigen('customProgramCacheKey') ? m.customProgramCacheKey : null;
   const haut = /Haut|Nase|Wange/.test(m.name || ''), glanz = /Haar|Schuh|Kappe|Brille|Knopf|Lippe|Koerper|Gold|Stahl/.test(m.name || '');
-  const metall = OEL_METALL.test(m.name || ''), kraft = (figur ? 0.55 : m.map ? 0.65 : 1.35).toFixed(2), art = figur || m.map ? '' : stoffArt(m);
+  const metall = OEL_METALL.test(m.name || ''), kraft = (figur ? 0.4 : m.map ? 0.45 : 0.6).toFixed(2), art = figur || m.map ? '' : stoffArt(m);
   m.onBeforeCompile = (sh, ren) => {
     if (alt) alt.call(m, sh, ren);
     sh.uniforms.oelStark = OEL.stark; sh.uniforms.oelStrich = OEL.schraffur;
@@ -914,7 +914,7 @@ function fischBauen() {
 // Szene ins Zwischenbild (mit 4× Kantenglättung, mit Linse 1,35× feiner); helle Stellen (Lampen, Fenster, Goldtoast,
 // Glibber) werden auf Viertelgröße herausgezogen und weichgezeichnet, dann alles in einem Schritt zusammengesetzt.
 const HANDY = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900;   // Telefone und kleine Tablets
-const POST = { an: !SPARSAM && !HANDY, spiegel: 1, ao: 0.72, aoRadius: 0.65, bloom: 0.6, schwelle: 0.8, saett: 1.14, waerme: [1.035, 1.0, 0.965], schattenLila: [0.014, 0.005, 0.024], vignette: 0.32 };
+const POST = { an: !SPARSAM && !HANDY, spiegel: 0.45, ao: 0.72, aoRadius: 0.65, bloom: 0.42, schwelle: 0.8, saett: 1.05, waerme: [1.035, 1.0, 0.965], schattenLila: [0.014, 0.005, 0.024], vignette: 0.32 };
 let spiegelMat = null, spiegelWeich = null, spiegelA = null, spiegelB = null;
 let aoMat = null, aoWeichMat = null, aoA = null, aoB = null;
 let farbA = null, farbB = null, postRT = { 1: null, 2: null }, glanzA = null, glanzB = null, hellMat = null, weichMat = null, postMat = null, postSzene = null, postKam = null, postQuad = null;
