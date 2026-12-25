@@ -57,6 +57,10 @@ function tentakelFigur(c, x, y, sq, t) {
 // Ladebildschirm (js/engine.js ruft ihn auf, solange G.screen === 'loading')
 function drawLadebild() {
   const c = cx, t = G.t;
+  // dieselbe gemalte Villa wie im Vorspann (js/bilderbuch.js); in Pixelgrafik oder solange das Bild fehlt, die einfache Fassung
+  const gemalt = !c.isPix && typeof BUCH_BILDER !== 'undefined' && imgOk(BUCH_HAUS);
+  if (gemalt) { c.save(); BUCH_BILDER[0](c, H, 0, t); c.restore(); c.fillStyle = grad(c, 0, 380, 0, H, [[0, 'rgba(20,8,36,0)'], [0.6, 'rgba(20,8,36,0.85)'], [1, '#140824']]); c.fillRect(0, 380, W, H - 380); }
+  else {
   c.fillStyle = grad(c, 0, 0, 0, H, [[0, '#090320'], [0.55, '#2a0f4a'], [0.85, '#5a1e62'], [1, '#2a0f3a']]); c.fillRect(0, 0, W, H);
   for (let i = 0; i < 60; i++) { const a = 0.35 + 0.65 * Math.abs(Math.sin(t * 0.0012 + i * 1.7)); E(c, (i * 173) % W, (i * 97) % 330, 1.3, 1.3, `rgba(255,255,255,${a})`, 0); }
   if (!c.isPix) glowAt(c, 792, 120, 150, '#ffe8c0', 0.22);
@@ -64,10 +68,11 @@ function drawLadebild() {
   for (const [x, y, r] of [[778, 104, 10], [812, 136, 8], [796, 142, 5]]) E(c, x, y, r, r * 0.8, 'rgba(226,196,140,0.55)', 0);
   P(c, [0, H, 0, 470, 160, 446, 340, 462, 520, 440, 700, 452, 960, 432, 960, H], '#1a0a2c', 0);   // Hügel
   villaSilhouette(c, t, 590, 470, 1.05);
+  }
   // Logo (wenn schon geladen), sonst Schriftzug
   if (!c.isPix && typeof LOGO_IMG !== 'undefined' && imgOk(LOGO_IMG)) {
     const w = 520, h = w * LOGO_IMG.naturalHeight / LOGO_IMG.naturalWidth, k = Math.min(1, t / 600), sc = 0.8 + 0.2 * (1 - Math.pow(1 - k, 3)) + Math.sin(t * 0.0021) * 0.01;
-    c.save(); c.globalAlpha = k; c.translate(W / 2 - 110, 110); c.scale(sc, sc); c.drawImage(LOGO_IMG, -w / 2, -h / 2, w, h); c.restore();
+    c.save(); c.globalAlpha = k; c.translate(gemalt ? W / 2 : W / 2 - 110, gemalt ? 92 : 110); c.scale(sc, sc); c.drawImage(LOGO_IMG, -w / 2, -h / 2, w, h); c.restore();
   } else txt(c, 'TENTAKEL-TOAST', W / 2 - 110, 120, '400 52px "Slackey", sans-serif', '#ffd23a', 'center', 8, '#1b1020');
   // Verfolgungsjagd: der Toast flieht, der Lila Tentakel hüpft hinterher (Schleife über den Bildschirm)
   const per = 4200, q = (t % per) / per, bx = -80 + q * (W + 240), boden = 520;
@@ -79,11 +84,10 @@ function drawLadebild() {
   if (q > 0.1 && q < 0.9) txt(c, Math.floor(t / 900) % 2 ? 'AAAH!' : 'HILFE!', bx + 4, boden - 96 - hopT * 34, '400 18px "Slackey", sans-serif', '#ffffff', 'center', 4, '#1b1020');
   // Fortschrittsbalken und Tipp
   const p = ladeFortschritt(), bw = 360, bxx = W / 2 - bw / 2, by = 556;
-  R(c, bxx - 4, by - 4, bw + 8, 26, 'rgba(10,4,20,0.7)', 3, 13, '#f1d6a0');
-  if (p > 0.01) R(c, bxx, by, Math.max(18, bw * p), 18, grad(c, bxx, 0, bxx + bw, 0, [[0, '#ffd23a'], [1, '#ff8a2a']]), 0, 9);
-  txt(c, `Lade … ${Math.round(p * 100)} %`, W / 2, by + 14, '800 13px "Galindo", sans-serif', '#1b1020', 'center');
+  c.beginPath(); c.roundRect(bxx, by, bw, 14, 7); c.fillStyle = 'rgba(255,255,255,0.14)'; c.fill();
+  if (p > 0.01) { c.beginPath(); c.roundRect(bxx, by, Math.max(14, bw * p), 14, 7); c.fillStyle = '#ffc23a'; c.fill(); }
   const tip = LADE_TIPPS[Math.floor(t / 2600) % LADE_TIPPS.length];
-  txt(c, tip, W / 2, by - 16, '700 15px "Galindo", sans-serif', 'rgba(255,240,200,0.9)', 'center', 3, '#1b1020');
+  klar(c, tip, W / 2, by - 14, 15, '#fff3d6', 'center');
 }
 
 // ---------- Kino-Vorspann fürs Intro ----------

@@ -2119,18 +2119,15 @@ function drawToasts() {
     if (schmal) { cx.save(); cx.translate(0, Math.max(44, unterZiel)); } else if (unterZiel) { cx.save(); cx.translate(0, unterZiel); }
     if (!cx.isPix) { G.note.t0 = G.note.t0 || G.t; const e = Math.min(1, (G.t - G.note.t0) / 260), aus = Math.min(1, (G.note.until - G.t) / 220); cx.save(); cx.translate(0, -(1 - (1 - Math.pow(1 - e, 3)) * aus) * (nh + 24) + Math.sin(e * Math.PI) * 5); }   // rutscht von oben herein und wieder hinaus
     Tafel(cx, mx - w / 2, 10, w, nh, Math.min(nh / 2, nz), 'glas', false, '#7dff7a');
-    if (!cx.isPix) { cx.save(); cx.translate(mx - w / 2 + 1, 10 + nh / 2); cx.rotate(Math.sin(G.t * 0.004) * 0.12); atomStern(cx, 1.5, 2.5, 15, '#190726', 0.4); atomStern(cx, 0, 0, 14.5, '#190726', 0.4); atomStern(cx, 0, 0, 11, '#ffe45a', 0.4); E(cx, 0, 0, 3, 3, '#fffbe0', 0); cx.restore(); }
-    zeilen.forEach((z, i) => txt(cx, z, mx, 10 + nz * 1.36 + i * nz * 1.2, nf, '#d8ffd2'));
+    zeilen.forEach((z, i) => txt(cx, z, mx, 10 + nz * 1.36 + i * nz * 1.2, nf, '#fff8ec'));
     if (!cx.isPix) cx.restore();
     if (schmal || unterZiel) cx.restore();
   }
   if (G.achToast && G.t < G.achToast.until) {
-    const k = Math.min(1, (G.achToast.until - G.t) / 300, (G.t - (G.achToast.until - 4200)) / 300), x = HK.x1 - 344 + (1 - k) * 60, y = HK.an && !HK.breit ? 104 : 48;
+    const k = Math.min(1, (G.achToast.until - G.t) / 300, (G.t - (G.achToast.until - 4200)) / 300), x = HK.x1 - 344 + (1 - k) * 60, y = (HK.an && !HK.breit ? 104 : 54) + (G.note && G.t < G.note.until ? 70 : 0);
     cx.save(); cx.globalAlpha = Math.max(0, k);
-    Tafel(cx, x, y, 332, 60, 16, 'knopf', false, '#ffd23a');
-    trophy(cx, x + 30, y + 30, 1.2);
-    txt(cx, 'Erfolg: ' + G.achToast.a.name, x + 58, y + 26, '800 16px "Galindo", sans-serif', '#ffd23a', 'left');
-    txt(cx, G.achToast.a.desc, x + 58, y + 46, '600 12px "Galindo", sans-serif', '#e6dcff', 'left');
+    Tafel(cx, x, y, 332, 60, 16, 'glas'); trophy(cx, x + 30, y + 30, 1.2);
+    klar(cx, G.achToast.a.name, x + 58, y + 27, 17, '#ffd66a', 'left', 700, 262); klar(cx, G.achToast.a.desc, x + 58, y + 47, 13, '#fff8ec', 'left', 700, 262);
     cx.restore();
   }
 }
@@ -2249,16 +2246,12 @@ function drawChapterCard() {
   const c = G.chapterCard; if (!c) return;
   const SH = VH;
   const k = (G.t - c.t0) / 3200; if (k > 1) { G.chapterCard = null; return; }
-  const a = Math.min(1, k * 6, (1 - k) * 5), bar = 52 * a;
-  cx.fillStyle = 'rgba(6,2,12,0.92)'; cx.fillRect(0, 0, W, bar); cx.fillRect(0, SH - bar, W, bar);
+  const a = Math.min(1, k * 6, (1 - k) * 5);   // ruhige Tafel in der Bildmitte
   cx.save(); cx.globalAlpha = a; if (HK.an && !HK.breit) { const q = (HK.x1 - HK.x0 - 20) / 640; cx.translate(W / 2, SH / 2); cx.scale(q, q); cx.translate(-W / 2, -SH / 2); }
-  glow(W / 2, SH / 2 - 10, 260, '#ffd23a', 0.25);
-  Tafel(cx, W / 2 - 300, SH / 2 - 62, 600, 104, 16, 'knopf', false, '#ffe066', 'nacht');
-  if (!cx.isPix) { const wk = Math.sin(G.t * 0.002) * 6; tentakelArm(cx, [[W / 2 - 440, H + 60], [W / 2 - 366, SH / 2 + 150], [W / 2 - 320, SH / 2 + 40], [W / 2 - 304, SH / 2 - 30], [W / 2 - 276 + wk, SH / 2 - 62], [W / 2 - 262 + wk, SH / 2 - 44], [W / 2 - 274 + wk, SH / 2 - 36]], 16, 3.5); }
-  txt(cx, `Kapitel ${c.n} von ${MILESTONES.length}`, W / 2, SH / 2 - 28, '800 15px "Galindo", sans-serif', '#c3b2ff', 'center', 3, '#0b0610');
-  const sl = (1 - Math.min(1, k * 5)) * 30;
-  txt(cx, c.title, W / 2 + sl, SH / 2 + 18, '400 34px "Slackey", sans-serif', '#ffd23a', 'center', 7, '#2a0a3a');
-  L(cx, [W / 2 - 240, SH / 2 + 30, W / 2 - 60, SH / 2 + 30], 2, 'rgba(255,210,58,0.6)'); L(cx, [W / 2 + 60, SH / 2 + 30, W / 2 + 240, SH / 2 + 30], 2, 'rgba(255,210,58,0.6)');
+  cx.font = '400 34px "Slackey", sans-serif'; const b = Math.min(700, Math.max(320, krummBreite(cx, T(c.title)) + 90)), y = SH * 0.2 + (1 - Math.min(1, k * 6)) * 16;   // oberes Drittel: die Figuren bleiben frei
+  Tafel(cx, W / 2 - b / 2, y, b, 112, 24, 'tafel');
+  klar(cx, `Kapitel ${c.n} von ${MILESTONES.length}`, W / 2, y + 36, 15, '#cdb8f0', 'center');
+  txt(cx, c.title, W / 2, y + 80, '400 34px "Slackey", sans-serif', '#ffd23a', 'center', cx.isPix ? 6 : 0, '#2a0a3a');
   cx.restore();
 }
 // Hotspot-Hilfe: dezente, pulsierende Punkte an allem, was man benutzen kann (Einstellung)
@@ -2369,7 +2362,7 @@ function drawMenu() {
   else { const g = cx.createRadialGradient(W / 2, H / 2, 80, W / 2, H / 2, 640); g.addColorStop(0, 'rgba(44,18,84,0.66)'); g.addColorStop(1, 'rgba(6,2,16,0.92)'); cx.fillStyle = g; cx.fillRect(-W, -H, W * 3, H * 3); }
   const items = menuItems();
   const jb = G.menu === 'jukebox';
-  const extra = G.menu === 'eggs' ? Object.keys(EGGS).length * eggRow() + 34 : G.menu === 'bios' ? 3 * 140 + 8 : G.menu === 'gaeste' ? gbRows() * 128 + 48 : G.menu === 'album' ? 3 * 92 + 34 : G.menu === 'help' ? HELP.length * 28 + 10 : G.menu === 'ach' ? Math.ceil(ACH.length / 2) * achRow() + 14 : G.menu === 'notes' ? NOTES.length * noteRow() + 50 : G.menu === 'confirm' ? 24 : 0;
+  const extra = G.menu === 'eggs' ? eggHoehe() : G.menu === 'bios' ? 3 * 140 + 8 : G.menu === 'gaeste' ? gbRows() * 128 + 48 : G.menu === 'album' ? (albumList().length ? 3 * 92 + 34 : 70) : G.menu === 'help' ? HELP.length * 28 + 10 : G.menu === 'ach' ? Math.ceil(ACH.length / 2) * achRow() + 14 : G.menu === 'notes' ? (NOTES.filter(n => milestoneDone(n[0])).length + 1.6) * noteRow() + 50 : G.menu === 'confirm' ? 24 : 0;
   const bw = jb ? 820 : G.menu === 'eggs' ? 620 : G.menu === 'bios' ? 780 : G.menu === 'gaeste' ? 824 : G.menu === 'ach' ? 860 : G.menu === 'album' ? 640 : G.menu === 'help' ? 760 : G.menu === 'notes' ? 560 : 420, mst = items.length > 13 ? 32 : items.length > 11 ? 38 : items.length > 10 ? 43 : 46, bh = jb ? 566 : (items.length > 13 ? 92 : 100) + extra + items.length * mst, bx = W / 2 - bw / 2, by = Math.max(12, 300 - bh / 2);
   Tafel(cx, bx, by, bw, bh, 26);
   const title = { confirm: 'Wirklich von vorn?', help: 'Steuerung', ach: `Erfolge ${achCount()}/${ACH.length}`, notes: 'Notizbuch', save: 'Spiel speichern', load: 'Spiel laden', settings: { ton: 'Ton & Sprache', bild: 'Bild', spiel: 'Spiel & Hilfen' }[G.setTab] || 'Einstellungen', jukebox: 'Musikbox', extras: 'Extras', album: 'Fotoalbum', bios: 'Figuren-Steckbriefe', eggs: 'Fundstücke', gaeste: 'Gästebuch' }[G.menu] || 'Pause';
@@ -2388,7 +2381,7 @@ function drawMenu() {
   }
   if (G.menu === 'bios') { drawBios(bx, y); y += 3 * 140 + 8; }
   if (G.menu === 'gaeste') { drawGuestbook(bx, y); y += gbRows() * 128 + 48; }
-  if (G.menu === 'eggs') { drawEggList(bx, y, bw); y += Object.keys(EGGS).length * eggRow() + 34; }
+  if (G.menu === 'eggs') { drawEggList(bx, y, bw); y += eggHoehe(); }
   if (jb) drawJukebox(bx, by, bw);
   let photoBtns = [];
   if (G.menu === 'album') {
@@ -2402,18 +2395,16 @@ function drawMenu() {
       if (im.complete && im.naturalWidth) cx.drawImage(im, r.x, r.y, r.w, r.h);
       photoBtns.push(r);
     });
-    y += 3 * 92 + 34;
+    y += list.length ? 3 * 92 + 34 : 70;
   }
   if (G.menu === 'notes' && G.state) {
-    NOTES.forEach(([m, text], i) => {
-      const done = milestoneDone(m), yy = y + 16 + i * noteRow();
-      if (done) L(cx, [bx + 40, yy - 5, bx + 46, yy + 1, bx + 58, yy - 11], 3, '#7dff7a'); else E(cx, bx + 49, yy - 5, 6, 6, null, 2, 0, '#b7a2e6');
-      txt(cx, done ? text : '???', bx + 72, yy, '600 15px "Galindo", sans-serif', done ? '#e6dcff' : '#b7a2e6', 'left');
-    });
-    y += NOTES.length * noteRow() + 8;
+    const fertig = NOTES.filter(n => milestoneDone(n[0])); let ziel = ''; try { if (fertig.length < NOTES.length) ziel = zielJetzt()[3]; } catch (e) { /* ohne Ziel */ }
+    klar(cx, ziel ? T('Als Nächstes') + ': ' + eigenName(T(ziel)) : 'Alles geschafft!', bx + 36, y + 16, 17, '#ffd66a', 'left', 700, bw - 72);
+    fertig.forEach(([, text], i) => { const yy = y + 16 + (i + 1.5) * noteRow(); L(cx, [bx + 38, yy - 5, bx + 43, yy, bx + 53, yy - 11], 3, '#7dff7a'); klar(cx, text, bx + 66, yy, 15, '#fff8ec', 'left', 700, bw - 100); });
+    y += (fertig.length + 1.6) * noteRow() + 8;
     const st = G.state.stats;
     txt(cx, `Spielzeit ${fmtTime(st.ms)} · Sendungen: ${st.sent} · Schritte: ${(st.steps || 0).toLocaleString('de-DE')} · Kristalle: ${crystalCount()}/${CRYSTAL_ROOMS.length}`, W / 2, y + 10, '700 14px "Galindo", sans-serif', '#ffd23a');
-    txt(cx, 'Feststecken? Der Tipp-Knopf verrät den nächsten Schritt.', W / 2, y + 30, '600 13px "Galindo", sans-serif', '#a99ad0');
+    
     y += 42;
   }
   if (G.menu === 'ach') {
@@ -2423,7 +2414,7 @@ function drawMenu() {
       cx.globalAlpha = got ? 1 : 0.55; trophy(cx, x + 16, yy, 0.8); cx.globalAlpha = 1;
       txt(cx, !got && a.secret ? 'Geheimer Erfolg' : a.name, x + 36, yy + 1, '800 15px "Galindo", sans-serif', got ? '#ffd23a' : '#c9b8f0', 'left');
       cx.font = '600 12px "Galindo", sans-serif';
-      txt(cx, got ? (wrap(a.desc, cw - 46)[0] || '') : '???', x + 36, yy + 14, '600 11px "Galindo", sans-serif', got ? '#e6dcff' : '#b7a2e6', 'left');
+      txt(cx, got ? (wrap(a.desc, cw - 46)[0] || '') : '', x + 36, yy + 14, '600 11px "Galindo", sans-serif', got ? '#e6dcff' : '#b7a2e6', 'left');
     });
     y += Math.ceil(ACH.length / 2) * achRow() + 14;
   }
@@ -2916,8 +2907,7 @@ function drawEnd() {
   txt(cx, CREDITS[ci][1], W / 2, 270, '600 15px "Galindo", sans-serif', '#d7c6ff', 'center', 4, '#2a0a3a');
   cx.restore();
   const bt = { x: W / 2 - 130, y: 294, w: 260, h: 40 }; G.endBtn = bt;
-  R(cx, bt.x, bt.y, bt.w, bt.h, inRect(G.mouse.x, G.mouse.y, bt) ? '#ffe066' : '#ffd23a', 3, 12, '#5a2a10');
-  txt(cx, 'Nochmal von vorn', W / 2, bt.y + 28, '400 20px "Slackey", sans-serif', '#2a0a3a');
+  button(bt, 'Nochmal von vorn', true);
 }
 function endClick(x, y) { if (G.endBtn && inRect(x, y, G.endBtn)) { G.saved = null; G.hasSaves = anySave(); G.screen = 'title'; music(); } }
 
@@ -3238,31 +3228,28 @@ function drawMap() {
   cx.save(); cx.globalAlpha = e;
   const bx = 24, by = 12, bw = W - 48, bh = H - 24;
   Tafel(cx, bx, by, bw, bh, 18);
-  txt(cx, 'Zeitreise-Karte', W / 2, by + 42, '400 30px "Slackey", sans-serif', '#ffd23a', 'center', 5, OUT);
-  txt(cx, 'Besuchte Orte deiner Zeit anklicken: Schnellreise · Andere Zeiten erreicht nur die Klo-Post', W / 2, by + 64, '600 13px "Galindo", sans-serif', '#a99ad0');
+  txt(cx, 'Zeitreise-Karte', W / 2, by + 42, '400 30px "Slackey", sans-serif', '#ffd23a', 'center', 0, OUT);
+  txt(cx, 'Klick auf einen Ort deiner Zeit, um hinzureisen', W / 2, by + 64, '600 13px "Galindo", sans-serif', '#a99ad0');
   const here = me().room, myEra = ROOMS[here].era, btns = [], vis = G.state.visited || {}, colW = (bw - 40) / 3;
   ['present', 'past', 'future'].forEach((era, ci) => {
     const ex = bx + 20 + ci * colW + 6, ew = colW - 12, own = era === myEra, er = ERA[era], top = by + 78;
-    R(cx, ex, top, ew, bh - 150, own ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.025)', 2, 14, own ? er.col : '#3d2c5e');
-    E(cx, ex + 30, top + 30, 18, 18, mix(er.col, '#1a0e2c', 0.55), 2, 0, er.col); eraIcon(cx, era, ex + 30, top + 30, 0.85);
-    txt(cx, er.label, ex + 56, top + 37, '400 21px "Slackey", sans-serif', own ? er.col : mix(er.col, '#b7a2e6', 0.5), 'left', 4, OUT);
+    cx.beginPath(); cx.roundRect(ex, top, ew, bh - 150, 18); cx.fillStyle = own ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.045)'; cx.fill();
+    klar(cx, er.label, ex + 18, top + 37, 21, own ? '#ffd66a' : '#cdb8f0');
     const res = PLAYERS.find(p => HOME_ERA[p] === era);
-    if (res) { drawPortrait(cx, res, ex + ew - 28, top + 30, 18, er.bg, t, false); E(cx, ex + ew - 28, top + 30, 18, 18, null, 2.5, 0, res === curId() ? '#ffe066' : mix(er.col, '#241739', 0.35)); }
-    const list = mapRooms(era), sp = list.length > 4 ? 2 : 1, rh = Math.min(120, (bh - 222) / Math.ceil(list.length / sp));   // mehr Orte pro Epoche: kleinere Postkarten
+    if (res) { drawPortrait(cx, res, ex + ew - 28, top + 30, 18, er.bg, t, false); }
+    const alle = mapRooms(era), list = alle.filter(id => vis[id] || id === here), sp = list.length > 3 ? 2 : 1, neu = alle.length - list.length;
+    if (neu) klar(cx, neu === 1 ? 'Noch 1 Ort zu entdecken' : `${T('Noch zu entdecken')}: ${neu}`, ex + ew / 2, top + bh - 168, 14, '#b9a4e0', 'center', 700, ew - 24);
+    const rh = Math.min(120, (bh - 222) / Math.ceil(list.length / sp));   // mehr Orte pro Epoche: kleinere Postkarten
     list.forEach((id, ri) => {
       const room = ROOMS[id], cw = Math.min(196, sp === 2 ? (ew - 34) / 2 : 196, Math.round((rh - 30) * W / SH)), th = Math.round(cw * SH / W), x = sp === 2 ? ex + ew * (ri % 2 ? 0.75 : 0.25) - cw / 2 : ex + (ew - cw) / 2, y = top + 62 + Math.floor(ri / sp) * rh, seen = !!vis[id];
       const isHere = id === here, can = seen && own && !isHere && !G.busy, r = { id: 'mp_' + id, x, y, w: cw, h: th + 24 }, hot = can && inRect(G.mouse.x, G.mouse.y, r);
-      if (isHere && !cx.isPix) glow(x + cw / 2, y + th / 2, 140, '#ffd23a', 0.22 + Math.sin(t * 0.005) * 0.08);
-      if (hot && !cx.isPix) glow(x + cw / 2, y + th / 2, 130, er.col, 0.25);
       cx.save(); if (!own && seen) cx.globalAlpha *= 0.62;
-      Tafel(cx, x - 4, y - 4, cw + 8, th + 30, 9, 'knopf', hot, isHere ? '#ffe066' : undefined, isHere ? 'pink' : seen ? 'lila' : 'dunkel');
-      if (seen) {
+      if (isHere || hot) { cx.beginPath(); cx.roundRect(x - 4, y - 4, cw + 8, th + 8, 12); cx.fillStyle = '#ffc23a'; cx.fill(); }
+      if (seen || isHere) {
         const img = !cx.isPix && mapThumb(room, cw, th);
-        if (img) cx.drawImage(img, x, y, cw, th); else R(cx, x, y, cw, th, mix(er.bg, '#1a0e2c', 0.3), 0, 6);
+        if (img) { cx.save(); cx.beginPath(); cx.roundRect(x, y, cw, th, 9); cx.clip(); cx.drawImage(img, x, y, cw, th); cx.restore(); } else R(cx, x, y, cw, th, mix(er.bg, '#1a0e2c', 0.3), 0, 6);
         for (const p of PLAYERS) if (ACT[p].room === id) { const pi = PLAYERS.indexOf(p), px = x + 18 + pi * 30, py = y + th - 16; drawPortrait(cx, p, px, py, 12, ERA[HOME_ERA[p]].bg, t, false); E(cx, px, py, 12, 12, null, 2, 0, p === curId() ? '#ffe066' : '#1b1020'); }
-        txt(cx, room.name, x + cw / 2, y + th + 17, `800 ${sp === 2 ? 10 : 14}px "Galindo", sans-serif`, isHere ? '#ffe066' : hot ? '#ffffff' : '#e6dcff');
-        if (isHere) txt(cx, 'Du bist hier', x + cw - 8, y + 18, '800 12px "Galindo", sans-serif', '#ffe066', 'right', 4, '#1b1020');
-        else if (hot) txt(cx, 'Schnellreise »', x + cw - 8, y + 18, '800 12px "Galindo", sans-serif', '#ffffff', 'right', 4, '#1b1020');
+        klar(cx, hot ? T('Hinreisen') + ' »' : room.name, x + cw / 2, y + th + 19, sp === 2 ? 12 : 15, isHere || hot ? '#ffd66a' : '#fff8ec', 'center', 700, cw + 6);
       } else {
         R(cx, x, y, cw, th, '#120a1e', 0, 6);
         for (let i = 0; i < 5; i++) E(cx, x + cw * (0.15 + i * 0.17), y + th / 2 + Math.sin(t * 0.002 + i) * 4, cw * 0.13, th * 0.16, 'rgba(120,100,170,0.10)', 0);
@@ -3767,15 +3754,15 @@ function eggList(room, draw) {
 function drawEgg(e) { cx.save(); cx.translate(e.x, e.y); try { EGG_DRAW[e.kind](cx, e, G.t); } finally { cx.restore(); } }
 function eggsFound() { const s = G.state && G.state.eggs; return s ? Object.keys(EGGS).filter(k => s[k]).length : 0; }
 // Liste der Easter Eggs: gefundene mit Namen, Ort und Zeit-Symbol, die anderen als Rätsel mit Hinweis auf die Epoche
-function drawEggList(bx, y, bw) {
-  const seen = (G.state && G.state.eggs) || {};
-  txt(cx, 'Kleine Verbeugungen vor den Klassikern – gefunden, wenn man sie einmal anschaut.', W / 2, y + 12, '600 13px "Galindo", sans-serif', '#a99ad0');
-  Object.entries(EGGS).forEach(([id, e], i) => {
-    const yy = y + 42 + i * eggRow(), got = !!seen[id], room = ROOMS[e.room], era = ERA[room.era];
-    cx.globalAlpha = got ? 1 : 0.45; eraIcon(cx, room.era, bx + 44, yy - 5, 0.8); cx.globalAlpha = 1;
-    txt(cx, got ? e.name : '???', bx + 70, yy, '800 16px "Galindo", sans-serif', got ? '#ffd23a' : '#c9b8f0', 'left');
-    txt(cx, got ? `${room.name} · ${era.label}` : `irgendwo in der Epoche „${era.label}“`, bx + bw - 30, yy, '600 13px "Galindo", sans-serif', got ? '#e6dcff' : '#b7a2e6', 'right');
-  });
+const eggGefunden = () => { const g = (G.state && G.state.eggs) || {}; return Object.entries(EGGS).filter(([id]) => g[id]); };
+const eggHoehe = () => 78 + eggGefunden().length * eggRow();
+function drawEggList(bx, y, bw) {   // nur Gefundenes auflisten, der Rest steht als Zahl je Epoche darunter
+  const da = eggGefunden(), offen = {};
+  for (const [id, e] of Object.entries(EGGS)) if (!da.some(d => d[0] === id)) { const l = ERA[ROOMS[e.room].era].label; offen[l] = (offen[l] || 0) + 1; }
+  klar(cx, 'Kleine Verbeugungen vor den Klassikern. Schau dir alles genau an!', W / 2, y + 12, 14, '#b9a4e0', 'center', 700, bw - 40);
+  da.forEach(([, e], i) => { const yy = y + 42 + i * eggRow(), room = ROOMS[e.room]; klar(cx, e.name, bx + 34, yy, 16, '#ffd66a', 'left', 700, bw * 0.55); klar(cx, room.name, bx + bw - 34, yy, 14, '#fff8ec', 'right', 700, bw * 0.35); });
+  const rest = Object.entries(offen).map(([l, n]) => `${n}× ${T(l)}`).join(',  ');
+  klar(cx, rest ? T('Noch versteckt') + ':  ' + rest : 'Alles gefunden!', W / 2, y + 52 + da.length * eggRow(), 15, '#fff8ec', 'center', 700, bw - 40);
 }
 async function eggResolve(v, a, b) {
   const key = a[0] === 'e' ? a : b, id = key.slice(2), e = eggOf(id), p = curId();

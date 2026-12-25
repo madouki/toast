@@ -110,7 +110,7 @@ function zielZeiger(wer) {   // goldener Pfeil im Bild oder Ring ums richtige Ge
   const drei = echt3dAktiv() && ECHT3D.mod.zielPunkt, punkt = (x, fuss, hoch) => (drei && ECHT3D.mod.zielPunkt(x, fuss, hoch, hier)) || [x, fuss - hoch];   // im gemalten 2D-Raum ohne Umrechnung
   const id = raum === hier ? ding : 'o:' + zielTuer(hier, raum); let pos = null;
   if (id[0] === 'a') { const p = ACT[id.slice(2)]; if (p && p.visible && p.room === hier) pos = punkt(p.x, p.y, p.h * roomScale(ROOMS[hier], p.y) + 26); }
-  else { const o = OBJ[id.slice(2)]; if (o && (!o.visible || o.visible())) { const [hx] = hotspotCenter(o), r = o.rect, fuss = Math.max(o.walk ? o.walk[1] : r[1] + r[3], 340); pos = punkt(hx, fuss, Math.max(30, fuss - r[1] - Math.min(r[3] * 0.25, 30))); } }
+  else { const o = OBJ[id.slice(2)]; if (o && (!o.visible || o.visible())) { const [hx] = hotspotCenter(o), r = o.rect, fuss = o.exit && r[1] + r[3] > 325 ? r[1] + r[3] : Math.max(o.walk ? o.walk[1] : r[1] + r[3], 340); pos = punkt(hx, fuss, Math.max(30, fuss - r[1] - Math.min(r[3] * 0.25, 30))); } }
   if (!pos) return;
   if (Math.abs(pos[0]) < 5000) pos = drei ? toScreen(pos[0], pos[1]) : scrPt(pos[0], pos[1]);   // Raumbild -> Bildschirm (der Raum füllt die ganze Höhe)
   const zx = Math.max(HK.x0 + 40, Math.min(HK.x1 - 40, pos[0])), draussen = pos[0] < HK.x0 + 24 || pos[0] > HK.x1 - 24, zy = draussen ? H * 0.47 : Math.max((ZIEL.feld ? ZIEL.feld.y + ZIEL.feld.h : 0) + 48, Math.min(H - 110, pos[1])), seite = pos[0] < HK.x0 + 24 ? Math.PI / 2 : pos[0] > HK.x1 - 24 ? -Math.PI / 2 : 0;
