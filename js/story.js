@@ -1052,47 +1052,28 @@ async function INTRO() {
   G.inIntro = true;
   fl().kloH = fl().kloL = 1;   // im Labor stehen drei Chrono-Klos (js/kostuem.js)
   await warmRoom(me().room);   // im Echtzeit-3D erst das Labor laden, dann einblenden
-  G.titelKarte = { t0: G.t, dauer: 4600, text: 'Fünf Jahre nach dem großen Tentakel-Tag ...', kapitel: 'Kapitel 1' };   // Kapitelkarte (js/vorspann.js)
-  await fadeTo(0, 700);
-  await wait(3900); G.titelKarte = null;
-  await say('drfred', 'ENDLICH! Mein Gut-O-Mat ist fertig!');
-  await say('drfred', 'Ein Toast daraus, und selbst der bösartigste Schurke wird lieb und nett!');
+  await fadeTo(0, 500);
+  await say('drfred', 'Mein Gut-O-Mat ist fertig! Ein Toast daraus, und selbst der bösartigste Schurke wird lieb und nett!');
   await say('bernard', 'Es ist ein... Toaster, Dr. Fred.');
-  await say('drfred', 'Ein GUT-O-MAT! Und keine Sekunde zu früh: Lila Tentakel ist durchs Chrono-Klo abgehauen.');
-  await say('drfred', 'Laut meinen Berechnungen regiert er in zweihundert Jahren schon wieder die Welt.');
-  await say('hoagie', 'Klassiker.');
-  await say('drfred', 'Leider hat Lila meine Energiezelle geklaut und das letzte Freundlichkeits-Brot aufgefressen.');
-  await say('drfred', 'Das Rezept stammt von meiner Ur-Ur-Ur-Ur-Oma Gertrude. Aus dem Jahr 1776.');
+  await say('drfred', 'Ein GUT-O-MAT! Nur leider ohne Strom. Und das letzte Freundlichkeits-Brot hat Lila aufgefressen.');
   await say('laverne', 'Also: Strom aus der Zukunft, Brot aus der Vergangenheit. Und ich darf den Tentakel füttern?');
-  await say('drfred', 'Exakt! Hoagie reist ins Jahr 1776, Laverne in die Zukunft. Bernard bleibt hier am Gut-O-Mat.');
-  await say('bernard', 'Warum muss ICH immer hierbleiben?');
-  await say('drfred', 'Weil du als Einziger die Gebrauchsanweisung lesen kannst.');
-  await say('drfred', 'Und damit keiner drängelt: Für jeden ein eigenes Chrono-Klo! Drei Stück, im Großhandel. Mit Mengenrabatt!');
+  await say('drfred', 'Exakt! Hoagie holt das Brot bei meiner Ur-Ur-Ur-Ur-Oma Gertrude, Jahr 1776. Laverne holt die Energiezelle.');
   await say('hoagie', 'Dixi-Klos mit Antenne. Das ist so ziemlich das Coolste, was ich je gesehen habe.');
-  await say('bernard', 'Sie haben drei Zeitmaschinen aus Baustellenklos gebaut.');
-  await say('drfred', 'Aus den BESTEN Baustellenklos! Los, los, ab ins Klo!');
   // jeder in sein Klo: die Reise-Klos fliegen mit in ihre Zeit (dort stehen sie als Plumpsklo und als Klo 3000)
   const reise = async (who, klo, flag, x) => {
     G.camFokus = x;   // Kamera schwenkt mit zum Klo (breite Bildschirme zeigen nur einen Teil des Labors)
     await walkTo(who, x, 362);
-    ACT[who].visible = false; Sound.sfx('door'); await wait(450);
-    Sound.sfx('flush'); G.kloAnim = { obj: klo, t: G.t }; await wait(700);
-    fl()[flag] = 0; Sound.sfx('warp'); shake(500, 3); await wait(900);
+    ACT[who].visible = false; Sound.sfx('door'); await wait(250);
+    Sound.sfx('flush'); G.kloAnim = { obj: klo, t: G.t }; await wait(500);
+    fl()[flag] = 0; Sound.sfx('warp'); shake(500, 3); await wait(600);
     G.camFokus = null;
   };
-  await say('hoagie', 'Bis gleich, Leute! Oder bis vor 250 Jahren.');
   await reise('hoagie', 'reiseklo_h', 'kloH', 905);
   Object.assign(ACT.hoagie, { room: 'garten1776', x: 750, y: 394, dir: -1, visible: true });
-  await say('drfred', 'Das Klo reist natürlich mit. Im Jahr 1776 tarnt es sich als Plumpsklo. Niemand wird etwas merken!');
-  await say('laverne', 'Ich nehme mein Stethoskop mit. Falls die Zukunft einen Herzschlag hat.');
   await reise('laverne', 'reiseklo_l', 'kloL', 669);
   Object.assign(ACT.laverne, { room: 'fgarten', x: 220, y: 394, dir: 1, visible: true });
-  await say('drfred', 'Und Lavernes Klo landet im Zukunftsgarten. Dort heißt es Klo 3000. Mit Sitzheizung!');
   await say('bernard', 'Und mein Klo?');
-  await say('drfred', 'Deins bleibt hier, Junge. Es ist die Poststelle!');
-  await say('drfred', 'Ach, übrigens: Die Klos sind jetzt nur noch für Gegenstände kalibriert.');
-  await say('bernard', 'Das heißt?');
-  await say('drfred', 'Ihr könnt euch Sachen hin- und herschicken. Selbst zurückkommen geht erst, wenn Lila geheilt ist.');
+  await say('drfred', 'Das ist die Poststelle! Die Klos verschicken ab jetzt nur noch Gegenstände. Zurück kommt erst jemand, wenn Lila geheilt ist.');
   await say('bernard', 'Das hätten Sie vielleicht VORHER sagen können.');
   await say('drfred', 'Hätte, hätte, Zeitmaschinenkette!');
   fl().kloH = fl().kloL = 0; G.camFokus = null;
@@ -1112,9 +1093,8 @@ async function INTRO_TIP() {
   }
   if (modernUI() && typeof echt3dAktiv === 'function' && echt3dAktiv() && G.pointer !== 'touch') {   // 3D: direkt steuern
     const pad = G.pointer === 'pad';
-    await say(null, pad ? 'Linker Stick: laufen. A: springen, zweimal für den Doppelsprung, halten zum Gleiten. X: benutzen. LT: flitzen. RT: Toast werfen.'
-      : 'WASD: laufen. Leertaste: springen, zweimal für den Doppelsprung, halten zum Gleiten. E: benutzen. Umschalt: flitzen. Q: Toast werfen.');
-    await say(null, 'Klicken geht genauso: links = hingehen oder benutzen, rechts = alle Aktionen. Nicht weiter? ' + (pad ? 'Y' : 'H') + ' gibt einen Tipp.');
+    await say(null, pad ? 'Linker Stick: laufen. A: springen, zweimal für den Doppelsprung. X: benutzen. LT: flitzen. RT: Toast werfen. Y: Tipp.'
+      : 'WASD: laufen. Leertaste: springen, zweimal für den Doppelsprung. E: benutzen. Umschalt: flitzen. Q: Toast werfen. H: Tipp.');
     await say(null, 'Gegenstand in der Tasche anklicken (I), dann ein Ziel – oder ein Gesicht unten rechts: ab durchs Chrono-Klo in eine andere Zeit.');
     return;
   }

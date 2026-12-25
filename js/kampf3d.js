@@ -572,7 +572,7 @@ const KAMPF = (() => {
       txt(cx, e.zu === 'baff' ? 'LILA IST SCHWINDLIG – DRAUF!' : 'LILA TENTAKEL', W / 2, y - 12, '800 18px "Galindo", sans-serif', e.zu === 'baff' ? '#ffe14a' : '#f0c8ff', 'center', 5, '#1b1020');
     }
     if (S.kombo > 1 && n - S.komboT < 2600) { const p = 1 + 0.35 * Math.max(0, 1 - (n - S.komboT) / 180), heiss = n < S.rausch; cx.save(); cx.translate(HK.x1 - 86, HK.an ? 110 : 150); cx.scale(p, p); cx.rotate(-0.08); txt(cx, S.kombo + '×', 0, 0, '900 40px "Slackey", "Galindo", sans-serif', heiss ? '#ff5a9a' : '#ffd23a', 'center', 7, '#1b1020'); txt(cx, heiss ? 'TOAST-RAUSCH' : 'KOMBO', 0, 22, '800 14px "Galindo", sans-serif', '#fff0b5', 'center', 4, '#1b1020'); cx.restore(); }
-    if (!karte()) return; cx.save(); cx.translate(HK.x0, 0);
+    const zk = G.zaehler ? G.zaehler.k : 1; if (!karte() || zk < 0.02) return; cx.save(); cx.globalAlpha = zk; cx.translate(HK.x0 - (1 - zk) * 60, 0);
     const w = n - S.hpT < 350 ? Math.sin((n - S.hpT) * 0.06) * 4 * (1 - (n - S.hpT) / 350) : 0, y = echt3dHudY() + 36;
     for (let i = 0; i < HP_MAX; i++) scheibe(44 + i * 26 + w, y + 1, 0.8 + (S.hp === 1 && i === 0 ? Math.sin(n * 0.012) * 0.12 : 0), i < S.hp);
     if (o) { const z = Math.min(o, 5); for (let i = 0; i < z; i++) fiesKopf(44 + i * 26, y + 27, 9.5, i); if (o > 5) txt(cx, '+' + (o - 5), 178, y + 32, '400 13px "Slackey", sans-serif', '#ff9ab8', 'center', 4, '#190726'); } cx.restore();
@@ -584,6 +584,6 @@ const KAMPF = (() => {
   const dbg = id => { const R = A && A.raum(id); return R && R.kampf ? R.kampf.liste.map(e => [+e.x.toFixed(2), +e.y.toFixed(2), e.zu, e.hp]) : []; };   // Fehlersuche
   const raumDbg = () => A && A.raum(viewRoomId());
   const weite = () => boss ? 0.42 : jetzt() - S.gefahrT < 1500 ? 0.2 : 0;
-  return { weite, karte, bossAktiv: () => !!boss, bossStart, dbg, raumDbg, bild, wurf, flitzen, inGefahr, blinkt, zeichnen, an, S, offen, nettZahl, GESAMT, BESETZUNG, FLITZ_DAUER,
+  return { weite, karte, wichtig: () => !!boss || jetzt() - S.gefahrT < 2500 || jetzt() - S.hpT < 2500 || S.hp < HP_MAX, bossAktiv: () => !!boss, bossStart, dbg, raumDbg, bild, wurf, flitzen, inGefahr, blinkt, zeichnen, an, S, offen, nettZahl, GESAMT, BESETZUNG, FLITZ_DAUER,
     hatGegner: () => !!(G.state && an() && BESETZUNG[viewRoomId()] && (offen(viewRoomId()) || boss)) };
 })();

@@ -74,7 +74,7 @@ function pultRund(key, x, y, r, tinte, malen, name, ab, auf) {
 }
 function pultListe(l) {   // Knöpfe untereinander, viele in zwei Spalten
   const sp = l.length > 7 ? 2 : 1, z = Math.ceil(l.length / sp), h = Math.max(30, Math.min(64, (PULT.h - 34) / z - 14)), bw = (PULT.w - 32 - (sp - 1) * 12) / sp, y0 = Math.max(14, (PULT.h - z * (h + 14)) / 2) + (PULT.tief || 0);
-  l.forEach((b, i) => pultKnopf(16 + (i % sp) * (bw + 12), y0 + Math.floor(i / sp) * (h + 14), bw, h, b.label, b.tinte || (b.big ? 'gold' : ['lila', 'gruen'][i % 2]), b.los, { key: b.key || 'l' + i, aus: b.off, px: sp === 2 ? 17 : 24 }));
+  l.forEach((b, i) => pultKnopf(16 + (i % sp) * (bw + 12), y0 + Math.floor(i / sp) * (h + 14), bw, h, b.label, b.tinte || (b.big ? 'gold' : 'lila'), b.los, { key: b.key || 'l' + i, aus: b.off, px: sp === 2 ? 17 : 24 }));
 }
 // Lupe: Karte, Notizbuch, Steckbriefe … stehen unten in lesbarer Größe; mit dem Finger verschieben, Tippen wirkt wie im Bild
 const LUPEN = ['map', 'notes', 'help', 'ach', 'album', 'bios', 'eggs', 'gaeste'], LUPE = { x: null, y: 0, menu: null };
@@ -107,7 +107,7 @@ function pultInhalt() {
   if (G.screen === 'toaster') { pultKnopf(40, 24, 400, Math.min(230, PULT.h - 110), TS.phase === 'done' ? 'Nochmal' : 'JETZT!', 'orange', () => { if (TS.phase === 'done') startToaster(); else toasterPress(); }, { px: 48, key: 'jetzt' }); return pultKnopf(150, PULT.h - 66, 180, 48, 'Zurück', 'lila', endToaster); }
   if (G.screen !== 'game' || !G.state) return;
   if (G.dialog) return pultListe(G.dialog.opts.map((o, i) => ({ label: o.text, key: 'd' + i, los: () => { const d = G.dialog; if (!d) return; G.dialog = null; Sound.sfx('click'); d.res(d.opts[i].id); } })));
-  if (G.inIntro) { const y0 = Math.max(14, (PULT.h - 4 * 78) / 2); pultRede(Math.max(150, y0 + 40)); PULT.tief = Math.max(0, Math.min(PULT.h - 4 * 78 - 16, Math.max(170, y0 + 60)) - y0); try { return pultListe([{ label: 'Weiter', big: true, los: () => { if (G.speech) skipSpeech(); } }, { label: 'Tempo: ' + vorspulen() + '×', los: tempoWeiter }, { label: 'Szene überspringen', los: skipScene }, { label: 'Alles überspringen', los: () => { G.introAlles = true; skipScene(); } }]); } finally { PULT.tief = 0; } }
+  if (G.inIntro) { const y0 = Math.max(14, (PULT.h - 2 * 78) / 2); pultRede(Math.max(150, y0 + 40)); PULT.tief = Math.max(0, Math.min(PULT.h - 2 * 78 - 16, Math.max(170, y0 + 60)) - y0); try { return pultListe([{ label: 'Weiter', big: true, los: () => { if (G.speech) skipSpeech(); } }, { label: 'Überspringen', los: () => { G.introAlles = true; skipScene(); } }]); } finally { PULT.tief = 0; } }
   pultSpiel();
 }
 function pultSpiel() {
@@ -117,7 +117,7 @@ function pultSpiel() {
   else if (G.first || G.verb) { pultKnopf(14, y, 330, 48, sentence(), 'pink', () => {}, { key: 'satz', px: 17 }); pultKnopf(354, y, 112, 48, 'Doch nicht', 'lila', onBack, { px: 15 }); }
   else {
     const h = d3 && !G.busy ? echt3dNaechsterHotspot() : null, k = h ? h.npc ? 'a:' + h.npc.id : 'o:' + h.id : null;
-    if (k) { const v = h.npc ? 'talk' : defaultVerb(k) || 'look'; pultKnopf(14, y, 452, 48, `${T(VERB_LABEL[v])}: ${T(nameOf(k))}`, h.npc ? 'pink' : v === 'walk' ? 'gruen' : 'orange', () => { if (!G.busy) echt3dBenutzen(); }, { key: 'akt' }); }
+    if (k) { const v = h.npc ? 'talk' : defaultVerb(k) || 'look'; pultKnopf(14, y, 452, 48, `${T(VERB_LABEL[v])}: ${T(nameOf(k))}`, 'gold', () => { if (!G.busy) echt3dBenutzen(); }, { key: 'akt' }); }
     else { Tafel(cx, 14, y, 452, 48, 14, 'glas'); txt(cx, 'Tipp ins Bild oder lauf zu etwas hin', 240, y + 30, '800 15px "Galindo", sans-serif', '#a890d0', 'center'); }
   }
   y += 62 + luft;

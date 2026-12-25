@@ -1366,7 +1366,7 @@ let autoKamera = true;
 export function autoKameraAn() { return autoKamera; }
 export function autoKameraUmschalten() { autoKamera = !autoKamera; const o = orbit(letzterRaum); if (!autoKamera && o) { o.zurueck = true; o.rueckT0 = null; } return autoKamera; }
 // Bildpunkt (Szenen-Koordinaten der aktuellen Kamera) für einen Punkt in Kopfhöhe – Sprechblasen folgen so jeder Kamera
-export function bildVonSpiel(gx, gy, id) {   // Spiel-Punkt (Bühnenansicht) -> Bildpunkt der aktuellen Kamera, für das Steuerkreuz
+export function bildVonSpiel(gx, gy, id, rand) {   // Spiel-Punkt (Bühnenansicht) -> Bildpunkt der aktuellen Kamera, für das Steuerkreuz
   const R = rooms[id || letzterRaum]; if (!R || !R.ready || !R.home || !freiAktiv()) return null;
   const key = Math.round(gx) + ':' + Math.round(gy), cache = R.bildCache || (R.bildCache = new Map());
   let p = cache.get(key);
@@ -1383,6 +1383,11 @@ export function bildVonSpiel(gx, gy, id) {   // Spiel-Punkt (Bühnenansicht) -> 
   }
   if (!p) return null;
   p = p.clone();
+  if (rand) {   // Wegweiser (js/ziel.js): liegt der Punkt seitlich draußen oder hinter der Kamera, zählt nur noch die Seite
+    const v = p.clone().applyMatrix4(R.camera.matrixWorldInverse);
+    if (v.z > -0.3 || Math.abs(v.x) > -v.z * Math.tan(R.camera.fov * Math.PI / 360) * R.camera.aspect * 1.02) return [v.x < 0 ? -1e4 : 1e4, GH * 0.45];
+    p.project(R.camera); fischZurueck(p); return [(p.x + 1) / 2 * GW, (1 - Math.max(-1, Math.min(1, p.y))) / 2 * GH];
+  }
   fischZurueck(p.project(R.camera));
   if (p.z > 1 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.05) return null;
   return [(p.x + 1) / 2 * GW, (1 - p.y) / 2 * GH];

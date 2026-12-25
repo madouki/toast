@@ -92,11 +92,11 @@ function drawKino() {
   const ziel = G.inIntro && G.screen === 'game' ? 1 : 0;
   kinoK += (ziel - kinoK) * 0.08;
   if (kinoK < 0.01) return;
-  const h = 46 * kinoK, VB = typeof VH !== 'undefined' ? VH : SH;   // VB: Höhe der Szene (moderne Ansicht: ganzer Bildschirm)
+  const h = 30 * kinoK, VB = typeof VH !== 'undefined' ? VH : SH;   // VB: Höhe der Szene (moderne Ansicht: ganzer Bildschirm)
   cx.save(); cx.fillStyle = '#05020a'; cx.fillRect(0, 0, W, h); cx.fillRect(0, VB - h, W, h);
   if (!cx.isPix) {   // weiche Vignette wie im Kino
     const vg = cx.createRadialGradient(W / 2, VB / 2, VB * 0.35, W / 2, VB / 2, W * 0.62);
-    vg.addColorStop(0, 'rgba(5,2,10,0)'); vg.addColorStop(1, `rgba(5,2,10,${0.45 * kinoK})`);
+    vg.addColorStop(0, 'rgba(5,2,10,0)'); vg.addColorStop(1, `rgba(5,2,10,${0.22 * kinoK})`);
     cx.fillStyle = vg; cx.fillRect(0, 0, W, VB);
   }
   cx.restore();
@@ -132,7 +132,7 @@ function drawKino() {
     if (G._capText !== G.caption) { G._capText = G.caption; G._capT = G.t; }
     const s = T(G.caption), e = Math.min(1, (G.t - G._capT) / 450);
     cx.save(); cx.globalAlpha = e;
-    const yy = (typeof VH !== 'undefined' ? VH : SH) - 46 * kinoK - 18;
+    const yy = (typeof VH !== 'undefined' ? VH : SH) - 30 * kinoK - 18;
     L(cx, [W / 2 - 220, yy - 34, W / 2 - 40, yy - 34], 2, 'rgba(255,210,58,0.6)'); L(cx, [W / 2 + 40, yy - 34, W / 2 + 220, yy - 34], 2, 'rgba(255,210,58,0.6)');
     E(cx, W / 2, yy - 34, 4, 4, '#ffd23a', 0);
     txt(cx, s, W / 2, yy, '400 24px "Slackey", sans-serif', '#ffe8b0', 'center', 5, '#1b1020');

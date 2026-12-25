@@ -198,7 +198,7 @@ function vorspannVorwaermen() {
   if (typeof Lang === 'undefined' || Lang.cur === 'de') return;
   const v = typeof TT_VER !== 'undefined' ? '?v=' + TT_VER : '';
   Lang.prewarm(vorspannTexte(String(drawTitle)));
-  for (const datei of ['js/prolog.js', 'js/ankunft.js', 'js/vorspann.js', 'js/story.js']) {
+  for (const datei of ['js/bilderbuch.js', 'js/vorspann.js', 'js/story.js']) {
     fetch(datei + v).then(r => r.text()).then(src => {
       if (datei.endsWith('story.js')) { const a = src.indexOf('async function INTRO'); src = a < 0 ? '' : src.slice(a, src.indexOf('\n}\n', a)); }
       Lang.prewarm(vorspannTexte(src));

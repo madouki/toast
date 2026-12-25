@@ -30,7 +30,7 @@ function echt3dBreite(voll) {
   if (ECHT3D_Q.k <= 0.75 && ECHT3D_Q.ema > 22 && !ECHT3D_Q.ohneAO && ECHT3D.mod && ECHT3D.mod.postWerte) { ECHT3D_Q.aoZeit = (ECHT3D_Q.aoZeit || 0) + d; if (ECHT3D_Q.aoZeit > 1500) { ECHT3D_Q.ohneAO = true; ECHT3D.mod.postWerte({ ao: 0 }); } }
   else ECHT3D_Q.aoZeit = 0;
   // bleibt es trotz kleinster Auflösung ruckelig: Leuchten, Linse und Tiefenunschärfe abschalten (einmal, mit Hinweis)
-  if (ECHT3D_Q.k <= 0.62 && ECHT3D_Q.ema > 30) { ECHT3D_Q.amBoden = (ECHT3D_Q.amBoden || 0) + d; if (ECHT3D_Q.amBoden > (ECHT3D_Q.schwach ? 2500 : 5000) && !ECHT3D_Q.einfach && ECHT3D.mod && ECHT3D.mod.nachbearbeitung) { ECHT3D_Q.einfach = true; ECHT3D.mod.nachbearbeitung(false); ECHT3D_Q.k = 0.85; note('Grafik vereinfacht, damit es flüssig läuft.'); } }
+  if (ECHT3D_Q.k <= 0.62 && ECHT3D_Q.ema > 30) { ECHT3D_Q.amBoden = (ECHT3D_Q.amBoden || 0) + d; if (ECHT3D_Q.amBoden > (ECHT3D_Q.schwach ? 2500 : 5000) && !ECHT3D_Q.einfach && ECHT3D.mod && ECHT3D.mod.nachbearbeitung) { ECHT3D_Q.einfach = true; ECHT3D.mod.nachbearbeitung(false); ECHT3D_Q.k = 0.85; } }
   else ECHT3D_Q.amBoden = 0;
   return Math.max(Math.min(800, Math.round(voll)), Math.round(voll * ECHT3D_Q.k / 160) * 160);   // nie unter 800 Bildpunkte Breite (sonst pixelig)   // in Stufen, damit der Renderer nicht dauernd neu anlegt
 }
@@ -54,9 +54,8 @@ function echt3dLoad() {
     return;
   }
   ECHT3D.loading = true;
-  note('Echtzeit-3D wird geladen …');
   import(`./echt3d-szene.js?v=${typeof TT_VER !== 'undefined' ? TT_VER : 0}`)
-    .then(m => m.init().then(() => { ECHT3D.mod = m; note('Echtzeit-3D (Beta) ist bereit.'); }))
+    .then(m => m.init().then(() => { ECHT3D.mod = m; }))
     .catch(e => {
       ECHT3D.failed = true; console.error('Echtzeit-3D', e);
       const grund = String((e && e.message) || e || '').slice(0, 90);   // der eigentliche Grund hilft beim Nachbessern
@@ -101,10 +100,9 @@ const ECHT3D_TEILE = {
 function echt3dWarten(id) {
   if (!G.settings.echt3d || G.settings.retro || !ECHT3D.rooms[id] || ECHT3D.failed) return Promise.resolve();
   echt3dLoad();
-  const t0 = performance.now(); let gemeldet = false;
+  const t0 = performance.now();
   return new Promise(fertig => {
     const pruefen = () => {
-      if (!gemeldet && performance.now() - t0 > 1200) { gemeldet = true; note('Echtzeit-3D: Raum wird geladen …'); }
       const m = ECHT3D.mod;
       if (ECHT3D.failed || performance.now() - t0 > (ECHT3D_XBOX ? 16000 : 8000) || (m && m.ready && (m.hasRoom(id) || m.failed(id)))) return fertig();   // Konsole lädt langsamer: länger aufs 3D warten statt aufs gemalte Bild zu springen
       setTimeout(pruefen, 60);
@@ -502,7 +500,6 @@ function echt3dGoldtoastPruefen(p) {
     }
     if (!ort) { const [x, y] = clampWalk(room, 220 + (s % 520), 0); ort = m.weltVonSpiel(id, x, y + 6); }
     echt3dGold[id] = ort;
-    if (ort && !G.inIntro && goldtoastZahl() < 3 && (G.state.flags.goldHinweis = (G.state.flags.goldHinweis || 0) + 1) <= 2) setTimeout(() => { if (viewRoomId() === id && !goldtoastHat(id)) note('✨ Hier glänzt irgendwo ein goldener Toast – folg den Krümeln!'); }, 2500);   // die ersten Male als Wegweiser
   }
   const ort = echt3dGold[id]; if (!ort) return;
   if (!m.goldtoastDa(id)) m.goldtoastSetzen(id, ort);   // (wieder) aufstellen – der Raum kann neu geladen worden sein
@@ -535,15 +532,13 @@ function kruemelPlanen(id) {
   const m = ECHT3D.mod, room = ROOMS[id], liste = [];
   const boden = (gx, gy) => { const [x, y] = clampWalk(room, gx, gy); const w = m.weltVonSpiel(id, x, y); return w && m.bodenFrei(id, w[0], w[1]) ? w : null; };
   const nahGenug = w => liste.every(q => Math.hypot(q[0] - w[0], q[1] - w[1]) > 0.5);
-  const dazu = w => { if (w && liste.length < 30 && nahGenug(w)) liste.push([w[0], w[1], 0]); };
+  const dazu = w => { if (w && liste.length < 12 && nahGenug(w)) liste.push([w[0], w[1], 0]); };
   const start = boden(480, 410), ziel = echt3dGold[id];
-  if (start && ziel) for (let i = 1; i <= 10; i++) {   // Spur zum goldenen Toast (endet vor dem Möbel)
-    const u = i / 11, x = start[0] + (ziel[0] - start[0]) * u, y = start[1] + (ziel[1] - start[1]) * u;
+  if (start && ziel) for (let i = 1; i <= 8; i++) {   // Spur zum goldenen Toast (endet vor dem Möbel)
+    const u = i / 9, x = start[0] + (ziel[0] - start[0]) * u, y = start[1] + (ziel[1] - start[1]) * u;
     if (m.bodenFrei(id, x, y)) dazu([x, y, 0]);
   }
-  for (let i = 0; i < 10; i++) dazu(boden(130 + i * 78, 392 + Math.sin(i * 0.9) * 18));   // Bogen vorn
-  const [, oben] = clampWalk(room, 480, 0);
-  for (let i = 0; i < 8; i++) dazu(boden(250 + i * 66, oben + 18 + Math.cos(i * 0.8) * 10));   // Bogen hinten
+  for (let i = 0; i < 5; i++) dazu(boden(150 + i * 165, 392 + Math.sin(i * 0.9) * 18));   // Bogen vorn
   return liste;
 }
 function echt3dKruemelPruefen(p) {
@@ -560,20 +555,24 @@ function kruemelGefunden(id, weg) {   // aus js/echt3d-szene.js
   Sound.sfx('kruemel' + Math.min(7, kruemelSerie));
   G.kruemelT = G.t;
   const liste = echt3dKruemel[id];
-  if (liste && bitZahl(weg) >= liste.length) { note('Alle Krümel in diesem Raum!'); Sound.sfx('coin'); }
+  if (liste && bitZahl(weg & ((1 << liste.length) - 1)) >= liste.length) { note('Alle Krümel in diesem Raum!'); Sound.sfx('coin'); }
   clearTimeout(kruemelSpeichern); kruemelSpeichern = setTimeout(() => save(), 1500);
 }
-const echt3dHudY = () => (G.sign ? 128 : 96) + (HK.an && !HK.breit ? (G.sign ? 44 : G.note && G.t < G.note.until ? 40 : -14) : 0);   // Zähler rutschen unter das Ortsschild
+const echt3dHudY = () => Math.max(typeof ZIEL !== 'undefined' && ZIEL.feld ? ZIEL.feld.y + ZIEL.feld.h + 38 : 0, G.sign ? 128 : 96) + (HK.an && !HK.breit ? (G.sign ? 44 : G.note && G.t < G.note.until ? 40 : -14) : 0);   // Zähler rutschen unter das Ortsschild
 function drawGoldtoastZaehler() {
   if (!echt3dParkourAktiv() || cx.isPix || G.photoMode || !G.state || G.inIntro) return;
+  // Anzeige nur, wenn sie etwas zu sagen hat: kurz nach dem Betreten, nach einem Fund, im Gefecht oder mit offener Tasche
+  const Z = G.zaehler || (G.zaehler = { raum: '', bis: 0, k: 0 }), raumId = viewRoomId(), los = typeof KAMPF !== 'undefined' && KAMPF.wichtig && KAMPF.wichtig();
+  if (Z.raum !== raumId) { Z.raum = raumId; Z.bis = 0; }
+  if (los || G.hudWant || (G.kruemelT && G.t - G.kruemelT < 400) || (G.goldtoastT && G.t - G.goldtoastT < 2500)) Z.bis = Math.max(Z.bis, G.t + 2600);
+  Z.k += ((G.t < Z.bis && !G.sign ? 1 : 0) - Z.k) * 0.12; if (Z.k < 0.02) return;
   const n = goldtoastZahl(), alle = GOLDTOAST_RAEUME.length, hier = GOLDTOAST_RAEUME.includes(viewRoomId()) && !goldtoastHat(viewRoomId());
   const frisch = G.goldtoastT && G.t - G.goldtoastT < 2500, k = frisch ? 1 + Math.sin((G.t - G.goldtoastT) * 0.02) * 0.12 * (1 - (G.t - G.goldtoastT) / 2500) : 1;
-  cx.save(); cx.translate(HK.x0, 0);
+  cx.save(); cx.globalAlpha = Z.k; cx.translate(HK.x0 - (1 - Z.k) * 60, 0);
   const x = 30, y = echt3dHudY(), kampf = typeof KAMPF !== 'undefined' && KAMPF.karte ? KAMPF.karte() : 0;
   const tu = '#190726';
   if (kampf) Tafel(cx, 24, y + 8, 146, 16 + kampf, 14, 'glas', false, undefined, 'nacht');   // Leben und Fieslinge hängen darunter
   Tafel(cx, 30, y - 20, 146, 38, 16, 'glas', false, undefined, 'lila');
-  if (kampf) { const u = y + 24 + kampf, wk = Math.sin(G.t * 0.002) * 3; tentakelArm(cx, [[-26, u + 24], [2, u + 7], [70, u + 4], [130, u + 8], [172 + wk, u - 6], [179 + wk, u - 26], [165 + wk, u - 28], [164 + wk, u - 17]], 8.5, 2.2, '#6fd43c', '#2c8a26', '#e4ffb0', -1); }
   // Medaillon: der goldene Toast sprengt den Rahmen, ringsum ein Feld je gefundenem Toast
   cx.save(); cx.translate(x + 4, y); cx.scale(k, k);
   E(cx, 1.5, 3.5, 27, 27, 'rgba(12,3,24,0.5)', 0); E(cx, 0, 0, 26.5, 26.5, tu, 0); E(cx, 0, 0, 17.5, 17.5, grad(cx, 0, -17, 0, 17, [[0, '#8a3ad8'], [1, '#3a1470']]), 0);
@@ -863,14 +862,7 @@ const echt3dOhneZeiger = () => echt3dParkourAktiv() && G.pointer === 'mouse' && 
     if (G.inIntro) return;   // im Vorspann keine Hinweise und keine Steuerung
     if (drei && raum !== letzterRaum) {
       if (KURS[raum]) note(KURS[raum]);
-      else if (!hinweisDirekt) {
-        hinweisDirekt = true;
-        note(G.pointer === 'touch' || COARSE ? 'Echtzeit-3D: links laufen, A springt, der Knopf darüber benutzt, was in der Nähe ist. Wischen dreht die Kamera.'
-          : G.pointer === 'pad' ? 'Echtzeit-3D: linker Stick läuft, A springt, X benutzt das Nächste, rechter Stick dreht die Kamera.'
-            : 'WASD laufen · Leertaste springt, zweimal = Doppelsprung, halten = gleiten · Umschalt flitzt · E benutzt · Ziehen dreht die Kamera');
-        G.note.until = G.t + 7000;
-      }
-    }
+    }   // die Tasten erklärt der Vorspann (INTRO_TIP) und das Menü „Steuerung & Hilfe“
     letzterRaum = drei ? raum : null;
     const p = me();
     if (p && p._gebonkt3d) {   // vom Riesenpendel erwischt: BONK, Schreck-Take, Rumble

@@ -724,7 +724,7 @@ function updateBarks() {
   if (G.t - G.idleSince > 40000 && p.visible && IDLE[p.id]) { G.idleSince = G.t; startBark(p.id, pick(IDLE[p.id])); return; }
   if (G.chat) {   // laufendes Zwiegespräch: nächste Zeile kurz nachdem die vorige verklungen ist
     const c = G.chat, here = c.ids.every(id => ACT[id].room === viewRoomId() && ACT[id].visible);
-    if (c.i >= c.lines.length || !here) { G.chat = null; G.barkNext = G.t + 9000 + Math.random() * 8000; return; }
+    if (c.i >= c.lines.length || !here) { G.chat = null; G.barkNext = G.t + 28000 + Math.random() * 20000; return; }
     if (c.next == null) { c.next = G.t + 380; return; }
     if (G.t < c.next) return;
     const [id, text] = c.lines[c.i];
@@ -733,7 +733,7 @@ function updateBarks() {
     return;
   }
   if (G.t < G.barkNext) return;
-  G.barkNext = G.t + 11000 + Math.random() * 9000;
+  G.barkNext = G.t + 28000 + Math.random() * 20000;
   const chats = (NPC_CHATS[viewRoomId()] || []).filter(ch => ch.every(([id]) => ACT[id].room === viewRoomId() && ACT[id].visible && (!PLAYERS.includes(id) || id === p.id)));
   if (chats.length && !G.settings.party && Math.random() < 0.4) {
     const seen = G.chatSeen || (G.chatSeen = {}), fresh = chats.filter(ch => !seen[ch[0][1]]), ch = pick(fresh.length ? fresh : chats);
@@ -1183,7 +1183,7 @@ const UI = {
   inv: Array.from({ length: 12 }, (_, i) => ({ i, x: 328 + (i % 6) * 74, y: 474 + Math.floor(i / 6) * 61, w: 70, h: 57 })),
   ports: PLAYERS.map((id, i) => ({ id, x: 814 + i * 54, y: 508, r: 23 })),
   klo: { x: 562, y: 445, w: 82, h: 22 }, pixel: { x: 650, y: 445, w: 66, h: 22 }, reveal: { x: 722, y: 445, w: 76, h: 22 }, hint: { x: 804, y: 445, w: 62, h: 22 }, menu: { x: 872, y: 445, w: 78, h: 22 },
-  skip: { x: W - 240, y: 10, w: 184, h: 30 }, skipAlle: { x: W - 240, y: 44, w: 184, h: 24 }, tempo: { x: W - 316, y: 10, w: 68, h: 30 }, fs: { x: W - 46, y: 8, w: 38, h: 32 },
+  skip: { x: W - 200, y: 9, w: 146, h: 30 }, fs: { x: W - 46, y: 8, w: 38, h: 32 },
 };
 const inRect = (x, y, r, pad = 0) => x >= r.x - pad && x <= r.x + r.w + pad && y >= r.y - pad && y <= r.y + r.h + pad;
 function hitUI(x, y) {
@@ -1261,9 +1261,8 @@ function onClick(x, y, right) {
   if (G.screen !== 'game') return;
   if (G.menu) return menuClick(x, y);
   if (fsAvailable && inRect(x, y, UI.fs, 4)) { toggleFullscreen(); return; }
-  if (G.inIntro && inRect(x, y, UI.skip)) { skipScene(); return; }
-  if (G.inIntro && inRect(x, y, UI.skipAlle)) { G.introAlles = true; skipScene(); return; }
-  if (G.inIntro && inRect(x, y, UI.tempo)) { tempoWeiter(); return; }
+  if (G.inIntro && inRect(x, y, UI.skip)) { G.introAlles = true; skipScene(); return; }
+  if (G.screen === 'game' && zielKlick(x, y)) return;
   if (G.speech) { skipSpeech(); return; }
   if (G.dialog) { const i = dialogHit(x, y); if (i >= 0) { const d = G.dialog; G.dialog = null; Sound.sfx('click'); d.res(d.opts[i].id); } return; }
   if (modernUI()) return modernClick(x, y, right);
@@ -1519,6 +1518,7 @@ function menuItems() {
     { id: 'music', label: 'Musik: ' + (G.settings.music ? 'an' : 'aus') },
     { id: 'lang', label: langLabel() },
     { id: 'voice', label: 'Sprachausgabe: ' + (!Voice.available ? 'nicht verfügbar' : G.settings.voice ? 'an' : 'aus') },
+    { id: 'ziele', label: 'Ziele anzeigen: ' + (G.settings.ziele !== false ? 'an' : 'aus') },
     { id: 'babble', label: 'Plapperstimmen: ' + (G.settings.babble ? 'an' : 'aus') },
     { id: 'textm', label: 'Text: ' + textMode()[0] },
     { id: 'tspeed', label: 'Textgeschwindigkeit: ' + (G.settings.textSpeed || 'normal') },
@@ -1552,6 +1552,7 @@ function menuClick(x, y) {
   else if (b.id === 'music') toggleMusic();
   else if (b.id === 'voice') toggleVoice();
   else if (b.id === 'lang') cycleLang();
+  else if (b.id === 'ziele') { G.settings.ziele = G.settings.ziele === false; saveSettings(); }
   else if (b.id === 'babble') { G.settings.babble = !G.settings.babble; saveSettings(); }
   else if (b.id === 'textm') { G.settings.textMode = ((G.settings.textMode || 0) + 1) % TEXT_MODES.length; saveSettings(); resize(); }
   else if (b.id === 'alite') { const v = G.settings.audioLite; G.settings.audioLite = v == null ? !Sound.lite : v === Sound.mobile ? null : !v; Sound.setLite(G.settings.audioLite); saveSettings(); }
@@ -1878,7 +1879,7 @@ function wrap(text, maxW) {
   return lines;
 }
 function drawSpeech(scr) {
-  const sp = G.speech; if (!sp || (HK.an && G.inIntro)) return;   // hochkant steht der Vorspann-Text groß im Pult
+  const sp = G.speech; if (!sp || sp.buch || (HK.an && G.inIntro)) return;   // hochkant steht der Vorspann-Text groß im Pult
   const room = ROOMS[viewRoomId()];
   const fsz = uf(23); cx.font = `800 ${fsz}px "Galindo", system-ui, sans-serif`;
   const lines = wrap(sp.text, Math.min(430 * Math.min(UIS, 1.25), HK.x1 - HK.x0 - 34)), lh = Math.round(fsz * (cx.isPix ? 1.1 : 1.3));
@@ -1896,7 +1897,7 @@ function drawSpeech(scr) {
   const maxW = Math.max(...lines.map(l => krummBreite(cx, l)));
   x = Math.max(HK.x0 + maxW / 2 + 12, Math.min(HK.x1 - maxW / 2 - 12, x));
   const fein = !cx.isPix, name = fein && sp.a && sp.a.name ? eigenName(T(sp.a.name)) : '', oben = fein && !G.inIntro && modernUI() ? 46 + (G.note && G.t < G.note.until ? 6 : 0) : 0;   // unter Knöpfen und Hinweiszeile, darüber das Namensschild
-  y = Math.max(lines.length * lh + 4 + oben + (name ? 16 : 0) + (G.inIntro && x + maxW / 2 > UI.tempo.x - 8 ? 92 : 0), y);   // im Vorspann nicht unter die Knöpfe oben rechts
+  y = Math.max(lines.length * lh + 4 + oben + (name ? 16 : 0) + (G.inIntro && x + maxW / 2 > UI.skip.x - 8 ? 46 : 0), y);   // im Vorspann nicht unter die Knöpfe oben rechts
   if (typeof echt3dAktiv === 'function' && echt3dAktiv() && !(HK.an && !HK.breit) && y - lines.length * lh < 176 && x - maxW / 2 < 186) x = Math.min(W - maxW / 2 - 12, 186 + maxW / 2);
   if (HK.an && !HK.breit) { x = (HK.x0 + HK.x1) / 2; y = H - 22; }   // hochkant: Untertitel unten im Bild, Gesichter bleiben frei
   cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.lineJoin = 'round';
@@ -2090,13 +2091,9 @@ function drawScene() {
   drawCaption(SH - 70);
   drawToasts();
   if (G.inIntro && !G.fast && !G.skipAll) {
-    button(UI.skip, 'Szene überspringen  »', inRect(G.mouse.x, G.mouse.y, UI.skip));
-    button(UI.skipAlle, 'Alles überspringen  »»', inRect(G.mouse.x, G.mouse.y, UI.skipAlle));
-    const tp = vorspulen();
-    button(UI.tempo, tp === 1 ? '▶ 1×' : `⏩ ${tp}×`, inRect(G.mouse.x, G.mouse.y, UI.tempo));
-    txt(cx, 'Klick: nächste Zeile · F / RT: Tempo', UI.skip.x + UI.skip.w / 2 - 38, 86, '600 12px "Galindo", sans-serif', 'rgba(255,255,255,0.7)');
-    if (tp > 1) drawVorspulZeichen(tp);
-  }
+      button(UI.skip, 'Überspringen  »', inRect(G.mouse.x, G.mouse.y, UI.skip));
+      if (vorspulen() > 1) drawVorspulZeichen(vorspulen());
+    }
   if (fsAvailable) fsIcon(UI.fs, inRect(G.mouse.x, G.mouse.y, UI.fs, 4));
   cx.restore();
 }
@@ -2116,13 +2113,14 @@ function drawToasts() {
     const schmal = HK.an && !HK.breit, rechts = schmal ? HK.x1 - 14 : modernUI() && G.screen === 'game' && HUD.btns.length ? HUD.btns[0].x - 12 : W - 10, frei = rechts - (schmal ? HK.x0 + 14 : 10);
     const zeilen = wrap(G.note.text, frei - 30), w = Math.min(frei, Math.max(...zeilen.map(z => krummBreite(cx, z))) + 34);
     const nh = nz * (0.8 + 1.2 * zeilen.length), mx = Math.max((schmal ? HK.x0 : 0) + 10 + w / 2, Math.min(W / 2, rechts - w / 2));
-    if (schmal) { cx.save(); cx.translate(0, 44); }
+    const unterZiel = typeof ZIEL !== 'undefined' && ZIEL.feld ? ZIEL.feld.h + 8 : 0;   // Meldungen rutschen unter das Ziel-Schild
+    if (schmal) { cx.save(); cx.translate(0, Math.max(44, unterZiel)); } else if (unterZiel) { cx.save(); cx.translate(0, unterZiel); }
     if (!cx.isPix) { G.note.t0 = G.note.t0 || G.t; const e = Math.min(1, (G.t - G.note.t0) / 260), aus = Math.min(1, (G.note.until - G.t) / 220); cx.save(); cx.translate(0, -(1 - (1 - Math.pow(1 - e, 3)) * aus) * (nh + 24) + Math.sin(e * Math.PI) * 5); }   // rutscht von oben herein und wieder hinaus
     Tafel(cx, mx - w / 2, 10, w, nh, Math.min(nh / 2, nz), 'glas', false, '#7dff7a');
     if (!cx.isPix) { cx.save(); cx.translate(mx - w / 2 + 1, 10 + nh / 2); cx.rotate(Math.sin(G.t * 0.004) * 0.12); atomStern(cx, 1.5, 2.5, 15, '#190726', 0.4); atomStern(cx, 0, 0, 14.5, '#190726', 0.4); atomStern(cx, 0, 0, 11, '#ffe45a', 0.4); E(cx, 0, 0, 3, 3, '#fffbe0', 0); cx.restore(); }
     zeilen.forEach((z, i) => txt(cx, z, mx, 10 + nz * 1.36 + i * nz * 1.2, nf, '#d8ffd2'));
     if (!cx.isPix) cx.restore();
-    if (schmal) cx.restore();
+    if (schmal || unterZiel) cx.restore();
   }
   if (G.achToast && G.t < G.achToast.until) {
     const k = Math.min(1, (G.achToast.until - G.t) / 300, (G.t - (G.achToast.until - 4200)) / 300), x = HK.x1 - 344 + (1 - k) * 60, y = HK.an && !HK.breit ? 104 : 48;
@@ -2138,8 +2136,7 @@ function button(r, label, hot, active) {   // Knöpfe sitzen schief (DOTT), jede
   const z = schiefWert(String(label)), k = cx.isPix ? 0 : ((z % 5) - 2) * 0.009 + (hot ? Math.sin(G.t * 0.012) * 0.014 : 0);
   cx.save(); cx.translate(r.x + r.w / 2, r.y + r.h / 2); cx.rotate(k); if (hot && !cx.isPix) cx.scale(1.04, 1.04);
   cx.translate(-r.x - r.w / 2, -r.y - r.h / 2);
-  const reihe = (r.reihe == null ? Math.round(r.y / Math.max(20, r.h + 4)) : r.reihe) % 2;
-  Tafel(cx, r.x, r.y, r.w, r.h, 14, 'knopf', hot, active ? '#ffe066' : undefined, hot ? 'gold' : active ? 'pink' : reihe ? 'lila' : 'gruen');
+  Tafel(cx, r.x, r.y, r.w, r.h, 14, 'knopf', hot, active ? '#ffe066' : undefined, hot || active ? 'gold' : 'lila');
   let bz = Math.min(uf(15), Math.round(r.h * 0.52));
   cx.font = `400 ${bz}px "Slackey", "Galindo", sans-serif`; const lw = krummBreite(cx, T(label)); if (lw > r.w - 14) bz = Math.max(8, Math.floor(bz * (r.w - 14) / lw));   // lange Namen schrumpfen statt überzustehen
   txt(cx, label, r.x + r.w / 2, r.y + r.h / 2 + bz * 0.36, `400 ${bz}px "Slackey", "Galindo", sans-serif`, cx.isPix ? (hot || active ? '#ffe066' : '#d7c6ff') : hot ? '#fffdf0' : '#ffffff', 'center', cx.isPix ? 0 : 4, TUSCHE);
@@ -2796,7 +2793,7 @@ function drawTitle() {
     const kipp = cx.isPix ? 0 : ((i * 7 + 3) % 5 - 2) * 0.011 + (hot ? Math.sin(G.t * 0.012) * 0.016 : 0), rueck = cx.isPix ? 0 : ((i * 5 + 1) % 3 - 1) * 3;
     cx.save(); cx.translate(b.x + b.w / 2 + rueck, b.y + b.h / 2); cx.rotate(kipp); cx.scale(b.hs, b.hs); cx.translate(-b.x - b.w / 2, -b.y - b.h / 2);
     if (hot) R(cx, b.x - 2, b.y - 2, b.w + 4, b.h + 4, 'rgba(255,224,102,0.16)', 0, 14);
-    Tafel(cx, b.x, b.y, b.w, b.h, 14, b.big ? 'gold' : 'knopf', hot, undefined, b.big ? 'gold' : hot ? 'pink' : i % 2 ? 'lila' : 'gruen');
+    Tafel(cx, b.x, b.y, b.w, b.h, 14, b.big ? 'gold' : 'knopf', hot, undefined, b.big || hot ? 'gold' : 'lila');
     txt(cx, b.label, b.x + b.w / 2, b.y + b.h / 2 + (b.big ? 8 : 6), b.big ? '400 28px "Slackey", sans-serif' : '400 16px "Slackey", "Galindo", sans-serif', '#fffdf2', 'center', cx.isPix ? 0 : b.big ? 6 : 4, TUSCHE);
     cx.restore();
   });
@@ -3442,6 +3439,7 @@ function updateView(dt) {
 }
 // Pixel-Look mit minimaler Bedienung: Szene mit Kamera direkt in den 320×200-Puffer – der Schwenk rastet auf ganze Pixel
 function drawSceneModernPix() {
+  if (typeof BUCH !== 'undefined' && BUCH.an) { cx.fillStyle = '#12081e'; cx.fillRect(0, 0, W, H); drawSceneOverlays(); return; }   // Bilderbuch deckt alles ab: den Raum darunter gar nicht erst zeichnen
   const off = Math.round(G.view.x * MK * PSCALE);
   G.modernPass = true; SSK = MK;
   try { cx.save(); cx.setTransform(MK, 0, 0, MK, -off / PSCALE, 0); drawScene(); cx.restore(); }
@@ -3480,12 +3478,8 @@ function drawSceneOverlays() {
     drawCaption(H - 128);
     drawToasts();
     if (G.inIntro && !G.fast && !G.skipAll) {
-      button(UI.skip, 'Szene überspringen  »', inRect(G.mouse.x, G.mouse.y, UI.skip));
-    button(UI.skipAlle, 'Alles überspringen  »»', inRect(G.mouse.x, G.mouse.y, UI.skipAlle));
-      const tp = vorspulen();
-    button(UI.tempo, tp === 1 ? '▶ 1×' : `⏩ ${tp}×`, inRect(G.mouse.x, G.mouse.y, UI.tempo));
-    txt(cx, 'Klick: nächste Zeile · F / RT: Tempo', UI.skip.x + UI.skip.w / 2 - 38, 86, '600 12px "Galindo", sans-serif', 'rgba(255,255,255,0.7)');
-    if (tp > 1) drawVorspulZeichen(tp);
+      button(UI.skip, 'Überspringen  »', inRect(G.mouse.x, G.mouse.y, UI.skip));
+      if (vorspulen() > 1) drawVorspulZeichen(vorspulen());
     }
     if (fsAvailable && !G.photoMode) fsIcon(UI.fs, inRect(G.mouse.x, G.mouse.y, UI.fs, 4));
   } finally { VH = SH; }
@@ -3493,7 +3487,7 @@ function drawSceneOverlays() {
 
 // Leiste: Symbol-Knöpfe oben rechts, Tasche unten links, Gesichter unten rechts, Inventar blendet sich ein
 const HUD = { bag: null, ports: [], btns: [] };
-const HUD_BTNS = [['klo', 'Klo-Post (K)'], ['reveal', 'Zeigen (Tab)'], ['pixel', 'Pixel-Grafik (P)'], ['hint', 'Tipp (H)'], ['menu', 'Menü (Esc)']];
+const HUD_BTNS = [['klo', 'Klo-Post (K)'], ['reveal', 'Zeigen (Tab)'], ['hint', 'Tipp (H)'], ['menu', 'Menü (Esc)']];
 function layoutHud() {   // auf Touch-Geräten größere Ziele
   const s = Math.min(UIS, 1.35), bw = Math.round(40 * s), bh = Math.round(32 * s), r = Math.round(19 * s), n = HUD_BTNS.length;
   HUD.bag = { x: 12, y: H - 10 - Math.round(50 * s), w: Math.round(52 * s), h: Math.round(50 * s) };
@@ -3529,7 +3523,7 @@ function hitHUD(x, y) {
 }
 function hudIcon(b, hot) {
   if (!cx.isPix) return hudSymbol(b, hot);
-  Tafel(cx, b.x, b.y, b.w, b.h, 12, 'knopf', hot, undefined, hot ? 'gold' : { klo: 'lila', reveal: 'tuerkis', pixel: 'pink', hint: 'orange', menu: 'gruen' }[b.id]);
+  Tafel(cx, b.x, b.y, b.w, b.h, 12, 'knopf', hot, undefined, hot ? 'gold' : 'lila');
   const x = b.x + b.w / 2, y = b.y + b.h / 2, col = cx.isPix && hot ? '#ffe066' : '#fffdf0';
   if (!cx.isPix) { cx.shadowColor = TUSCHE; cx.shadowOffsetX = 1.6 * (cv.width / W); cx.shadowOffsetY = 2 * (cv.width / W); cx.shadowBlur = 0; }
   if (b.id === 'menu') for (const d of [-6, 0, 6]) L(cx, [x - 9, y + d, x + 9, y + d], 2.4, col);
@@ -3543,7 +3537,7 @@ const HUD_WIPP = {};
 function hudSymbol(b, hot) {   // gemalte Symbole auf Lackknöpfen; beim Darüberfahren hüpft der Knopf
   const k = HUD_WIPP[b.id] = (HUD_WIPP[b.id] || 0) + ((hot ? 1 : 0) - (HUD_WIPP[b.id] || 0)) * 0.22, s = b.h / 32, tu = '#190726', w = '#fffdf0';
   cx.save(); cx.translate(b.x + b.w / 2, b.y + b.h / 2); cx.scale(1 + k * 0.13, 1 + k * 0.13); cx.rotate(k * Math.sin(G.t * 0.012) * 0.07);
-  Tafel(cx, -b.w / 2, -b.h / 2, b.w, b.h, 12, 'knopf', hot, undefined, hot ? 'gold' : { klo: 'lila', reveal: 'tuerkis', pixel: 'pink', hint: 'orange', menu: 'gruen' }[b.id]);
+  Tafel(cx, -b.w / 2, -b.h / 2, b.w, b.h, 12, 'knopf', hot, undefined, hot ? 'gold' : 'lila');
   cx.scale(s, s); cx.lineJoin = cx.lineCap = 'round';
   if (b.id === 'menu') { for (const [d, l, r] of [[-7, 9, 0.05], [0, 10, -0.04], [7, 8.5, 0.03]]) for (const [f, lw] of [[tu, 7.4], [w, 3.6]]) { cx.save(); cx.translate(0, d); cx.rotate(r); L(cx, [-l, 0, l, 0], lw, f); cx.restore(); } }
   else if (b.id === 'hint') {   // Glühbirne
@@ -3585,7 +3579,7 @@ function drawHUD() {
   if (!cx.isPix) glow(bg.x + bg.w / 2, bg.y + bg.h / 2, 46, '#000000', 0);
   const tk = HUD_WIPP.tasche = (HUD_WIPP.tasche || 0) + ((bh ? 1 : 0) - (HUD_WIPP.tasche || 0)) * 0.22;
   cx.save(); if (!cx.isPix) { cx.translate(bg.x + bg.w / 2, bg.y + bg.h); cx.scale(1 + tk * 0.1, 1 + tk * 0.1 + Math.sin(tk * Math.PI) * 0.12); cx.translate(-bg.x - bg.w / 2, -bg.y - bg.h); }
-  Tafel(cx, bg.x, bg.y, bg.w, bg.h, 16, 'knopf', bh, undefined, bh ? 'gold' : 'tuerkis');
+  Tafel(cx, bg.x, bg.y, bg.w, bg.h, 16, 'knopf', bh, undefined, bh ? 'gold' : 'lila');
   const bx = bg.x + bg.w / 2, by = bg.y + bg.h / 2 + 3;
   R(cx, bx - 14, by - 9, 28, 20, '#a8743a', 2, 6, '#3a2010'); S(cx, '#c08848', 2, () => { cx.moveTo(bx - 14, by - 7); cx.quadraticCurveTo(bx, by + 6, bx + 14, by - 7); cx.lineTo(bx + 14, by - 9); cx.quadraticCurveTo(bx, by - 15, bx - 14, by - 9); cx.closePath(); }, '#3a2010');
   S(cx, null, 2.4, () => { cx.moveTo(bx - 8, by - 10); cx.quadraticCurveTo(bx, by - 22, bx + 8, by - 10); }, '#3a2010'); E(cx, bx, by - 1, 2.6, 2.6, '#ffd23a', 1.2, 0, '#3a2010');
@@ -3626,7 +3620,7 @@ function drawHUD() {
     cx.fillStyle = grad(cx, 0, y0 - 46, 0, H, [[0, 'rgba(8,3,16,0)'], [0.35, 'rgba(8,3,16,0.78)'], [1, 'rgba(8,3,16,0.92)']]); cx.fillRect(0, y0 - 46, W, H - y0 + 46);
     G.dialog.opts.forEach((o, i) => {
       const yy = y0 + i * lh, on = i === hi;
-      if (!cx.isPix) { cx.font = `700 ${uf(18)}px "Galindo", sans-serif`; const bw = Math.min(W - 40, krummBreite(cx, T(o.text)) + 58); Tafel(cx, 22, yy - lh * 0.7, bw, lh - 6, 12, 'knopf', on, undefined, on ? 'pink' : i % 2 ? 'lila' : 'gruen'); }
+      if (!cx.isPix) { cx.font = `700 ${uf(18)}px "Galindo", sans-serif`; const bw = Math.min(W - 40, krummBreite(cx, T(o.text)) + 58); Tafel(cx, 22, yy - lh * 0.7, bw, lh - 6, 12, 'knopf', on, undefined, on ? 'gold' : 'lila'); }
       else if (on) R(cx, 24, yy - lh * 0.72, W - 48, lh - 2, 'rgba(255,224,102,0.1)', 0, 10);
       txt(cx, '​' + (on ? '›  ' : '·  ') + T(o.text), 44, yy, `700 ${uf(cx.isPix ? 20 : 18)}px "Galindo", sans-serif`, on ? '#fff2a0' : cx.isPix ? '#d7c6ff' : '#fffdf2', 'left', 4, '#0b0610');
     });

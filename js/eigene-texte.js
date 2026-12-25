@@ -51,6 +51,7 @@
     'Ach was. Ein Schlückchen Fluss hat noch keinem geschadet.': 'Ach was. Ich bin Knäckebrot. Mich weicht nichts auf.',
     'Oh nein. Nicht schon wieder Arme.': 'Oh nein. Jetzt krümelt sie auch noch vor Größenwahn.',
     // Aufbruch in die Zeit
+    'Exakt! Hoagie holt das Brot bei meiner Ur-Ur-Ur-Ur-Oma Gertrude, Jahr 1776. Laverne holt die Energiezelle.': 'Exakt! Pelle holt das Brot bei meiner Ur-Ur-Ur-Ur-Oma Gertrude, Jahr 1776. Juno holt die Energiezelle.',
     'Klassiker.': 'Den hab ich mal geliefert. Der hat damals schon gebrummt.',
     'Also: Strom aus der Zukunft, Brot aus der Vergangenheit. Und ich darf den Tentakel füttern?': 'Also: Strom aus der Zukunft, Brot aus der Vergangenheit. Klingt nach einem Dreiklang.',
     'Warum muss ICH immer hierbleiben?': 'Und ich bleibe hier? Bei all den Knöpfen? … Einverstanden.',

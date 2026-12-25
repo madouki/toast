@@ -289,7 +289,7 @@ function krummBreite(c, s) {
 function krummText(c, s, align, px, col, stroke, strokeCol, schatten, wabbel, fein) {
   const lauf = px * 0.035;   // etwas mehr Luft zwischen den Buchstaben, Wortlücken breiter – gekippte Buchstaben rücken sonst zusammen
   const chars = [...s], ws = chars.map(ch => ch === ' ' ? glyphW(c, ch) * 1.7 + lauf : glyphW(c, ch) + lauf), ges = ws.reduce((a, b) => a + b, 0) - lauf, h = schiefWert(s);
-  const st = Math.max(0.45, Math.min(1, px / 22)), t = wabbel ? (typeof G !== 'undefined' ? G.t : performance.now()) * 0.001 : 0;   // kleine Schrift weniger (lesbar)
+  const st = Math.max(0.12, Math.min(1, (px - 9) / 20)) * (fein ? 0.4 : 1), t = wabbel ? (typeof G !== 'undefined' ? G.t : performance.now()) * 0.001 : 0;   // kleine Schrift weniger (lesbar)
   let x0 = align === 'center' ? -ges / 2 : align === 'right' ? -ges : 0;
   c.textAlign = 'center';
   const pos = chars.map((ch, i) => {
@@ -356,7 +356,7 @@ function txt(c, s, x, y, font, col, align = 'center', stroke = 0, strokeCol = OU
     c.fillStyle = col; c.fillText(s, x, y);
     return;
   }
-  c.save(); c.translate(x, y); c.rotate(((h % 9) - 4) * 0.0075);   // leicht schief
+  c.save(); c.translate(x, y); c.rotate(((h % 9) - 4) * 0.0075 * (px < 22 ? 0.25 : 1));   // leicht schief
   c.transform(1, 0, (((h >> 4) % 7) - 3) * 0.025, 1, 0, 0);   // und die ganze Zeile geschert
   if (s.length <= 90) krummText(c, s, align, px, col, stroke, strokeCol);
   else {
