@@ -565,7 +565,7 @@ function drawGoldtoastZaehler() {
   const Z = G.zaehler || (G.zaehler = { raum: '', bis: 0, k: 0 }), raumId = viewRoomId(), los = typeof KAMPF !== 'undefined' && KAMPF.wichtig && KAMPF.wichtig();
   if (Z.raum !== raumId) { Z.raum = raumId; Z.bis = 0; }
   if (los || G.hudWant || (G.kruemelT && G.t - G.kruemelT < 400) || (G.goldtoastT && G.t - G.goldtoastT < 2500)) Z.bis = Math.max(Z.bis, G.t + 2600);
-  Z.k += ((G.t < Z.bis && !G.sign ? 1 : 0) - Z.k) * 0.12; if (Z.k < 0.02) return;
+  Z.k += ((G.t < Z.bis && !G.sign && !(G.note && G.t < G.note.until) ? 1 : 0) - Z.k) * 0.12; if (Z.k < 0.02) return;
   const n = goldtoastZahl(), alle = GOLDTOAST_RAEUME.length, hier = GOLDTOAST_RAEUME.includes(viewRoomId()) && !goldtoastHat(viewRoomId());
   const frisch = G.goldtoastT && G.t - G.goldtoastT < 2500, k = frisch ? 1 + Math.sin((G.t - G.goldtoastT) * 0.02) * 0.12 * (1 - (G.t - G.goldtoastT) / 2500) : 1;
   cx.save(); cx.globalAlpha = Z.k; cx.translate(HK.x0 - (1 - Z.k) * 60, 0);

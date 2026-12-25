@@ -107,13 +107,14 @@ function zielZeiger(wer) {   // goldener Pfeil im Bild oder Ring ums richtige Ge
   if (wer !== curId()) { if (!HK.an) { const p = HUD.ports.find(q => q.id === wer); if (p) ring(p.x, p.y, p.r); } return; }
   const [, raum, ding] = ZIEL.z, hier = viewRoomId();
   if (ding === 'tasche') { if (!HK.an && !G.hudWant) ring(HUD.bag.x + HUD.bag.w / 2, HUD.bag.y + HUD.bag.h / 2, 28); return; }
-  if (!echt3dFrei()) return;
+  const drei = echt3dAktiv() && ECHT3D.mod.zielPunkt, punkt = (x, fuss, hoch) => (drei && ECHT3D.mod.zielPunkt(x, fuss, hoch, hier)) || [x, fuss - hoch];   // im gemalten 2D-Raum ohne Umrechnung
   const id = raum === hier ? ding : 'o:' + zielTuer(hier, raum); let pos = null;
-  if (id[0] === 'a') { const p = ACT[id.slice(2)]; if (p && p.visible && p.room === hier) pos = echt3dKopf(p, ROOMS[hier], p.h * roomScale(ROOMS[hier], p.y) + 26); }
-  else { const o = OBJ[id.slice(2)]; if (o && (!o.visible || o.visible())) { const [hx] = hotspotCenter(o); pos = ECHT3D.mod.bildVonSpiel(hx, o.rect[1] + Math.min(o.rect[3] * 0.25, 30), hier, true); } }
+  if (id[0] === 'a') { const p = ACT[id.slice(2)]; if (p && p.visible && p.room === hier) pos = punkt(p.x, p.y, p.h * roomScale(ROOMS[hier], p.y) + 26); }
+  else { const o = OBJ[id.slice(2)]; if (o && (!o.visible || o.visible())) { const [hx] = hotspotCenter(o), r = o.rect, fuss = Math.max(o.walk ? o.walk[1] : r[1] + r[3], 340); pos = punkt(hx, fuss, Math.max(30, fuss - r[1] - Math.min(r[3] * 0.25, 30))); } }
   if (!pos) return;
+  if (Math.abs(pos[0]) < 5000) pos = drei ? toScreen(pos[0], pos[1]) : scrPt(pos[0], pos[1]);   // Raumbild -> Bildschirm (der Raum füllt die ganze Höhe)
   const zx = Math.max(HK.x0 + 40, Math.min(HK.x1 - 40, pos[0])), draussen = pos[0] < HK.x0 + 24 || pos[0] > HK.x1 - 24, zy = draussen ? H * 0.47 : Math.max((ZIEL.feld ? ZIEL.feld.y + ZIEL.feld.h : 0) + 48, Math.min(H - 110, pos[1])), seite = pos[0] < HK.x0 + 24 ? Math.PI / 2 : pos[0] > HK.x1 - 24 ? -Math.PI / 2 : 0;
-  if (Math.hypot(zx - ZIEL.sx, zy - ZIEL.sy) > 160) { ZIEL.sx = zx; ZIEL.sy = zy; } else { ZIEL.sx += (zx - ZIEL.sx) * 0.3; ZIEL.sy += (zy - ZIEL.sy) * 0.3; }
+  ZIEL.sx = zx; ZIEL.sy = zx < HK.x0 + 200 && G.zaehler && G.zaehler.k > 0.1 ? Math.max(zy, echt3dHudY() + 70) : zy;   // fest am Ziel, nie unter dem Zähler
   cx.save(); cx.globalAlpha = a * 0.95; cx.translate(ZIEL.sx, ZIEL.sy); cx.rotate(seite); cx.translate(0, -10 - Math.abs(Math.sin(G.t * 0.0042)) * 9);
   cx.lineJoin = 'round'; cx.beginPath(); cx.moveTo(-7, -24); cx.lineTo(7, -24); cx.lineTo(7, -8); cx.lineTo(17, -8); cx.lineTo(0, 11); cx.lineTo(-17, -8); cx.lineTo(-7, -8); cx.closePath();
   cx.lineWidth = 6; cx.strokeStyle = '#190726'; cx.stroke(); cx.fillStyle = grad(cx, 0, -24, 0, 11, [[0, '#fff0a0'], [1, '#ffae1c']]); cx.fill(); cx.restore();

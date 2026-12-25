@@ -565,7 +565,7 @@ const STIMMUNG = {
   uhrwerk: { hemi: 0.58, rand: 0xffb45a, waerme: [1.05, 1.0, 0.94], schatten: [0.0, 0.01, 0.05], saett: 1.22, kontrast: 0.28, licht: [[0.5, -0.6, 0.4, 0xff6a18, 22, 8], [0.08, 2.4, 0.2, 0x4f8cff, 15, 8], [0.92, 2.2, 0.25, 0xffc860, 10, 6]] },
   gasthaus: { spiegel: 0.16, hemi: 0.66, rand: 0xffa850, waerme: [1.08, 1.0, 0.9], schatten: [0.03, 0.004, 0.03], saett: 1.16, kontrast: 0.24, licht: [[0.08, 0.9, 0.2, 0xff6a14, 18, 7.5], [0.86, 2.0, 0.1, 0xbfe8ff, 9, 7], [0.5, 2.5, 0.75, 0xffb060, 8, 7]] },
   vorraum: { spiegel: 0.6, hemi: 0.72, rand: 0xffd27a, waerme: [1.02, 0.98, 1.05], schatten: [0.03, 0.0, 0.06], saett: 1.15, kontrast: 0.24, licht: [[0.12, 2.2, 0.15, 0xff50d0, 12, 7], [0.88, 2.2, 0.15, 0x40a0ff, 12, 7], [0.5, 2.8, 0.1, 0xffc040, 12, 6]] },
-  thron: { spiegel: 0.55, hemi: 0.6, rand: 0xffb0ff, waerme: [1.03, 0.97, 1.06], schatten: [0.035, 0.0, 0.07], saett: 1.2, kontrast: 0.28, licht: [[0.2, 1.8, 0.25, 0xffa030, 14, 7], [0.85, 2.0, 0.25, 0xff30b0, 16, 7.5], [0.5, 3.0, 0.7, 0x7050ff, 10, 8]] },
+  thron: { spiegel: 0.55, hemi: 0.6, rand: 0xffb0ff, waerme: [1.03, 0.97, 1.06], schatten: [0.035, 0.0, 0.07], saett: 1.12, kontrast: 0.26, licht: [[0.2, 1.8, 0.25, 0xffa030, 14, 7], [0.85, 2.0, 0.25, 0xff30b0, 16, 7.5], [0.74, 2.7, 0.55, 0xffe6c4, 17, 7]] },
   testkammer: { spiegel: 0.5, hemi: 0.72, rand: 0xffffff, waerme: [0.98, 1.0, 1.05], schatten: [0.0, 0.01, 0.035], saett: 1.25, kontrast: 0.22, licht: [[0.12, 1.6, 0.15, 0x2080ff, 20, 8], [0.62, 1.8, 0.1, 0xff7a10, 20, 8]] },
   garten1776: { rand: 0xffe6a0, waerme: [1.06, 1.02, 0.93], schatten: [0.0, 0.012, 0.04], saett: 1.16, kontrast: 0.2 },
   hafen: { spiegel: 0.12, rand: 0xffdc9a, waerme: [1.07, 1.0, 0.93], schatten: [0.0, 0.014, 0.045], saett: 1.16, kontrast: 0.2 },
@@ -1366,7 +1366,7 @@ let autoKamera = true;
 export function autoKameraAn() { return autoKamera; }
 export function autoKameraUmschalten() { autoKamera = !autoKamera; const o = orbit(letzterRaum); if (!autoKamera && o) { o.zurueck = true; o.rueckT0 = null; } return autoKamera; }
 // Bildpunkt (Szenen-Koordinaten der aktuellen Kamera) für einen Punkt in Kopfhöhe – Sprechblasen folgen so jeder Kamera
-export function bildVonSpiel(gx, gy, id, rand) {   // Spiel-Punkt (Bühnenansicht) -> Bildpunkt der aktuellen Kamera, für das Steuerkreuz
+export function bildVonSpiel(gx, gy, id) {   // Spiel-Punkt (Bühnenansicht) -> Bildpunkt der aktuellen Kamera, für das Steuerkreuz
   const R = rooms[id || letzterRaum]; if (!R || !R.ready || !R.home || !freiAktiv()) return null;
   const key = Math.round(gx) + ':' + Math.round(gy), cache = R.bildCache || (R.bildCache = new Map());
   let p = cache.get(key);
@@ -1383,14 +1383,17 @@ export function bildVonSpiel(gx, gy, id, rand) {   // Spiel-Punkt (Bühnenansich
   }
   if (!p) return null;
   p = p.clone();
-  if (rand) {   // Wegweiser (js/ziel.js): liegt der Punkt seitlich draußen oder hinter der Kamera, zählt nur noch die Seite
-    const v = p.clone().applyMatrix4(R.camera.matrixWorldInverse);
-    if (v.z > -0.3 || Math.abs(v.x) > -v.z * Math.tan(R.camera.fov * Math.PI / 360) * R.camera.aspect * 1.02) return [v.x < 0 ? -1e4 : 1e4, GH * 0.45];
-    p.project(R.camera); fischZurueck(p); return [(p.x + 1) / 2 * GW, (1 - Math.max(-1, Math.min(1, p.y))) / 2 * GH];
-  }
   fischZurueck(p.project(R.camera));
   if (p.z > 1 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.05) return null;
   return [(p.x + 1) / 2 * GW, (1 - p.y) / 2 * GH];
+}
+// Wegweiser (js/ziel.js): Punkt über dem Boden vor einem Ding. Liegt er seitlich draußen oder hinter der Kamera, zählt nur die Seite
+export function zielPunkt(gx, gy, hoehePx, id) {
+  const R = rooms[id || letzterRaum]; if (!R || !R.ready || !R.home) return null;
+  const p = toWorld(R.home, gx, gy, new THREE.Vector3()); p.y += hoehePx / unitsPerMeter(R.home, p);
+  const v = p.clone().applyMatrix4(R.camera.matrixWorldInverse);
+  if (v.z > -0.3 || Math.abs(v.x) > -v.z * Math.tan(R.camera.fov * Math.PI / 360) * R.camera.aspect * 1.02) return [v.x < 0 ? -1e4 : 1e4, GH * 0.45];
+  p.project(R.camera); fischZurueck(p); return [(p.x + 1) / 2 * GW, (1 - Math.max(-1, Math.min(1, p.y))) / 2 * GH];
 }
 export function kopfPunkt(gx, gy, hoehePx, id) {
   const R = rooms[id || letzterRaum]; if (!R || !R.ready || !R.home || !(freiAktiv() || R.flug)) return null;

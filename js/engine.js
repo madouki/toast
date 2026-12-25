@@ -2107,7 +2107,7 @@ function drawVorspulZeichen(tp) {   // ⏩ in der Ecke, solange schneller läuft
 // Hinweiszeile oben und Erfolgs-Toast (im Spiel und auf dem Titelbildschirm)
 function drawToasts() {
   drawKloFunk();
-  if (G.note && G.t < G.note.until) {
+  if (G.note && G.t < G.note.until && !(typeof BUCH !== 'undefined' && BUCH.an)) {
     // nicht unter die Knöpfe oben rechts: möglichst mittig, sonst nach links gerückt, zu lang -> zwei Zeilen
     const nz = uf(15), nf = `700 ${nz}px "Galindo", sans-serif`; cx.font = nf;
     const schmal = HK.an && !HK.breit, rechts = schmal ? HK.x1 - 14 : modernUI() && G.screen === 'game' && HUD.btns.length ? HUD.btns[0].x - 12 : W - 10, frei = rechts - (schmal ? HK.x0 + 14 : 10);
@@ -2461,7 +2461,7 @@ function toastBild(c) {   // kleine Toastscheibe mit Butter
   c.beginPath(); c.roundRect(-4, -5, 8, 7, 2); c.fillStyle = '#fff9d8'; c.fill();
 }
 function drawCursor() {
-  if (G.pointer === 'touch' || G.mouse.x < 0 || G.photoMode) return;
+  if (G.pointer === 'touch' || G.mouse.x < 0 || G.photoMode || (typeof BUCH !== 'undefined' && BUCH.an && !inRect(G.mouse.x, G.mouse.y, UI.skip))) return;
   if (typeof echt3dOhneZeiger === 'function' && echt3dOhneZeiger()) return;
   const { x, y } = G.mouse, pad = G.pointer === 'pad';
   const inSc = G.screen === 'game' && (modernUI() ? G.inScene : y < SH);

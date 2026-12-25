@@ -579,7 +579,7 @@ const KAMPF = (() => {
   }
   const karte = () => {   // so viel höher wird die HUD-Karte für Leben und Fieslinge
     const id = viewRoomId(); if (!an() || !BESETZUNG[id]) return 0; const o = offen(id);
-    return !o && !boss && S.hp >= HP_MAX && jetzt() - S.nettT > 5000 ? 0 : o ? 58 : 34;
+    return !boss && S.hp >= HP_MAX && jetzt() - S.nettT > 5000 && jetzt() - S.gefahrT > 3500 ? 0 : o ? 58 : 34;   // nur, solange es um etwas geht
   };
   const dbg = id => { const R = A && A.raum(id); return R && R.kampf ? R.kampf.liste.map(e => [+e.x.toFixed(2), +e.y.toFixed(2), e.zu, e.hp]) : []; };   // Fehlersuche
   const raumDbg = () => A && A.raum(viewRoomId());

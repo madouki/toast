@@ -14,8 +14,10 @@ function schildFrage(t) {
   return gross ? t.toLowerCase().replace(/(^|[\s\-–→←(])(\p{L})/gu, (m, a, c) => a + c.toUpperCase()) : t;
 }
 const SCHILD_NEU = { 'LABOR': 'BÜRO' };   // umgewidmete Schilder: das Labor liegt jetzt hinter der Standuhr im Keller
+const SCHILD_EIGEN = { 'SEINE LILAHEIT': 'IHRE KNUSPRIGKEIT', 'Herrscher der Welt': 'Herrscherin der Welt' };   // mit den neuen Helden regiert die Baronin
 function schildText(t) {
   if (SCHILD_NEU[t]) t = SCHILD_NEU[t];
+  if (SCHILD_EIGEN[t] && typeof eigeneAn === 'function' && eigeneAn()) t = SCHILD_EIGEN[t];
   if (typeof Lang === 'undefined' || Lang.cur === 'de' || !t) return t;
   const q = schildFrage(t), r = Lang.t(q);
   if (!r || r === q) return t;
@@ -31,7 +33,7 @@ function schilderEinhaengen(id) {
   const room = ROOMS[id]; if (!room || room._schilder || typeof room.draw !== 'function') return;
   room._schilder = true;
   const malen = room.draw;
-  room.draw = function (g) { malen.call(this, g); if ((Lang.cur !== 'de' || Object.values(SCHILDER[id] || {}).some(s => SCHILD_NEU[s.t])) && !g.isPix) schilderMalen(g, id); };
+  room.draw = function (g) { malen.call(this, g); if ((Lang.cur !== 'de' || Object.values(SCHILDER[id] || {}).some(s => SCHILD_NEU[s.t] || SCHILD_EIGEN[s.t])) && !g.isPix) schilderMalen(g, id); };
 }
 // Grundfarbe rund um das Schild aus dem schon gemalten Bild (damit die deutsche Schrift verschwindet)
 function schildGrund(g, r) {
